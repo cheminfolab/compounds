@@ -1,0 +1,32 @@
+\input{regression-test.tex}
+\documentclass{article}
+% Test coexistence with chemformula (before compounds) and mhchem (after compounds)
+\usepackage{chemformula}
+\usepackage[loader-bib,names,quantities,overview-tabularray]{compounds}
+\usepackage[version=4]{mhchem}
+
+\LoadCompoundsBib{compounds-sample.bib}
+
+\begin{document}
+\START
+\OMIT
+% Test formula rendering with \ch (chemformula) and \ce (mhchem) + siunitx mw in overview
+\cmpdsetup{names/formula-cmd=\ch}
+Chemformula: \cmpd[style=formula]{benz}, \cmpd[mass={100}{\milli\gram}]{cat}.
+\par
+\cmpdsetup{names/formula-cmd=\ce}
+Mhchem: \cmpd[style=formula]{dnp}.
+\par
+\printcompoundsoverview[columns={label,name,formula,mw,page}]
+\clearpage
+\TIMO
+
+\TYPE{=== CHEM ECOSYSTEM COEXISTENCE ===}
+\ExplSyntaxOn
+\typeout{BENZ=\cnrplain{benz}}
+\typeout{CAT=\cnrplain{cat}}
+\typeout{DNP=\cnrplain{dnp}}
+\ExplSyntaxOff
+
+\OMIT
+\end{document}

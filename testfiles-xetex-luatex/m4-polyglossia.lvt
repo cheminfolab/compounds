@@ -1,0 +1,43 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{polyglossia}
+\setmainlanguage{german}
+\setotherlanguage{english}
+\setotherlanguage{french}
+\usepackage[loader-bib,names,quantities]{compounds}
+
+\LoadCompoundsBib{compounds-sample.bib}
+
+\begin{document}
+\START
+\OMIT
+% Main language: German (polyglossia initializes at begindocument/end)
+\cmpd[equiv=1.0, yield=85]{benz}.
+\TIMO
+
+\TYPE{=== POLYGLOSSIA XETEX/LUATEX ===}
+\ExplSyntaxOn
+\cs_new_protected:Npn \TestPoly #1
+  {
+    \compounds_lang_resolve_field:nnnNTF { benz||| } { name } { } \l_tmpa_tl
+      { \typeout{POLY(#1)=[\l_compounds_lang_resolved_suffix_str]\tl_to_str:N \l_tmpa_tl} }
+      { \typeout{POLY(#1)=MISSING} }
+    \__compounds_qty_resolve_lang:
+    \typeout{POLY-QTY(#1)=\l__compounds_qty_lang_str}
+  }
+\ExplSyntaxOff
+
+\TestPoly{german}
+
+\begin{english}
+  \TestPoly{english}
+  \OMIT\cmpd[equiv=1.0, yield=85]{tbu}.\TIMO
+\end{english}
+
+\begin{french}
+  \TestPoly{french}
+  \OMIT\cmpd[equiv=1.0, yield=85]{cat}.\TIMO
+\end{french}
+
+\OMIT
+\end{document}

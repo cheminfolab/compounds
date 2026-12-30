@@ -1,0 +1,18 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== USER COLLISION VIA NAMES ===
+! Package compounds Error: Acronym ID 'ms' (prefix='', case-insensitive=false) for compound 'ms|||' collides with an existing manual acronym declaration. Disambiguate with 'acronym-id' or 'acronyms/id-prefix'.
+Type <return> to continue.
+ ...                                              
+l. ...\cname[style=acronym]{ms}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Acronym ID 'ms' (prefix='', case-insensitive=false) for compound 'ms|||' collides with an existing manual acronym declaration. Disambiguate with 'acronym-id' or 'acronyms/id-prefix'.
+Type <return> to continue.
+ ...                                              
+l. ...\cmpd[style=acronym]{ms}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+\g__compounds_uid_occ_72DAE95CA21FD9645B88C3EB5D1FC7B5_int=\count...

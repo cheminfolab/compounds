@@ -1,0 +1,11 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+! Package compounds Error: Module 'acronyms-acro' requires 'acro' v3 (major version >= 3); 'acro' v2 ('[=v2]' / acro2) or an incompatible version was detected. Deactivating acronym bridge (falling back to plain compounds output).
+Type <return> to continue.
+ ...                                              
+l. ...\begin{document}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== ACRO V2 REJECTION AND FALLBACK ===
+AC-ACTIVE=FALSE

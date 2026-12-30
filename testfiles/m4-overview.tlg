@@ -1,0 +1,87 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== TREE ASSERTIONS ===
+---TREECONDITIONAL---
+ROW(d=0,ph=0)=lone||counterion=BArF4||p=1, 2
+ROW(d=0,ph=1)=fam||||p=
+ROW(d=1,ph=0)=fam|a|counterion=BArF4||p=1, 3
+ROW(d=1,ph=0)=fam|b|counterion=BArF4||p=1
+ROW(d=0,ph=1)=subf|b|||p=
+ROW(d=1,ph=0)=subf|b|counterion=BArF4||p=1
+ROW(d=1,ph=0)=subf|b|counterion=PF6||p=1
+ROW(d=0,ph=0)=benz||||p=1--3
+ROW(d=1,ph=0)=benz|||c13|p=1
+ROW(d=0,ph=0)=sicomp||||p=2
+---TREEOMIT---
+ROW(d=0,ph=0)=lone||counterion=BArF4||p=1, 2
+ROW(d=0,ph=0)=fam|a|counterion=BArF4||p=1, 3
+ROW(d=0,ph=0)=fam|b|counterion=BArF4||p=1
+ROW(d=0,ph=0)=subf|b|counterion=BArF4||p=1
+ROW(d=0,ph=0)=subf|b|counterion=PF6||p=1
+ROW(d=0,ph=0)=benz||||p=1--3
+ROW(d=1,ph=0)=benz|||c13|p=1
+ROW(d=0,ph=0)=sicomp||||p=2
+---TREEALWAYS---
+ROW(d=0,ph=1)=lone||||p=
+ROW(d=1,ph=0)=lone||counterion=BArF4||p=1, 2
+ROW(d=0,ph=1)=fam||||p=
+ROW(d=1,ph=1)=fam|a|||p=
+ROW(d=2,ph=0)=fam|a|counterion=BArF4||p=1, 3
+ROW(d=1,ph=1)=fam|b|||p=
+ROW(d=2,ph=0)=fam|b|counterion=BArF4||p=1
+ROW(d=0,ph=1)=subf||||p=
+ROW(d=1,ph=1)=subf|b|||p=
+ROW(d=2,ph=0)=subf|b|counterion=BArF4||p=1
+ROW(d=2,ph=0)=subf|b|counterion=PF6||p=1
+ROW(d=0,ph=0)=benz||||p=1--3
+ROW(d=1,ph=0)=benz|||c13|p=1
+ROW(d=0,ph=0)=sicomp||||p=2
+---TREEINCLUDE-UNPRINTED---
+ROW(d=0,ph=0)=unprinted_init||||p=
+ROW(d=0,ph=0)=lone||counterion=BArF4||p=1, 2
+ROW(d=0,ph=1)=fam||||p=
+ROW(d=1,ph=0)=fam|a|counterion=BArF4||p=1, 3
+ROW(d=1,ph=0)=fam|b|counterion=BArF4||p=1
+ROW(d=0,ph=1)=subf|b|||p=
+ROW(d=1,ph=0)=subf|b|counterion=BArF4||p=1
+ROW(d=1,ph=0)=subf|b|counterion=PF6||p=1
+ROW(d=0,ph=0)=benz||||p=1--3
+ROW(d=1,ph=0)=benz|||c13|p=1
+ROW(d=0,ph=0)=sicomp||||p=2
+---TREEPAGES-FIRST---
+ROW(d=0,ph=0)=lone||counterion=BArF4||p=1
+ROW(d=0,ph=1)=fam||||p=
+ROW(d=1,ph=0)=fam|a|counterion=BArF4||p=1
+ROW(d=1,ph=0)=fam|b|counterion=BArF4||p=1
+ROW(d=0,ph=1)=subf|b|||p=
+ROW(d=1,ph=0)=subf|b|counterion=BArF4||p=1
+ROW(d=1,ph=0)=subf|b|counterion=PF6||p=1
+ROW(d=0,ph=0)=benz||||p=1
+ROW(d=1,ph=0)=benz|||c13|p=1
+ROW(d=0,ph=0)=sicomp||||p=2
+---PAGEHYPERLINKS---
+PAGELINK=page.1|1
+PAGELINK=page.3|3
+PAGELINK=page.1|1
+PAGELINK=page.2|2
+PAGELINK=page.1|1
+PAGELINK=page.3|3
+=== OVERVIEW DIAGNOSTICS ===
+Package compounds Warning: Compound overview contains 10 rows (exceeds overview/row-warn-limit=2). Consider using 'backend=list' for faster compilation on large tables.
+Package compounds Warning: Multi-column layout detected; 'longtblr' is not supported in multi-column mode. Falling back automatically to 'overview-list' (backend=auto).
+! Package compounds Error: Overview 'backend=tabularray' cannot run in multi-column mode. Switch to 'backend=list', or wrap the overview in \onecolumn (or \onecolumngrid in revtex4-2).
+Type <return> to continue.
+ ...                                              
+l. ......undsoverview[backend=tabularray, title={}]
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== HEADING & LABEL OPTIONS ===
+CUSTOM-HEAD=Global Custom
+[3
+]
+SUBSEC-AFTER-NUM=0.1
+[4]
+SUBSEC-AFTER-STAR=0.1
+REF-NUM=0.1|NAME=Numbered Subsec
+PAGE-STAR=4|PAGE-NONE=4

@@ -1,0 +1,661 @@
+% compounds-registry.def — Internal on-demand variant-aware metadata registry
+\ProvidesExplFile{compounds-registry.def}{2026-12-22}{0.1.0}
+  {Normalized variant-aware chemical metadata registry for compounds}
+
+\cs_generate_variant:Nn \str_lowercase:n { e }
+\cs_generate_variant:Nn \tl_rescan:nn { ne , nV }
+\cs_generate_variant:Nn \str_set:Nn { cV , ce }
+
+% -----------------------------------------------------------------------------
+% Configuration & Messages
+% -----------------------------------------------------------------------------
+
+\bool_new:N \g__compounds_reg_parent_fallback_bool
+
+\keys_define:nn { compounds }
+  {
+    registry/parent-fallback .bool_gset:N = \g__compounds_reg_parent_fallback_bool ,
+  }
+
+\msg_new:nnn { compounds } { visual-key-in-data }
+  {
+    Visual~slot~key~'#1'~is~not~allowed~in~chemical~data~files~(entry~'#2').~
+    Configure~formatting~and~slots~in~the~LaTeX~preamble.
+  }
+
+\msg_new:nnn { compounds } { duplicate-db-key }
+  {
+    Duplicate~compound~key~'#1'~in~'#2'~(line~#3).
+  }
+
+% -----------------------------------------------------------------------------
+% Field domain classification (O(1) csname hash lookup, zero regex)
+% -----------------------------------------------------------------------------
+% Returns domain in \l__compounds_reg_domain_str:
+%   visual | verbatim | numeric | display | ignore
+
+\str_new:N \l__compounds_reg_domain_str
+\str_new:N \l__compounds_reg_field_str
+\str_new:N \l__compounds_reg_hash_str
+
+\cs_new:cpn { c__compounds_dom_slot_str }      { visual }
+\cs_new:cpn { c__compounds_dom_priority_str }  { visual }
+\cs_new:cpn { c__compounds_dom_separator_str } { visual }
+\cs_new:cpn { c__compounds_dom_display_str }   { visual }
+\cs_new:cpn { c__compounds_dom_label_str }     { visual }
+\cs_new:cpn { c__compounds_dom_position_str }  { visual }
+\cs_new:cpn { c__compounds_dom_smiles_str }    { verbatim }
+\cs_new:cpn { c__compounds_dom_inchi_str }     { verbatim }
+\cs_new:cpn { c__compounds_dom_inchikey_str }  { verbatim }
+\cs_new:cpn { c__compounds_dom_cas_str }       { verbatim }
+\cs_new:cpn { c__compounds_dom_ghs_str }       { verbatim }
+\cs_new:cpn { c__compounds_dom_mw_str }        { numeric }
+\cs_new:cpn { c__compounds_dom_name_str }      { display }
+\cs_new:cpn { c__compounds_dom_name-en_str }   { display }
+\cs_new:cpn { c__compounds_dom_name-de_str }   { display }
+\cs_new:cpn { c__compounds_dom_name-fr_str }   { display }
+\cs_new:cpn { c__compounds_dom_name-cap_str }  { display }
+\cs_new:cpn { c__compounds_dom_acronym_str }           { display }
+\cs_new:cpn { c__compounds_dom_acronym-id_str }        { verbatim }
+\cs_new:cpn { c__compounds_dom_acronym-sort_str }      { verbatim }
+\cs_new:cpn { c__compounds_dom_acronym-pdfstring_str } { display }
+\cs_new:cpn { c__compounds_dom_acronym-tag_str }       { verbatim }
+\cs_new:cpn { c__compounds_dom_formula_str }           { display }
+\cs_new:cpn { c__compounds_dom_pdfstring_str }         { display }
+
+% Classify an ALREADY lowercased, trimmed field name #1 into \l__compounds_reg_domain_str
+\cs_new_protected:Npn \__compounds_reg_classify_lc:n #1
+  {
+    \cs_if_exist:cTF { c__compounds_dom_ #1 _str }
+      { \str_set_eq:Nc \l__compounds_reg_domain_str { c__compounds_dom_ #1 _str } }
+      {
+        \bool_lazy_any:nTF
+          {
+            { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 5 } } { name- } }
+            { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 8 } } { acronym- } }
+            { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 10 } } { pdfstring- } }
+          }
+          { \str_set:Nn \l__compounds_reg_domain_str { display } }
+          { \str_set:Nn \l__compounds_reg_domain_str { ignore } }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_classify_lc:n { V }
+
+\cs_new_protected:Npn \__compounds_reg_classify_field:n #1
+  {
+    \str_set:Ne \l__compounds_reg_field_str
+      { \str_lowercase:e { \tl_trim_spaces:e { \tl_to_str:n {#1} } } }
+    \__compounds_reg_classify_lc:V \l__compounds_reg_field_str
+  }
+
+% -----------------------------------------------------------------------------
+% Non-marking acronym-entry index (O(1) deduplicated sequence, zero regex)
+% Populated only for non-blank display-domain `acronym` or `acronym-<bcp47>`
+% fields (explicitly excluding reserved metadata keys acronym-id/sort/pdfstring/tag).
+% -----------------------------------------------------------------------------
+
+\seq_new:N  \g__compounds_reg_acronym_canons_seq
+\bool_new:N \l__compounds_reg_bcp_ok_bool
+\seq_new:N  \l__compounds_reg_bcp_parts_seq
+\str_const:Nn \c__compounds_reg_dash_str { - }
+
+\prg_new_conditional:Npnn \__compounds_reg_is_reserved_ac_meta:n #1 { p , T , F , TF }
+  {
+    \bool_lazy_any:nTF
+      {
+        { \str_if_eq_p:nn {#1} { acronym-id } }
+        { \str_if_eq_p:nn {#1} { acronym-sort } }
+        { \str_if_eq_p:nn {#1} { acronym-pdfstring } }
+        { \str_if_eq_p:nn {#1} { acronym-tag } }
+      }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+
+% Validate BCP-47 language tag shape: 2-3 ASCII letters + optional (-<alnum>+)*
+\cs_new_protected:Npn \__compounds_reg_check_bcp_lang:n #1
+  {
+    \bool_set_false:N \l__compounds_reg_bcp_ok_bool
+    \str_if_empty:nF {#1}
+      {
+        \seq_set_split:NVn \l__compounds_reg_bcp_parts_seq \c__compounds_reg_dash_str {#1}
+        \bool_set_true:N \l__compounds_reg_bcp_ok_bool
+        \str_set:Ne \l_tmpa_str { \seq_item:Nn \l__compounds_reg_bcp_parts_seq { 1 } }
+        % Primary subtag: 2-3 ASCII letters
+        \int_set:Nn \l_tmpb_int { \str_count:N \l_tmpa_str }
+        \bool_lazy_and:nnTF
+          { \int_compare_p:n { \l_tmpb_int >= 2 } }
+          { \int_compare_p:n { \l_tmpb_int <= 3 } }
+          {
+            \str_map_inline:Nn \l_tmpa_str
+              {
+                \int_set:Nn \l_tmpa_int { `##1 }
+                \bool_lazy_or:nnF
+                  {
+                    \bool_lazy_and_p:nn
+                      { \int_compare_p:n { \l_tmpa_int >= `a } }
+                      { \int_compare_p:n { \l_tmpa_int <= `z } }
+                  }
+                  {
+                    \bool_lazy_and_p:nn
+                      { \int_compare_p:n { \l_tmpa_int >= `A } }
+                      { \int_compare_p:n { \l_tmpa_int <= `Z } }
+                  }
+                  {
+                    \bool_set_false:N \l__compounds_reg_bcp_ok_bool
+                    \str_map_break:
+                  }
+              }
+          }
+          { \bool_set_false:N \l__compounds_reg_bcp_ok_bool }
+        % Remaining subtags (if any): 1+ ASCII alnum
+        \bool_if:NT \l__compounds_reg_bcp_ok_bool
+          {
+            \int_step_inline:nnn { 2 } { \seq_count:N \l__compounds_reg_bcp_parts_seq }
+              {
+                \str_set:Ne \l_tmpa_str { \seq_item:Nn \l__compounds_reg_bcp_parts_seq {##1} }
+                \str_if_empty:NTF \l_tmpa_str
+                  { \bool_set_false:N \l__compounds_reg_bcp_ok_bool }
+                  {
+                    \str_map_inline:Nn \l_tmpa_str
+                      {
+                        \int_set:Nn \l_tmpa_int { `####1 }
+                        \bool_lazy_any:nF
+                          {
+                            {
+                              \bool_lazy_and_p:nn
+                                { \int_compare_p:n { \l_tmpa_int >= `a } }
+                                { \int_compare_p:n { \l_tmpa_int <= `z } }
+                            }
+                            {
+                              \bool_lazy_and_p:nn
+                                { \int_compare_p:n { \l_tmpa_int >= `A } }
+                                { \int_compare_p:n { \l_tmpa_int <= `Z } }
+                            }
+                            {
+                              \bool_lazy_and_p:nn
+                                { \int_compare_p:n { \l_tmpa_int >= `0 } }
+                                { \int_compare_p:n { \l_tmpa_int <= `9 } }
+                            }
+                          }
+                          {
+                            \bool_set_false:N \l__compounds_reg_bcp_ok_bool
+                            \str_map_break:
+                          }
+                      }
+                  }
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_check_bcp_lang:n { e }
+
+% #1 = hash, #2 = canon, #3 = lowercased field, #4 = raw value
+\cs_new_protected:Npn \__compounds_reg_maybe_index_acronym:nnnn #1#2#3#4
+  {
+    \bool_lazy_all:nT
+      {
+        { ! \tl_if_blank_p:n {#4} }
+        { \str_if_eq_p:Vn \l__compounds_reg_domain_str { display } }
+        { ! \__compounds_reg_is_reserved_ac_meta_p:n {#3} }
+        { ! \cs_if_exist_p:c { g__compounds_reg_acidx_ #1 _bool } }
+      }
+      {
+        \str_if_eq:nnTF {#3} { acronym }
+          { \bool_set_true:N \l__compounds_reg_bcp_ok_bool }
+          {
+            \str_if_eq:eeTF { \str_range:nnn {#3} { 1 } { 8 } } { acronym- }
+              { \__compounds_reg_check_bcp_lang:e { \str_range:nnn {#3} { 9 } { -1 } } }
+              { \bool_set_false:N \l__compounds_reg_bcp_ok_bool }
+          }
+        \bool_if:NT \l__compounds_reg_bcp_ok_bool
+          {
+            \bool_new:c { g__compounds_reg_acidx_ #1 _bool }
+            \bool_gset_true:c { g__compounds_reg_acidx_ #1 _bool }
+            \seq_gput_right:Nn \g__compounds_reg_acronym_canons_seq {#2}
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_maybe_index_acronym:nnnn { Vnnn }
+
+% Cross-module SPI: iterate acronym-bearing canonical keys without marking accessed
+\cs_new_protected:Npn \compounds_registry_map_acronym_entries:n #1
+  { \seq_map_inline:Nn \g__compounds_reg_acronym_canons_seq {#1} }
+
+% -----------------------------------------------------------------------------
+% Accessed-key O(1) tracking (captures \cname-only entries & fallback ancestors)
+% -----------------------------------------------------------------------------
+
+\int_new:N \g__compounds_reg_accessed_len_int
+
+\cs_new_protected:Npn \__compounds_reg_mark_accessed:n #1
+  {
+    \str_set:Ne \l__compounds_reg_hash_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cF { g__compounds_reg_acc_ \l__compounds_reg_hash_str _bool }
+      {
+        \bool_new:c { g__compounds_reg_acc_ \l__compounds_reg_hash_str _bool }
+        \bool_gset_true:c { g__compounds_reg_acc_ \l__compounds_reg_hash_str _bool }
+        \int_gincr:N \g__compounds_reg_accessed_len_int
+        \str_new:c { g__compounds_reg_acc_ \int_use:N \g__compounds_reg_accessed_len_int _str }
+        \str_gset:cn { g__compounds_reg_acc_ \int_use:N \g__compounds_reg_accessed_len_int _str } {#1}
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_mark_accessed:n { V , e }
+
+\cs_new_protected:Npn \compounds_registry_map_accessed:n #1
+  {
+    \cs_set_protected:Npn \__compounds_reg_map_acc_fn:n ##1 {#1}
+    \int_step_inline:nn { \g__compounds_reg_accessed_len_int }
+      {
+        \exp_args:Ne \__compounds_reg_map_acc_fn:n
+          { \str_use:c { g__compounds_reg_acc_ ##1 _str } }
+      }
+  }
+
+% -----------------------------------------------------------------------------
+% Entry registration & field storage SPI (fast hash-cached O(1) storage)
+% -----------------------------------------------------------------------------
+
+% Register an entry key (detects duplicates across loaders); leaves MD5 in \l__compounds_reg_hash_str
+\cs_new_protected:Npn \__compounds_reg_begin_entry:nnn #1#2#3
+  {
+    % #1 = canon, #2 = filepath, #3 = line
+    \str_set:Ne \l__compounds_reg_hash_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cTF { g__compounds_reg_ \l__compounds_reg_hash_str _exists_bool }
+      { \msg_error:nnnnn { compounds } { duplicate-db-key } {#1} {#2} {#3} }
+      {
+        \cs_gset_eq:cN { g__compounds_reg_ \l__compounds_reg_hash_str _exists_bool } \c_true_bool
+        \tl_gclear_new:c { g__compounds_reg_ \l__compounds_reg_hash_str _fields_tl }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_begin_entry:nnn { VVn , VVe }
+
+% Fast pre-hashed put (used by loaders after __compounds_reg_begin_entry:nnn)
+% #1 = md5 hash, #2 = canon (for error msg only), #3 = lowercased trimmed field, #4 = raw str value
+\cs_new_protected:Npn \__compounds_reg_put_fast:nnnn #1#2#3#4
+  {
+    \__compounds_reg_classify_lc:n {#3}
+    \str_if_eq:VnTF \l__compounds_reg_domain_str { ignore }
+      { }
+      {
+        \str_if_eq:VnTF \l__compounds_reg_domain_str { visual }
+          { \msg_error:nnnn { compounds } { visual-key-in-data } {#3} {#2} }
+          {
+            \cs_if_exist:cF { g__compounds_reg_ #1 _f_ #3 _str }
+              { \tl_gput_right:cn { g__compounds_reg_ #1 _fields_tl } { {#3} } }
+            \tl_gset:cn { g__compounds_reg_ #1 _f_ #3 _str } {#4}
+            \__compounds_reg_maybe_index_acronym:nnnn {#1} {#2} {#3} {#4}
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_put_fast:nnnn { VVVV , VVnn , VVVn }
+\cs_generate_variant:Nn \tl_gput_right:Nn { cn }
+
+% Cross-module SPI: put a raw field string into the registry
+\cs_new_protected:Npn \compounds_registry_put_compound:nnn #1#2#3
+  {
+    \__compounds_reg_classify_field:n {#2}
+    \str_if_eq:VnTF \l__compounds_reg_domain_str { ignore }
+      { }
+      {
+        \str_if_eq:VnTF \l__compounds_reg_domain_str { visual }
+          { \msg_error:nnVn { compounds } { visual-key-in-data } \l__compounds_reg_field_str {#1} }
+          { \__compounds_reg_store_raw:nVn {#1} \l__compounds_reg_field_str {#3} }
+      }
+  }
+\cs_generate_variant:Nn \compounds_registry_put_compound:nnn { VVV , VVn , VnV }
+
+\cs_new_protected:Npn \__compounds_reg_store_raw:nnn #1#2#3
+  {
+    \str_set:Ne \l__compounds_reg_hash_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cF { g__compounds_reg_ \l__compounds_reg_hash_str _exists_bool }
+      {
+        \cs_gset_eq:cN { g__compounds_reg_ \l__compounds_reg_hash_str _exists_bool } \c_true_bool
+        \tl_gclear_new:c { g__compounds_reg_ \l__compounds_reg_hash_str _fields_tl }
+      }
+    \cs_if_exist:cF { g__compounds_reg_ \l__compounds_reg_hash_str _f_ #2 _str }
+      { \tl_gput_right:cn { g__compounds_reg_ \l__compounds_reg_hash_str _fields_tl } { {#2} } }
+    \tl_gset:cn { g__compounds_reg_ \l__compounds_reg_hash_str _f_ #2 _str } {#3}
+    \__compounds_reg_maybe_index_acronym:Vnnn \l__compounds_reg_hash_str {#1} {#2} {#3}
+  }
+\cs_generate_variant:Nn \__compounds_reg_store_raw:nnn { nVn }
+
+% Cross-module SPI: test entry existence (marks accessed when present)
+\cs_new_protected:Npn \compounds_registry_if_exist:nTF #1#2#3
+  {
+    \str_set:Ne \l__compounds_reg_hash_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cTF { g__compounds_reg_ \l__compounds_reg_hash_str _exists_bool }
+      {
+        \__compounds_reg_mark_accessed:n {#1}
+        #2
+      }
+      { #3 }
+  }
+
+% Cross-module SPI: iterate all stored (field, raw-val) pairs for <canon>
+\cs_new_protected:Npn \compounds_registry_map_raw_fields:nn #1#2
+  {
+    \str_set:Ne \l__compounds_reg_hash_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cT { g__compounds_reg_ \l__compounds_reg_hash_str _fields_tl }
+      {
+        \cs_set_protected:Npn \__compounds_reg_raw_cb:nn ##1##2 {#2}
+        \tl_map_inline:cn { g__compounds_reg_ \l__compounds_reg_hash_str _fields_tl }
+          {
+            \exp_args:Nne \__compounds_reg_raw_cb:nn {##1}
+              { \tl_use:c { g__compounds_reg_ \l__compounds_reg_hash_str _f_ ##1 _str } }
+          }
+      }
+  }
+\cs_generate_variant:Nn \tl_map_inline:Nn { cn }
+
+% -----------------------------------------------------------------------------
+% Field retrieval SPI: compounds_registry_get:nnNTF
+% Retokenizes display fields on first access (cached in O(1) hash storage);
+% keeps verbatim and numeric domains as raw detokenized strings.
+% -----------------------------------------------------------------------------
+
+\cs_generate_variant:Nn \tl_gset_rescan:Nnn { cnv }
+
+\str_new:N \l_compounds_reg_resolved_canon_str
+
+% Unified non-marking display tokenization under fixed document catcode table
+% #1 = md5 hash, #2 = lowercased field
+\cs_new_protected:Npn \__compounds_reg_ensure_tokenized_hash:nn #1#2
+  {
+    \cs_if_exist:cT { g__compounds_reg_ #1 _f_ #2 _str }
+      {
+        \cs_if_exist:cF { g__compounds_reg_ #1 _t_ #2 _tl }
+          {
+            \tl_new:c { g__compounds_reg_ #1 _t_ #2 _tl }
+            \tl_gset_rescan:cnv
+              { g__compounds_reg_ #1 _t_ #2 _tl }
+              {
+                \sys_if_engine_luatex:TF
+                  { \tex_catcodetable:D \c_document_cctab }
+                  { \cctab_select:N \c_document_cctab }
+              }
+              { g__compounds_reg_ #1 _f_ #2 _str }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_ensure_tokenized_hash:nn { VV , Vn }
+
+% Cross-module SPI: ensure display field is tokenized without marking accessed
+\cs_new_protected:Npn \compounds_registry_ensure_tokenized_nomark:nn #1#2
+  {
+    \__compounds_reg_classify_field:n {#2}
+    \str_set:Ne \l__compounds_reg_hash_str { \str_mdfive_hash:n {#1} }
+    \__compounds_reg_ensure_tokenized_hash:VV \l__compounds_reg_hash_str \l__compounds_reg_field_str
+  }
+\cs_generate_variant:Nn \compounds_registry_ensure_tokenized_nomark:nn { Vn , nV , VV }
+
+\cs_new_protected:Npn \__compounds_reg_get_exact:nnNTF #1#2#3#4#5
+  {
+    \__compounds_reg_classify_field:n {#2}
+    \str_set:Ne \l__compounds_reg_hash_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cTF
+      { g__compounds_reg_ \l__compounds_reg_hash_str _f_ \l__compounds_reg_field_str _str }
+      {
+        \__compounds_reg_mark_accessed:n {#1}
+        \str_set:Nn \l_compounds_reg_resolved_canon_str {#1}
+        \str_if_eq:VnTF \l__compounds_reg_domain_str { display }
+          {
+            \__compounds_reg_ensure_tokenized_hash:VV
+              \l__compounds_reg_hash_str \l__compounds_reg_field_str
+            \tl_set_eq:Nc #3
+              { g__compounds_reg_ \l__compounds_reg_hash_str _t_ \l__compounds_reg_field_str _tl }
+          }
+          {
+            \tl_set:Ne #3
+              { \str_use:c { g__compounds_reg_ \l__compounds_reg_hash_str _f_ \l__compounds_reg_field_str _str } }
+          }
+        #4
+      }
+      { #5 }
+  }
+
+% Parent-fallback eligibility: ONLY name*, name-cap*, acronym* (excluding reserved metadata)
+\prg_new_conditional:Npnn \__compounds_reg_can_fallback:n #1 { T , F , TF }
+  {
+    \bool_lazy_all:nTF
+      {
+        { \g__compounds_reg_parent_fallback_bool }
+        { ! \__compounds_reg_is_reserved_ac_meta_p:n {#1} }
+        {
+          \bool_lazy_any_p:n
+            {
+              { \str_if_eq_p:nn {#1} { name } }
+              { \str_if_eq_p:nn {#1} { name-cap } }
+              { \str_if_eq_p:nn {#1} { acronym } }
+              { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 5 } } { name- } }
+              { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 8 } } { acronym- } }
+            }
+        }
+      }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+\cs_generate_variant:Nn \__compounds_reg_can_fallback:nTF { VTF }
+
+\str_new:N \l__compounds_reg_parent_sub_str
+\str_new:N \l__compounds_reg_parent_main_str
+
+% Cross-module SPI: collect bottom-up fallback chain (main||| -> main|sub|| -> <canon>)
+% without marking entries accessed
+\cs_new_protected:Npn \compounds_registry_collect_fallback_chain:nN #1#2
+  {
+    \seq_clear:N #2
+    \bool_if:NT \g__compounds_reg_parent_fallback_bool
+      {
+        \__compounds_canon_unpack:n {#1}
+        \str_set:Ne \l__compounds_reg_parent_main_str { \l__compounds_id_main_str ||| }
+        \str_if_eq:nVF {#1} \l__compounds_reg_parent_main_str
+          { \seq_put_right:NV #2 \l__compounds_reg_parent_main_str }
+        \str_if_empty:NF \l__compounds_id_sub_str
+          {
+            \str_set:Ne \l__compounds_reg_parent_sub_str
+              { \l__compounds_id_main_str | \l__compounds_id_sub_str || }
+            \bool_lazy_and:nnT
+              { ! \str_if_eq_p:nV {#1} \l__compounds_reg_parent_sub_str }
+              { ! \str_if_eq_p:NN \l__compounds_reg_parent_sub_str \l__compounds_reg_parent_main_str }
+              { \seq_put_right:NV #2 \l__compounds_reg_parent_sub_str }
+          }
+      }
+    \seq_put_right:Nn #2 {#1}
+  }
+\cs_generate_variant:Nn \compounds_registry_collect_fallback_chain:nN { VN }
+
+% Cross-module SPI: get field (with optional parent-fallback for name/name-cap/acronym)
+\cs_new_protected:Npn \compounds_registry_get:nnNTF #1#2#3#4#5
+  {
+    \__compounds_reg_get_exact:nnNTF {#1} {#2} #3
+      { #4 }
+      {
+        \__compounds_reg_can_fallback:VTF \l__compounds_reg_field_str
+          {
+            \__compounds_canon_unpack:n {#1}
+            \str_set:Ne \l__compounds_reg_parent_sub_str
+              { \l__compounds_id_main_str | \l__compounds_id_sub_str || }
+            \str_set:Ne \l__compounds_reg_parent_main_str
+              { \l__compounds_id_main_str ||| }
+            \bool_lazy_and:nnTF
+              { ! \str_if_empty_p:N \l__compounds_id_sub_str }
+              { ! \str_if_eq_p:nV {#1} \l__compounds_reg_parent_sub_str }
+              {
+                \__compounds_reg_get_exact:VnNTF \l__compounds_reg_parent_sub_str {#2} #3
+                  { #4 }
+                  {
+                    \__compounds_reg_get_exact:VnNTF \l__compounds_reg_parent_main_str {#2} #3
+                      { #4 } { #5 }
+                  }
+              }
+              {
+                \str_if_eq:nVTF {#1} \l__compounds_reg_parent_main_str
+                  { #5 }
+                  {
+                    \__compounds_reg_get_exact:VnNTF \l__compounds_reg_parent_main_str {#2} #3
+                      { #4 } { #5 }
+                  }
+              }
+          }
+          { #5 }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_get_exact:nnNTF { VnNTF , nVNTF , VVNTF }
+\cs_generate_variant:Nn \str_if_eq_p:nn { nV }
+\cs_generate_variant:Nn \str_if_eq:nnTF { nVTF }
+
+% Cross-module SPI: return raw string without retokenization or marking accessed
+\cs_new_protected:Npn \compounds_registry_get_raw:nnNTF #1#2#3#4#5
+  {
+    \__compounds_reg_classify_field:n {#2}
+    \str_set:Ne \l__compounds_reg_hash_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cTF
+      { g__compounds_reg_ \l__compounds_reg_hash_str _f_ \l__compounds_reg_field_str _str }
+      {
+        \str_set_eq:Nc #3
+          { g__compounds_reg_ \l__compounds_reg_hash_str _f_ \l__compounds_reg_field_str _str }
+        #4
+      }
+      { #5 }
+  }
+\cs_generate_variant:Nn \compounds_registry_get_raw:nnNTF { VnNTF , nVNTF , VVNTF }
+\cs_new_eq:NN \__compounds_reg_get_raw:nnNTF \compounds_registry_get_raw:nnNTF
+
+% -----------------------------------------------------------------------------
+% Eager begindocument PDF-bookmark cache for .aux-known compounds & aliases
+% Ensures \section{\cmpd{...}} before first body mention expands safely inside
+% \pdfstringdef without non-expandable rescanning.
+% Display fields are retokenized into expandable tl caches so hyperref strips
+% formatting macros (e.g. \textit{tert}-butyl -> tert-butyl); formula is kept raw.
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_rpdf_canon_str
+\str_new:N \l__compounds_rpdf_hash_str
+\str_new:N \l__compounds_rpdf_val_str
+\tl_new:N  \l__compounds_rpdf_tl
+
+\cs_new_protected:Npn \__compounds_reg_store_pdf_tl:nnN #1#2#3
+  {
+    % #1 = lookup key (canon, bare main/main.sub, or alias), #2 = field, #3 = tl var
+    \cs_if_exist:cF { g__compounds_regpdf_ \str_mdfive_hash:n {#1} _ #2 _tl }
+      { \tl_new:c { g__compounds_regpdf_ \str_mdfive_hash:n {#1} _ #2 _tl } }
+    \tl_gset_eq:cN { g__compounds_regpdf_ \str_mdfive_hash:n {#1} _ #2 _tl } #3
+  }
+\cs_generate_variant:Nn \__compounds_reg_store_pdf_tl:nnN { VnN , enN }
+
+\cs_new_protected:Npn \__compounds_reg_prep_pdf_val:nnN #1#2#3
+  {
+    % #1 = md5 hash of db entry, #2 = field, #3 = out tl
+    \str_if_eq:nnTF {#2} { formula }
+      {
+        \tl_set:Ne #3 { \str_use:c { g__compounds_reg_ #1 _f_ #2 _str } }
+      }
+      {
+        \__compounds_reg_classify_field:n {#2}
+        \str_if_eq:VnTF \l__compounds_reg_domain_str { display }
+          {
+            \__compounds_reg_ensure_tokenized_hash:nn {#1} {#2}
+            \tl_set_eq:Nc #3 { g__compounds_reg_ #1 _t_ #2 _tl }
+          }
+          {
+            \tl_set:Ne #3 { \str_use:c { g__compounds_reg_ #1 _f_ #2 _str } }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_prep_pdf_val:nnN { VnN }
+
+\cs_new_protected:Npn \__compounds_reg_populate_pdf_entry:nn #1#2
+  {
+    % #1 = lookup key to index under, #2 = source canon whose fields are copied
+    \str_set:Ne \l__compounds_rpdf_hash_str { \str_mdfive_hash:n {#2} }
+    \cs_if_exist:cT { g__compounds_reg_ \l__compounds_rpdf_hash_str _fields_tl }
+      {
+        \tl_map_inline:cn { g__compounds_reg_ \l__compounds_rpdf_hash_str _fields_tl }
+          {
+            \__compounds_reg_prep_pdf_val:VnN \l__compounds_rpdf_hash_str {##1} \l__compounds_rpdf_tl
+            \__compounds_reg_store_pdf_tl:enN {#1} {##1} \l__compounds_rpdf_tl
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_populate_pdf_entry:nn { VV , eV , Vn }
+
+\cs_new_protected:Npn \__compounds_reg_populate_pdf_canon:n #1
+  {
+    \__compounds_canon_unpack:n {#1}
+    % If parent-fallback is active, populate main then main.sub first so exact entry overrides
+    \bool_if:NT \g__compounds_reg_parent_fallback_bool
+      {
+        \str_set:Ne \l__compounds_reg_parent_main_str { \l__compounds_id_main_str ||| }
+        \str_if_eq:nVF {#1} \l__compounds_reg_parent_main_str
+          { \__compounds_reg_populate_pdf_entry:nV {#1} \l__compounds_reg_parent_main_str }
+        \str_if_empty:NF \l__compounds_id_sub_str
+          {
+            \str_set:Ne \l__compounds_reg_parent_sub_str
+              { \l__compounds_id_main_str | \l__compounds_id_sub_str || }
+            \str_if_eq:nVF {#1} \l__compounds_reg_parent_sub_str
+              { \__compounds_reg_populate_pdf_entry:nV {#1} \l__compounds_reg_parent_sub_str }
+          }
+      }
+    \__compounds_reg_populate_pdf_entry:nn {#1} {#1}
+    % Also index bare main and main.sub for unmodified entries
+    \__compounds_canon_unpack:n {#1}
+    \bool_lazy_and:nnT
+      { \str_if_empty_p:N \l__compounds_id_comps_str }
+      { \str_if_empty_p:N \l__compounds_id_anns_str }
+      {
+        \str_if_empty:NTF \l__compounds_id_sub_str
+          { \__compounds_reg_populate_pdf_entry:Vn \l__compounds_id_main_str {#1} }
+          {
+            \__compounds_reg_populate_pdf_entry:en
+              { \l__compounds_id_main_str . \l__compounds_id_sub_str } {#1}
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_populate_pdf_canon:n { V }
+\cs_generate_variant:Nn \__compounds_reg_populate_pdf_entry:nn { nV , en }
+\cs_generate_variant:Nn \str_if_eq:nnF { nVF }
+
+\AddToHook { begindocument } [ compounds/registry-pdf ]
+  {
+    \int_step_inline:nn { \g__compounds_prev_canons_len_int }
+      {
+        \str_set_eq:Nc \l__compounds_rpdf_canon_str { g__compounds_prev_canon_ #1 _str }
+        \__compounds_reg_populate_pdf_canon:V \l__compounds_rpdf_canon_str
+      }
+    \seq_map_inline:Nn \g__compounds_all_aliases_seq
+      {
+        \str_set_eq:Nc \l__compounds_rpdf_canon_str { g__compounds_alias_ #1 _str }
+        \__compounds_reg_populate_pdf_entry:eV {#1} \l__compounds_rpdf_canon_str
+      }
+  }
+\DeclareHookRule { begindocument } { compounds/registry-pdf } { after } { compounds/core }
+
+% Purely expandable PDF-bookmark field lookup:
+%   1) pre-populated regpdf cache (covers .aux-known canons, bare main/main.sub, aliases)
+%   2) direct raw lookup for unmodified bare key <ref>||| (covers Pass-1 / \cname-only)
+\cs_new:Npn \__compounds_reg_pdf_expand:nnTF #1#2#3#4
+  {
+    \__compounds_reg_pdf_expand_aux:eneTF
+      { \str_mdfive_hash:e { \tl_trim_spaces:e { \tl_to_str:n {#1} } } }
+      {#2}
+      { \str_mdfive_hash:e { \tl_trim_spaces:e { \tl_to_str:n {#1} } ||| } }
+      {#3} {#4}
+  }
+\cs_new:Npn \__compounds_reg_pdf_expand_aux:nnnTF #1#2#3#4#5
+  {
+    \cs_if_exist:cTF { g__compounds_regpdf_ #1 _ #2 _tl }
+      { \tl_use:c { g__compounds_regpdf_ #1 _ #2 _tl } #4 }
+      {
+        \cs_if_exist:cTF { g__compounds_reg_ #3 _t_ #2 _tl }
+          { \tl_use:c { g__compounds_reg_ #3 _t_ #2 _tl } #4 }
+          {
+            \cs_if_exist:cTF { g__compounds_reg_ #3 _f_ #2 _str }
+              { \str_use:c { g__compounds_reg_ #3 _f_ #2 _str } #4 }
+              { #5 }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_pdf_expand_aux:nnnTF { eneTF }
+
+\endinput

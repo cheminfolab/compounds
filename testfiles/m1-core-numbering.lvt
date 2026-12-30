@@ -1,0 +1,162 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{compounds}
+
+% Register test components, roles, and aliases
+\DeclareCompoundComponent{BArF4}{
+  role = counterion,
+  display = {BAr\textsuperscript{F}\textsubscript{4}},
+  pdfstring = {BArF4},
+}
+\DeclareCompoundComponent{PF6}{
+  role = counterion,
+  display = {PF\textsubscript{6}},
+  pdfstring = {PF6},
+}
+\DeclareCompoundComponent{Cl}{
+  role = counterion,
+  display = {Cl},
+}
+\DeclareCompoundComponent{Cl}{
+  role = substituent,
+  display = {Cl},
+}
+\DeclareCompoundComponent{PPh3}{
+  role = ligand,
+  display = {PPh\textsubscript{3}},
+  pdfstring = {PPh3},
+}
+\DeclareCompoundComponent{Me}{
+  role = substituent,
+  display = {Me},
+}
+\DeclareCompoundSlotRole{ox}{
+  slot = post-sup,
+  priority = 5,
+  separator = {,},
+  unique = true,
+}
+\DeclareCompoundComponent{II}{role = ox, display = {II}}
+\DeclareCompoundComponent{III}{role = ox, display = {III}}
+\DeclareCompoundAlias{mycat}{cat.b+counterion:BArF4@rac}
+
+% Preamble \cnrinit priority: must receive number 1 before body compounds
+\cnrinit{preinit}
+
+\begin{document}
+\START
+\OMIT
+
+% Body usage to populate .aux across 3 passes
+Preamble init: \cnr{preinit}.
+
+% Hybrid path/KV & six-slot merging (priority: ligand=10 before counterion=20)
+Basic sub: \cnr{cat.a}, \cnr{cat.b}, \cnr{cat.b+BArF4},
+\cnr[counterion=BArF4]{cat.b}, \cnr{mycat},
+\cnr{cat.b+counterion:BArF4+ligand:PPh3+substituent:Me@rac},
+\cnr{cat.b+counterion:Cl+substituent:Cl}.
+
+% Range compression cases:
+% 2-item pair (uncompressed 3a,b), 2-item modified pair (3a,b^{BArF4}),
+% 3-item range (4a--c), 3-item modified range (4a--c^{BArF4}),
+% non-consecutive (4a, 4c), heterogeneous static components (4a^{BArF4}, 4b^{PF6})
+\cnr{pair.a, pair.b}.
+\cnr[counterion=BArF4]{pair.a, pair.b}.
+\cnr{rng.a, rng.b, rng.c}.
+\cnr[counterion=BArF4]{rng.a, rng.b, rng.c}.
+\cnr{rng.a, rng.c}.
+\cnr{rng.a+BArF4, rng.b+PF6}.
+
+% Math mode & bold heading rendering
+\textbf{Bold \cnr{cat.b+BArF4}} and $k_{\cnr{cat.b+BArF4+Me}}$.
+
+% Body \cnrinit in vertical mode (must not corrupt \lastskip)
+\par\vskip 10pt
+\cnrinit{vinit}
+\edef\testvskip{\the\lastskip}
+After vinit: \cnr{vinit}.
+
+% \cnrreset with prefix=S and epoch-crossing rules
+\cnrreset[prefix=S]
+SI compound: \cnr{si1}.
+Re-cited main-epoch compound keeps original epoch/prefix: \cnr{cat.a}.
+New sub-compound of prior-epoch parent inherits original epoch/prefix: \cnr{cat.c}.
+New SI compound: \cnr{si2}.
+
+% Core guards bidirectionally against chemnum (verified below via hook)
+
+\clearpage
+\TIMO
+
+% Deterministic engine-neutral log assertions
+\ExplSyntaxOn
+\TYPE { ===~M1~CORE~ASSERTIONS~=== }
+\TYPE { preinit=\cnrplain{preinit} }
+\TYPE { cat.a=\cnrplain{cat.a} }
+\TYPE { cat.b=\cnrplain{cat.b} }
+\TYPE { cat.c=\cnrplain{cat.c} }
+\TYPE { mycat=\cnrplain{mycat} }
+\TYPE { vinit=\cnrplain{vinit} }
+\TYPE { si1=\cnrplain{si1} }
+\TYPE { si2=\cnrplain{si2} }
+\TYPE { vskip=\testvskip }
+
+% Verify canonical lexicographic normalization parity (inline vs. KV)
+\seq_clear:N \l__compounds_call_comps_seq
+\seq_clear:N \l__compounds_call_anns_seq
+\compounds_id_resolve_call:nN { cat.b+counterion:BArF4+ligand:PPh3@rac } \l_tmpa_str
+\TYPE { canon-inline=\l_tmpa_str }
+
+\seq_clear:N \l__compounds_call_comps_seq
+\seq_clear:N \l__compounds_call_anns_seq
+\keys_set:nn { compounds/call } { counterion = BArF4 , ligand = PPh3 , annotation = rac }
+\compounds_id_resolve_call:nN { cat.b } \l_tmpb_str
+\TYPE { canon-kv=\l_tmpb_str }
+
+% Verify syntactic DB normalization (preamble-independent, explicit role:key)
+\compounds_id_normalize_syntactic:nN { cat.b+ligand:UnusedLig+counterion:UnusedIon@rac } \l_tmpa_str
+\TYPE { canon-syntactic=\l_tmpa_str }
+
+% Verify priority order in post-sup (ligand=10 before counterion=20)
+\compounds_core_get_prop:nnNTF
+  { cat|b|counterion=BArF4,ligand=PPh3,substituent=Me|rac }
+  { plain_label } \l_tmpa_tl
+  { \TYPE { merged-plain=\l_tmpa_tl } }
+  { \TYPE { merged-plain=MISSING } }
+
+% Verify post-suffix annotation slot setting
+\cmpdsetup { format/annotation-slot = post-suffix }
+\__compounds_canon_unpack:n { cat|b|counterion=BArF4|rac }
+\__compounds_slots_assemble:VV \l__compounds_id_comps_str \l__compounds_id_anns_str
+\__compounds_slots_build_strings:nNN { 2b } \l_tmpa_str \l_tmpb_str
+\TYPE { post-suffix-plain=\l_tmpa_str }
+\cmpdsetup { format/annotation-slot = pre-prefix }
+
+% Verify expected diagnostics (redirected cleanly to log for deterministic .tlg)
+\msg_redirect_module:nnn { compounds } { error } { warning }
+
+% 1. Flat call-key collision in \DeclareCompoundSlotRole
+\__compounds_register_role:nn { link } { slot = post-sup }
+% 2. Invalid main/sub slot in \DeclareCompoundSlotRole
+\__compounds_register_role:nn { badrole } { slot = main }
+% 3. Ambiguous unqualified +Cl
+\seq_clear:N \l__compounds_call_comps_seq
+\seq_clear:N \l__compounds_call_anns_seq
+\compounds_id_resolve_call:nN { cat.b+Cl } \l_tmpa_str
+% 4. Unique role conflict (ox=II and ox=III)
+\compounds_id_resolve_call:nN { cat.b+ox:II+ox:III } \l_tmpa_str
+% 5. Unknown static component typo
+\compounds_id_resolve_call:nN { cat.b+BArf4 } \l_tmpa_str
+% 6. core/undeclared = strict on undeclared vs. declared base path
+\cmpdsetup { core/undeclared = strict }
+\__compounds_id_check_undeclared:n { preinit||counterion=BArF4| }
+\__compounds_id_check_undeclared:n { neverdeclared||| }
+\cmpdsetup { core/undeclared = auto }
+% 7. Bidirectional chemnum conflict guard in core
+\UseHook { package / chemnum / before }
+
+\msg_redirect_module:nnn { compounds } { error } { error }
+\ExplSyntaxOff
+
+\END
+\end{document}

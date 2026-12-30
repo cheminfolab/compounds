@@ -1,0 +1,300 @@
+% compounds-compat-babel.def — Internal on-demand babel/polyglossia adapter
+\ProvidesExplFile{compounds-compat-babel.def}{2026-12-22}{0.1.0}
+  {Language adapter for babel and polyglossia in compounds}
+
+\cs_generate_variant:Nn \str_lowercase:n { e }
+
+% -----------------------------------------------------------------------------
+% Shared call-site [lang=<bcp>] key (available to both names and quantities)
+% -----------------------------------------------------------------------------
+
+\str_new:N \l_compounds_call_lang_str
+
+\keys_if_exist:nnTF { compounds/call } { lang }
+  { \msg_error:nnn { compounds } { call-key-collision } { lang } }
+  {
+    \keys_define:nn { compounds/call }
+      {
+        lang .code:n =
+          {
+            \str_set:Ne \l_compounds_call_lang_str
+              { \str_lowercase:e { \tl_trim_spaces:e { \tl_to_str:n {#1} } } }
+          }
+      }
+  }
+
+% -----------------------------------------------------------------------------
+% Package-loaded \BCPdata gating & tag normalization
+% Prevents LaTeX2e's kernel \BCPdata (en-US) from overriding bare `name` when
+% neither babel nor polyglossia is loaded, and treats blank / `und` / `und-*`
+% as unresolved before falling back to \languagename.
+% -----------------------------------------------------------------------------
+
+\prg_new_conditional:Npnn \__compounds_lang_pkg_loaded: { p , T , F , TF }
+  {
+    \IfPackageLoadedTF { babel }
+      { \prg_return_true: }
+      {
+        \IfPackageLoadedTF { polyglossia }
+          { \prg_return_true: }
+          { \prg_return_false: }
+      }
+  }
+
+\prg_new_conditional:Npnn \__compounds_bcp_is_unresolved:n #1 { p , T , F , TF }
+  {
+    \bool_lazy_any:nTF
+      {
+        { \tl_if_blank_p:n {#1} }
+        { \str_if_eq_p:nn {#1} { und } }
+        { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 4 } } { und- } }
+      }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+\cs_generate_variant:Nn \__compounds_bcp_is_unresolved:nTF { VTF }
+
+\str_new:N \l__compounds_lang_tmp_str
+
+\cs_new_protected:Npn \__compounds_read_bcp_key:nN #1#2
+  {
+    \str_clear:N #2
+    \__compounds_lang_pkg_loaded:T
+      {
+        \cs_if_exist:NT \BCPdata
+          {
+            \str_set:Ne \l__compounds_lang_tmp_str
+              { \str_lowercase:e { \tl_trim_spaces:e { \BCPdata {#1} } } }
+            \__compounds_bcp_is_unresolved:VTF \l__compounds_lang_tmp_str
+              { \str_clear:N #2 }
+              { \str_set_eq:NN #2 \l__compounds_lang_tmp_str }
+          }
+      }
+  }
+
+% Extract primary language subtag (tokens before first '-', or full string)
+% Purely expandable delimited '-' splitter (no \seq_set_split)
+\cs_new:Npn \__compounds_bcp_primary_split:w #1 - #2 \q_stop {#1}
+\cs_new:Npn \__compounds_bcp_primary_aux:n #1
+  { \__compounds_bcp_primary_split:w #1 - \q_stop }
+\cs_generate_variant:Nn \__compounds_bcp_primary_aux:n { e }
+
+\cs_new:Npn \compounds_lang_bcp_primary_exp:n #1
+  { \__compounds_bcp_primary_aux:e { \tl_to_str:n {#1} } }
+\cs_generate_variant:Nn \compounds_lang_bcp_primary_exp:n { e , V }
+
+\cs_new_protected:Npn \__compounds_bcp_primary:nN #1#2
+  { \str_set:Ne #2 { \compounds_lang_bcp_primary_exp:n {#1} } }
+\cs_generate_variant:Nn \__compounds_bcp_primary:nN { VN }
+
+% Purely expandable active-language helpers (return "" when no language package
+% is loaded and \l_compounds_call_lang_str is empty, so callers apply bare -> -en)
+\cs_new:Npn \__compounds_bcp_filter_exp:n #1
+  { \__compounds_bcp_is_unresolved:nF {#1} {#1} }
+\cs_generate_variant:Nn \__compounds_bcp_filter_exp:n { e }
+
+\cs_new:Npn \__compounds_read_bcp_key_exp:n #1
+  {
+    \bool_lazy_and:nnT
+      { \__compounds_lang_pkg_loaded_p: }
+      { \cs_if_exist_p:N \BCPdata }
+      {
+        \__compounds_bcp_filter_exp:e
+          { \str_lowercase:e { \tl_trim_spaces:e { \BCPdata {#1} } } }
+      }
+  }
+
+\cs_new:Npn \__compounds_lang_bcp_or_langname_exp:n #1
+  {
+    \str_if_empty:nTF {#1}
+      {
+        \bool_lazy_and:nnT
+          { \__compounds_lang_pkg_loaded_p: }
+          { \cs_if_exist_p:N \languagename }
+          { \str_lowercase:e { \tl_trim_spaces:e { \languagename } } }
+      }
+      {#1}
+  }
+\cs_generate_variant:Nn \__compounds_lang_bcp_or_langname_exp:n { e }
+
+\cs_new:Npn \__compounds_lang_bcp_or_fallback_exp:n #1
+  {
+    \str_if_empty:nTF {#1}
+      {
+        \__compounds_lang_bcp_or_langname_exp:e
+          { \__compounds_read_bcp_key_exp:n { language } }
+      }
+      {#1}
+  }
+\cs_generate_variant:Nn \__compounds_lang_bcp_or_fallback_exp:n { e }
+
+\cs_new:Npn \compounds_lang_current_bcp_exp:
+  {
+    \str_if_empty:NTF \l_compounds_call_lang_str
+      {
+        \__compounds_lang_bcp_or_fallback_exp:e
+          { \__compounds_read_bcp_key_exp:n { tag } }
+      }
+      { \str_use:N \l_compounds_call_lang_str }
+  }
+
+\cs_new:Npn \__compounds_lang_prim_or_split_exp:n #1
+  {
+    \str_if_empty:nTF {#1}
+      { \compounds_lang_bcp_primary_exp:e { \compounds_lang_current_bcp_exp: } }
+      {#1}
+  }
+\cs_generate_variant:Nn \__compounds_lang_prim_or_split_exp:n { e }
+
+\cs_new:Npn \compounds_lang_current_primary_exp:
+  {
+    \str_if_empty:NTF \l_compounds_call_lang_str
+      {
+        \__compounds_lang_prim_or_split_exp:e
+          { \__compounds_read_bcp_key_exp:n { language } }
+      }
+      { \compounds_lang_bcp_primary_exp:V \l_compounds_call_lang_str }
+  }
+
+% Cross-module SPI: current exact lowercase BCP-47 tag (or \languagename fallback, or "")
+\cs_new_protected:Npn \compounds_lang_current_bcp:N #1
+  {
+    \str_if_empty:NTF \l_compounds_call_lang_str
+      {
+        \__compounds_read_bcp_key:nN { tag } #1
+        \str_if_empty:NT #1
+          { \__compounds_read_bcp_key:nN { language } #1 }
+        \bool_lazy_and:nnT
+          { \str_if_empty_p:N #1 }
+          { \__compounds_lang_pkg_loaded_p: }
+          {
+            \cs_if_exist:NT \languagename
+              {
+                \str_set:Ne #1
+                  { \str_lowercase:e { \tl_trim_spaces:e { \languagename } } }
+              }
+          }
+      }
+      { \str_set_eq:NN #1 \l_compounds_call_lang_str }
+  }
+
+% Cross-module SPI: current lowercase primary language subtag (e.g., de, en, fr)
+\cs_new_protected:Npn \compounds_lang_current_primary:N #1
+  {
+    \str_if_empty:NTF \l_compounds_call_lang_str
+      {
+        \__compounds_read_bcp_key:nN { language } #1
+        \str_if_empty:NT #1
+          {
+            \compounds_lang_current_bcp:N \l__compounds_lang_tmp_str
+            \str_if_empty:NF \l__compounds_lang_tmp_str
+              { \__compounds_bcp_primary:VN \l__compounds_lang_tmp_str #1 }
+          }
+      }
+      { \__compounds_bcp_primary:VN \l_compounds_call_lang_str #1 }
+  }
+
+% Cross-module SPI: current casing tag (\BCPdata{casing} -> \BCPdata{language})
+\cs_new_protected:Npn \compounds_lang_current_casing:N #1
+  {
+    \str_if_empty:NTF \l_compounds_call_lang_str
+      {
+        \__compounds_read_bcp_key:nN { casing } #1
+        \str_if_empty:NT #1
+          { \compounds_lang_current_primary:N #1 }
+      }
+      { \str_set_eq:NN #1 \l_compounds_call_lang_str }
+  }
+
+% -----------------------------------------------------------------------------
+% Ordered localized registry probe SPI:
+%   compounds_lang_resolve_field:nnnNTF {<canon>} {<field-base>} {<override>} {\l_tmpa_tl} {<T>} {<F>}
+% Order:
+%   1. override (exact -> primary -> default)
+%   2. babel/polyglossia active (exact tag -> primary language -> \languagename if \BCPdata empty -> default)
+%   3. no language package & no override (default -> -en fallback)
+% Stores winning suffix (e.g., "-de-at", "-de", or "") in \l_compounds_lang_resolved_suffix_str
+% so \Cmpd/\Cname lock the winning bucket before checking name-cap<suffix>.
+% -----------------------------------------------------------------------------
+
+\str_new:N \l_compounds_lang_resolved_suffix_str
+\str_new:N \l__compounds_probe_ovr_str
+\str_new:N \l__compounds_probe_tag_str
+\str_new:N \l__compounds_probe_prim_str
+\str_new:N \l__compounds_probe_field_str
+\bool_new:N \l__compounds_probe_found_bool
+
+\cs_new_protected:Npn \__compounds_probe_try:nnnnN #1#2#3#4#5
+  {
+    % #1 = canon, #2 = field-base, #3 = suffix ("" or "-de"), #4 = mode, #5 = out tl
+    \bool_if:NF \l__compounds_probe_found_bool
+      {
+        \str_set:Ne \l__compounds_probe_field_str { #2 #3 }
+        \compounds_registry_get:nVNTF {#1} \l__compounds_probe_field_str #5
+          {
+            \bool_set_true:N \l__compounds_probe_found_bool
+            \str_set:Nn \l_compounds_lang_resolved_suffix_str {#3}
+          }
+          { }
+      }
+  }
+\cs_generate_variant:Nn \compounds_registry_get:nnNTF { nVNTF }
+\cs_generate_variant:Nn \__compounds_probe_try:nnnnN { nnenN }
+
+\cs_new_protected:Npn \compounds_lang_resolve_field:nnnNTF #1#2#3#4#5#6
+  {
+    \bool_set_false:N \l__compounds_probe_found_bool
+    \str_clear:N \l_compounds_lang_resolved_suffix_str
+    \str_set:Ne \l__compounds_probe_ovr_str
+      { \str_lowercase:e { \tl_trim_spaces:e { \tl_to_str:n {#3} } } }
+
+    \str_if_empty:NTF \l__compounds_probe_ovr_str
+      {
+        \__compounds_lang_pkg_loaded:TF
+          {
+            \__compounds_read_bcp_key:nN { tag } \l__compounds_probe_tag_str
+            \__compounds_read_bcp_key:nN { language } \l__compounds_probe_prim_str
+            % 1. Exact active tag
+            \str_if_empty:NF \l__compounds_probe_tag_str
+              { \__compounds_probe_try:nnenN {#1} {#2} { - \l__compounds_probe_tag_str } { } #4 }
+            % 2. Primary active language
+            \bool_lazy_and:nnT
+              { ! \str_if_empty_p:N \l__compounds_probe_prim_str }
+              { ! \str_if_eq_p:NN \l__compounds_probe_prim_str \l__compounds_probe_tag_str }
+              { \__compounds_probe_try:nnenN {#1} {#2} { - \l__compounds_probe_prim_str } { } #4 }
+            % 3. Raw \languagename fallback ONLY if \BCPdata returned empty/und
+            \bool_lazy_and:nnT
+              { \str_if_empty_p:N \l__compounds_probe_tag_str }
+              { \str_if_empty_p:N \l__compounds_probe_prim_str }
+              {
+                \cs_if_exist:NT \languagename
+                  {
+                    \str_set:Ne \l__compounds_probe_tag_str
+                      { \str_lowercase:e { \tl_trim_spaces:e { \languagename } } }
+                    \str_if_empty:NF \l__compounds_probe_tag_str
+                      { \__compounds_probe_try:nnenN {#1} {#2} { - \l__compounds_probe_tag_str } { } #4 }
+                  }
+              }
+            % 4. Language-neutral default
+            \__compounds_probe_try:nnnnN {#1} {#2} { } { } #4
+          }
+          {
+            % No language package & no override: bare default first, then -en
+            \__compounds_probe_try:nnnnN {#1} {#2} { } { } #4
+            \__compounds_probe_try:nnnnN {#1} {#2} { -en } { } #4
+          }
+      }
+      {
+        % Explicit override ([lang=...] or names/lang)
+        \__compounds_probe_try:nnenN {#1} {#2} { - \l__compounds_probe_ovr_str } { } #4
+        \__compounds_bcp_primary:VN \l__compounds_probe_ovr_str \l__compounds_probe_prim_str
+        \str_if_eq:NNF \l__compounds_probe_prim_str \l__compounds_probe_ovr_str
+          { \__compounds_probe_try:nnenN {#1} {#2} { - \l__compounds_probe_prim_str } { } #4 }
+        \__compounds_probe_try:nnnnN {#1} {#2} { } { } #4
+      }
+
+    \bool_if:NTF \l__compounds_probe_found_bool {#5} {#6}
+  }
+\cs_generate_variant:Nn \compounds_lang_resolve_field:nnnNTF { VnVNTF , nnVNTF }
+
+\endinput

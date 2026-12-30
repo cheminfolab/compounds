@@ -1,0 +1,11 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== LOADER-TOML ENGINE GUARD ===
+(compounds-loader-toml.def
+File: compounds-loader-toml.def ....-..-.. v... LuaLaTeX-only TOML loader and frozen .bib exporter for compounds
+\l__compounds_freeze_depth_int=\count...
+)
+===NO-BABELBCPDATAGATING===
+NOBABEL-BENZ=[]benzene
+NOBABEL-ENONLY=[-en]english-only substrate
+FROZEN-SMILES=C%10CCCCC%10#N

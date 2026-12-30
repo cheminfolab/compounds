@@ -1,0 +1,15 @@
+% Intentionally invalid .bib entries for error diagnostic tests
+@string{FOO = "bar"}
+
+@compound{bad_quote,
+  name = "quoted value",
+}
+
+@compound{bad_concat,
+  name = {part1} # {part2},
+}
+
+@compound{bad_visual,
+  name = {visual key test},
+  slot = {post-sup},
+}

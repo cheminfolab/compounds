@@ -1,0 +1,184 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[ngerman,french,spanish,english]{babel}
+\usepackage{physics}
+\usepackage[pdfencoding=pdfdoc]{hyperref}
+\usepackage[loader-bib,names,quantities]{compounds}
+
+\LoadCompoundsBib{compounds-sample.bib}
+
+\begin{document}
+\START
+
+\OMIT
+% Section with quantities: quantities MUST be suppressed in PDF bookmarks
+\section{Reaction with \cmpd[mass={150}{mg}, equiv=1.0]{benz} and \cnr[yield=85]{cat}}
+
+% 1. Dimensioned keys: {val}{unit}, 3-group {min}{max}{unit}, negative ranges, uncertainties
+\cnr[mass={150}{mg}]{benz};
+\cnr[mass={100}{150}{mg}]{benz};
+\cnr[volume={2.5}{mL}, amount={1.23(4)}{mmol}, concentration={0.5}{mol L^{-1}}]{benz};
+\cnr[mass={-10}{-5}{\degreeCelsius}]{benz};
+\cnr[mass={90}{\degree}, purity=99]{benz}.
+\par
+
+% 2. Fixed-unit keys: scalar, comma decimal, 2-group range, equiv/yield/purity/fraction
+\cnr[equiv=10]{cat};
+\cnr[equiv=1.0]{cat};
+\cnr[equiv={1,5}]{cat};
+\cnr[equiv={1}{2}]{cat};
+\cnr[yield=85]{cat};
+\cnr[yield={80}{85}]{cat};
+\cnr[purity=99]{cat};
+\cnr[fraction=5]{cat}.
+\par
+
+% Fraction unit choices: wt% and %
+\cmpdsetup{quantities/fraction-unit=wt\%}
+\cnr[fraction=10]{cat};
+\cmpdsetup{quantities/fraction-unit=\%}
+\cnr[fraction=2.5]{cat};
+\cmpdsetup{quantities/fraction-unit=mol\%}
+
+% 3. Input-order rendering & \cmpd / \cname / \cnr integration
+\cmpd[mass={150}{mg}, equiv=1.0]{benz};
+\cmpd[equiv=1.0, mass={150}{mg}]{benz};
+\cname[volume={5.0}{mL}, yield=92]{cname_only}.
+\par
+
+% 4. Custom open/close/sep and equiv-label/yield-label under forbid-literal-units=true
+\begingroup
+  \sisetup{forbid-literal-units = true}
+  \cmpdsetup{
+    quantities/sep = {;~},
+    quantities/open = {[},
+    quantities/close = {]},
+    quantities/equiv-label = {eq.},
+    quantities/yield-label = {isolated},
+  }
+  \cnr[mass={150}{\milli\gram}, equiv=1.5, yield=88, purity=99, fraction=5]{benz};
+  \cmpd[amount={2.0}{\milli\mole}, equiv=2.0]{tbu}.
+\endgroup
+\par
+
+% 4b. Scoped siunitx pass-through: engineering-figure rounding on dimensioned keys only,
+%     separate 3-figure rounding on fixed-unit keys, per-key override on yield, and
+%     call-site [siunitx={...}] opt-out
+\begingroup
+  \cmpdsetup{
+    quantities/siunitx = {
+      round-mode = figures,
+      round-precision = 3,
+      prefix-mode = combine-exponent,
+      exponent-mode = engineering,
+    },
+  }
+  \cnr[mass={0.001234}{\gram}, volume={0.002567}{\litre}, equiv=1.0, yield=85, purity=99, fraction=2.5]{benz};
+  \cnr[mass={1500}{\milli\gram}, siunitx={round-mode=none, prefix-mode=input}]{benz}.
+  \par
+  \cmpdsetup{
+    quantities/fixed-siunitx = {
+      round-mode = figures,
+      round-precision = 3,
+    },
+    quantities/yield-siunitx = {
+      round-mode = places,
+      round-precision = 0,
+    },
+  }
+  \cmpd[mass={0.001234}{\gram}, equiv=1.046, fraction=2.5, yield=85.4]{benz}.
+\endgroup
+\par
+
+% 5. Localization across babel languages (en, ngerman, french, spanish -> en fallback)
+%    plus [lang=...] override independent of option order
+\selectlanguage{ngerman}
+\cnr[equiv=1.0, yield=85, purity=99]{benz};
+\cnr[equiv=1.0, lang=fr]{benz};
+\cnr[lang=en, equiv=1.0, yield=85]{benz}.
+\par
+
+\selectlanguage{french}
+\cnr[equiv=1.0, yield=85, purity=99]{benz}.
+\par
+
+\selectlanguage{spanish}
+\cnr[equiv=1.0, yield=85]{benz}.
+\par
+
+\selectlanguage{english}
+\TIMO
+
+% 6. Deterministic assertions on suffix construction, input order, lang resolution, PDF bookmarks
+\TYPE{=== M3 QUANTITIES ASSERTIONS ===}
+\ExplSyntaxOn
+% Helper to inspect the exact deferred suffix tokens populated by compounds/call
+\cs_new_protected:Npn \TestInspectCall #1#2
+  {
+    \group_begin:
+      \tl_clear:N \l_compounds_call_suffix_tl
+      \str_clear:N \l_compounds_call_lang_str
+      \keys_set:nn { compounds/call } {#2}
+      \typeout{SUFFIX(#1)=\tl_to_str:N \l_compounds_call_suffix_tl}
+    \group_end:
+  }
+
+\TestInspectCall{order-me}{mass={150}{mg}, equiv=1.0}
+\TestInspectCall{order-em}{equiv=1.0, mass={150}{mg}}
+\TestInspectCall{range-dim}{mass={-10}{-5}{\degreeCelsius}}
+\TestInspectCall{comma-dec}{equiv={1,5}}
+\TestInspectCall{fixed-rng}{yield={80}{85}}
+\TestInspectCall{symbolic}{mass={150}{\milli\gram}, amount={1.23(4)}{\milli\mole}}
+\TestInspectCall{call-siunitx}{mass={1500}{\milli\gram}, siunitx={round-mode=none}}
+
+% Verify active language resolution for quantities (en, de, fr, es -> en fallback)
+\cs_new_protected:Npn \TestQtyLang #1
+  {
+    \group_begin:
+      \str_set:Nn \l_compounds_call_lang_str {#1}
+      \__compounds_qty_resolve_lang:
+      \typeout{QTY-LANG(#1)=\l__compounds_qty_lang_str}
+    \group_end:
+  }
+\TestQtyLang{en}
+\TestQtyLang{de}
+\TestQtyLang{de-AT}
+\TestQtyLang{fr}
+\TestQtyLang{es}
+
+% Verify physics \qty macro still exists and was not broken
+\cs_if_exist:NTF \qty
+  { \typeout{PHYSICS-QTY=PRESENT} }
+  { \typeout{PHYSICS-QTY=ABSENT} }
+
+% Verify PDF bookmarks suppress all quantities cleanly
+\pdfstringdef\l_tmpa_str{\cmpd[mass={150}{mg}, equiv=1.0]{benz}}
+\pdfstringdef\l_tmpa_str{\cnr[yield=85]{cat}}
+\typeout{PDF-CMPD-QTY=\__compounds_pdfstring_cmpd:w[mass={150}{mg}, equiv=1.0]{benz}}
+\typeout{PDF-CNR-QTY=\__compounds_pdfstring_cnr:w[yield=85]{cat}}
+\ExplSyntaxOff
+
+% 7. Error diagnostics: invalid arity, multi-item ref-list with quantities, siunitx v2 guard
+\TYPE{=== M3 ERROR DIAGNOSTICS ===}
+\cnr[mass=150]{benz}
+\cnr[mass={150}]{benz}
+\cnr[mass={1}{2}{3}{mg}]{benz}
+\cnr[mass={150}{mg}extra]{benz}
+\cnr[equiv={1}{2}{3}]{benz}
+\cnr[equiv={{1}}]{benz}
+\cnr[mass={150}{mg}]{benz, cat}
+\cmpd[equiv=1.0]{benz, cat}
+\cname[yield=85]{benz, cat}
+
+% Mock siunitx v2 version string inside a local group and verify version guard
+\begingroup
+  \expandafter\def\csname ver@siunitx.sty\endcsname{2020/02/25 v2.8b A comprehensive (SI) units package}
+  \ExplSyntaxOn
+  \__compounds_qty_check_siunitx_version:TF
+    { \typeout{SIUNITX-V2-GUARD=FAILED} }
+    { \typeout{SIUNITX-V2-GUARD=TRIGGERED} }
+  \ExplSyntaxOff
+\endgroup
+
+\OMIT
+\end{document}

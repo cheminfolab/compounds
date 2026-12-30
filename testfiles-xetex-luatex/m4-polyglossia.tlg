@@ -1,0 +1,9 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== POLYGLOSSIA XETEX/LUATEX ===
+POLY(german)=[-de]Benzol
+POLY-QTY(german)=de
+POLY(english)=[]benzene
+POLY-QTY(english)=en
+POLY(french)=[-fr]benz\`ene
+POLY-QTY(french)=fr

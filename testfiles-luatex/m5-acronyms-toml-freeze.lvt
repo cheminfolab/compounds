@@ -1,0 +1,44 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[english,ngerman]{babel}
+\usepackage{acro}
+\usepackage[loader-toml,acronyms-acro]{compounds}
+
+\NewDocumentCommand{\ch}{o m}{#2}
+\DeclareCompoundComponent{OTf}{role=counterion, display={OTf}, pdfstring={OTf}}
+
+\LoadCompoundsToml{compounds-acronyms.toml}
+
+\cmpdsetup{
+  loader-toml/freeze-data  = true,
+  registry/parent-fallback = true,
+}
+
+% Manual `ms` must NOT collide with unused TOML `ms` (and TOML `ms` must be pruned!)
+\DeclareAcronym{ms}{short=MS, long=Massenspektrometrie}
+
+\AddToHook{enddocument/end}[test-show-freeze]{%
+  \TIMO
+  \TYPE{=== FROZEN ACRONYMS BIB ===}%
+  \SHOWFILE{\jobname.compounds.bib}%
+}
+
+\begin{document}
+\START
+
+\OMIT
+% \ac-only references (including after \acresetall, plus parent-fallback cat.a -> cat)
+\ac{dcm}; \ac{nabh4}; \ac{tel-otf}; \ac{cat.a}; \ac{ms}.\par
+\acresetall
+\ac{dmf}.\par
+\printacronyms
+\TIMO
+
+\TYPE{=== TOML FREEZE PASS-2 CHECK ===}
+\ExplSyntaxOn
+\typeout{DCM-USED=\acroifusedTF {dcm} {YES} {NO}}
+\typeout{DMF-USED=\acroifusedTF {dmf} {YES} {NO}}
+\typeout{CATA-USED=\acroifusedTF {cat.a} {YES} {NO}}
+\ExplSyntaxOff
+
+\end{document}

@@ -1,0 +1,35 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{acro}
+\usepackage[loader-bib,acronyms-acro]{compounds}
+
+\acsetup{
+  case-insensitive = true,
+  barriers/use     = true,
+}
+
+\LoadCompoundsBib{compounds-acronyms.bib}
+
+\begin{document}
+\START
+
+\TYPE{=== CASE-INSENSITIVE VALID USE AND BARRIER ===}
+\OMIT
+% Using dcm via uppercase ID + \acuse{DCM} under barriers/use=true;
+% unused co/Co collision must NOT error until materialized!
+\ac{DCM}; \acuse{DCM}; \acresetall; \ac{dcm}.\par
+\acbarrier
+\ac{DCM}.\par
+\printacronyms
+\TIMO
+
+\ExplSyntaxOn
+\typeout{DCM-USED=\acroifusedTF {dcm} {YES} {NO}}
+\ExplSyntaxOff
+
+\TYPE{=== DEFERRED CASE-INSENSITIVE COLLISION ===}
+% Trigger deferred intra-DB collision between `co` and `Co`
+\ac{co}
+
+\OMIT
+\end{document}

@@ -1,0 +1,166 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[ngerman,french,english]{babel}
+\usepackage[pdfencoding=pdfdoc]{hyperref}
+\usepackage[loader-bib,names]{compounds}
+
+\DeclareCompoundComponent{BArF4}{role=counterion, display={BAr\textsuperscript{F}\textsubscript{4}}, pdfstring={BArF4}}
+\DeclareCompoundAnnotation{rac}{display=\textit{rac}, pdfstring=rac}
+\DeclareCompoundAlias{catrac}{cat.b+counterion:BArF4@rac}
+
+\LoadCompoundsBib{compounds-sample.bib}
+\LoadCompoundsBib{compounds-frozen-sample.bib}
+
+\begin{document}
+\START
+
+\OMIT
+% Section bookmark BEFORE first body mention of tbu (tests eager begindocument PDF cache)
+\section{Preparation of \cmpd{tbu} and \cmpd[style=formula]{benz}}
+\TIMO
+
+% 1. Basic \cmpd, \Cmpd, \cname, \Cname in English (shipped out so .aux resolves numbers!)
+\OMIT
+\cmpd{benz}; \Cmpd{tbu}; \Cmpd{dnp}; \cmpd{tricky}; \cmpd{frozen_x}.
+\par
+\TIMO
+\TYPE{=== ENGLISH ===}
+\ExplSyntaxOn
+\compounds_registry_get:nnNTF { tricky||| } { smiles } \l_tmpa_tl
+  { \typeout{TRICKY-SMILES=\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{TRICKY-SMILES=MISSING} }
+\compounds_registry_get:nnNTF { tricky||| } { inchi } \l_tmpa_tl
+  { \typeout{TRICKY-INCHI=\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{TRICKY-INCHI=MISSING} }
+\compounds_registry_get:nnNTF { benz||| } { supplier } \l_tmpa_tl
+  { \typeout{SUPPLIER=STORED} }
+  { \typeout{SUPPLIER=IGNORED} }
+\compounds_registry_get:nnNTF { unused_shared||ligand=UndeclaredLig| } { mw } \l_tmpa_tl
+  { \typeout{SHARED-UNDECLARED-MW=\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{SHARED-UNDECLARED-MW=MISSING} }
+% Verify template substitution preserves '(' and ')' and single-pass substitution
+\tl_set:Nn \l__compounds_tpl_name_tl { benzene }
+\tl_set:Nn \l__compounds_tpl_number_tl { 2 }
+\tl_clear:N \l__compounds_tpl_suffix_tl
+\tl_clear:N \l__compounds_tpl_out_tl
+\__compounds_tpl_walk:nN { {name}~({number}{suffix}) } \l__compounds_tpl_out_tl
+\typeout{TPL-NOSUF=\tl_to_str:N \l__compounds_tpl_out_tl}
+\tl_set:Nn \l__compounds_tpl_suffix_tl { 15~mg }
+\tl_clear:N \l__compounds_tpl_out_tl
+\__compounds_tpl_walk:nN { {name}~({number}{suffix}) } \l__compounds_tpl_out_tl
+\typeout{TPL-SUF=\tl_to_str:N \l__compounds_tpl_out_tl}
+\ExplSyntaxOff
+
+% 2. \cname is read-only (never assigns a compound number) & links when target exists
+\TYPE{=== CNAME READ-ONLY ===}
+\cname{cname_only}, \cname{benz}, \Cname{tbu}, \Cname{dnp}.
+\ExplSyntaxOn
+\compounds_core_get_prop:nnNTF { cname_only||| } { used_count } \l_tmpa_tl
+  { \typeout{CNAME-ONLY-USED=\tl_use:N \l_tmpa_tl} }
+  { \typeout{CNAME-ONLY-USED=NONE} }
+\ExplSyntaxOff
+
+% 3. Styles: acronym, formula (custom hook & passthrough), missing style fallback + cap skip
+\TYPE{=== STYLES ===}
+\OMIT
+\cmpdsetup{names/formula-cmd=\textbf}
+\Cmpd[style=acronym]{benz}; \Cmpd[style=formula]{benz}.\par
+\TIMO
+\Cmpd[style=acronym]{no_acr_form}; \Cmpd[style=formula]{no_acr_form}.\par
+\cmpdsetup{names/formula-cmd={}}
+
+% 4. Variant & parent-fallback (name inherits; physical fields mw/smiles/formula never inherit)
+\OMIT
+\cmpd{cat}; \cmpd{catrac}.\par
+\TIMO
+\TYPE{=== PARENT FALLBACK ===}
+\cmpdsetup{registry/parent-fallback=true}
+\ExplSyntaxOn
+\compounds_registry_get:nnNTF { cat|c|counterion=BArF4| } { name } \l_tmpa_tl
+  { \typeout{FB-NAME=\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{FB-NAME=MISSING} }
+\compounds_registry_get:nnNTF { cat|c|counterion=BArF4| } { mw } \l_tmpa_tl
+  { \typeout{FB-MW=\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{FB-MW=NO-INHERIT} }
+\compounds_registry_get:nnNTF { cat|c|counterion=BArF4| } { formula } \l_tmpa_tl
+  { \typeout{FB-FORMULA=\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{FB-FORMULA=NO-INHERIT} }
+\ExplSyntaxOff
+\cmpdsetup{registry/parent-fallback=false}
+
+% 5. Babel language switching (ngerman, french, english) + overrides + locked-bucket cap
+\TYPE{=== BABEL LOCALIZATION ===}
+\ExplSyntaxOn
+\cs_new_protected:Npn \TestResolveName #1#2
+  {
+    \compounds_lang_resolve_field:nnnNTF {#1} { name } {#2} \l_tmpa_tl
+      { \typeout{RES(#1,#2)=[\l_compounds_lang_resolved_suffix_str]\tl_to_str:N \l_tmpa_tl} }
+      { \typeout{RES(#1,#2)=MISSING} }
+  }
+\ExplSyntaxOff
+
+\OMIT\selectlanguage{ngerman}\TIMO
+\TestResolveName{benz|||}{}
+\TestResolveName{benz|||}{de-AT}
+\TestResolveName{benz|||}{en}
+\TestResolveName{tbu|||}{}
+% Locked-bucket capitalization in German: tbu has name-de = \textit{tert}-Butylchlorid,
+% NO name-cap-de -> must NOT steal English name-cap!
+\ExplSyntaxOn
+\str_clear:N \l__compounds_eff_lang_str
+\__compounds_resolve_full_name:nNn { tbu||| } \l_tmpa_tl { 1 }
+\typeout{CAP-DE-TBU=\tl_to_str:N \l_tmpa_tl}
+\ExplSyntaxOff
+\OMIT
+\setbox0=\hbox{\Cmpd{tbu}; \cmpd[lang=de-AT]{benz}; \cmpd[lang=en]{benz}}
+\selectlanguage{french}
+\TIMO
+\TestResolveName{benz|||}{}
+
+\OMIT\selectlanguage{english}\TIMO
+\TestResolveName{benz|||}{}
+\ExplSyntaxOn
+\str_clear:N \l__compounds_eff_lang_str
+\__compounds_resolve_full_name:nNn { tbu||| } \l_tmpa_tl { 1 }
+\typeout{CAP-EN-TBU=\tl_to_str:N \l_tmpa_tl}
+\__compounds_resolve_full_name:nNn { dnp||| } \l_tmpa_tl { 1 }
+\typeout{CAP-EN-DNP=\tl_to_str:N \l_tmpa_tl}
+\ExplSyntaxOff
+\cmpdsetup{names/lang=de}
+\TestResolveName{benz|||}{}
+\OMIT\setbox0=\hbox{\cname{benz}}\TIMO
+\cmpdsetup{names/lang={}}
+
+% 6. Simulated und / und-* BCPdata fallback to \languagename
+\TYPE{=== UND FALLBACK ===}
+\begingroup
+  \def\BCPdata#1{und-x-test}
+  \def\languagename{de}
+  \TestResolveName{benz|||}{}
+\endgroup
+
+% 7. \MakeUppercase protection on \cmpd / \cname
+\TYPE{=== MAKEUPPERCASE ===}
+\setbox0=\hbox{\MakeUppercase{\cmpd[lang=de]{benz} and \cname{tbu}}}
+
+% 8. Error diagnostics: style on \cnr, bad .bib syntax, bidirectional chemnum guard
+\TYPE{=== DIAGNOSTICS ===}
+\ExplSyntaxOn
+\cnr[style=acronym]{benz}
+\__compounds_bib_load_file:n { compounds-bad.bib }
+\UseHook { package / chemnum / before }
+\ExplSyntaxOff
+
+% 9. PDF bookmark expansion check (real \pdfstringdef for zero-warning check + engine-neutral expansion)
+\TYPE{=== PDF BOOKMARKS ===}
+\ExplSyntaxOn
+\pdfstringdef\l_tmpa_str{\cmpd{tbu}}
+\pdfstringdef\l_tmpa_str{\cmpd[style=formula]{benz}}
+\pdfstringdef\l_tmpa_str{\cname{catrac}}
+\typeout{PDF-CMPD-TBU=\__compounds_pdfstring_cmpd:w{tbu}}
+\typeout{PDF-CMPD-FORMULA=\__compounds_pdfstring_cmpd:w[style=formula]{benz}}
+\typeout{PDF-CNAME-ALIAS=\__compounds_pdfstring_cname:w{catrac}}
+\ExplSyntaxOff
+
+\OMIT
+\end{document}

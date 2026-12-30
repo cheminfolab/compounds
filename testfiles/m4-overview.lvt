@@ -1,0 +1,100 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{multicol}
+\usepackage[pdfencoding=pdfdoc]{hyperref}
+\usepackage[loader-bib,names,overview-tabularray]{compounds}
+
+\DeclareCompoundComponent{BArF4}{role=counterion, display={BAr\textsuperscript{F}\textsubscript{4}}, pdfstring={BArF4}}
+\DeclareCompoundComponent{PF6}{role=counterion, display={PF\textsubscript{6}}, pdfstring={PF6}}
+\DeclareCompoundAnnotation{c13}{display={[\textsuperscript{13}C]}, pdfstring={[13C]}}
+
+\LoadCompoundsBib{compounds-sample.bib}
+\cnrinit{unprinted_init}
+
+\begin{document}
+\START
+
+\OMIT
+% Front-matter overview (Pass 1 empty notice; Pass 2+ populated inside no-record gate)
+\printcompoundsoverview[columns={label,name,formula,mw,cas,page}, title={Front Overview}]
+
+% Case 1: lone modified compound 5^{BArF4} without bare 5 (no phantom 5 under conditional)
+Lone: \cnr{lone+BArF4}.
+% Case 2: 22a^{BArF4} and 22b^{BArF4} without bare 22, 22a, 22b (prunes 22a/22b, keeps phantom 22)
+Family: \cnr{fam.a+BArF4}, \cnr{fam.b+BArF4}.
+% Case 3: same sub with 2 modified children (keeps phantom sub, prunes phantom main)
+Subfam: \cnr{subf.b+BArF4}, \cnr{subf.b+PF6}.
+% Case 4: leading-[ label in longtblr (verifies no \\[...]-hijacking!)
+Isotope: \cnr{benz@c13}; plain: \cmpd{benz} (dup same page: \cnr{benz}).
+
+\cnrreset[prefix=S]
+SI compound: \cnr{sicomp}; 2-page: \cnr{lone+BArF4}; 3-page mid: \cnr{benz}.
+\clearpage
+Page 3: 3-page end: \cnr{benz}; gap: \cnr{fam.a+BArF4}.
+\TIMO
+
+% Inspect tree rows deterministically for conditional, omit, always, and include-unprinted
+\TYPE{=== TREE ASSERTIONS ===}
+\ExplSyntaxOn
+\cs_new_protected:Npn \DumpTreeRow #1#2#3#4
+  { \typeout{ROW(d=#1,ph=#2)=#3|p=#4} }
+\cs_new_protected:Npn \TestTree #1#2#3
+  {
+    \group_begin:
+      \typeout{--- TREE #1 ---}
+      \str_set:Nn \l__compounds_ov_call_phantom_str {#2}
+      \bool_set:Nn \l__compounds_ov_call_unprinted_bool {#3}
+      \__compounds_ov_build_tree:
+      \__compounds_overview_map_tree:N \DumpTreeRow
+    \group_end:
+  }
+\TestTree{CONDITIONAL}{conditional}{\c_false_bool}
+\TestTree{OMIT}{omit}{\c_false_bool}
+\TestTree{ALWAYS}{always}{\c_false_bool}
+\TestTree{INCLUDE-UNPRINTED}{conditional}{\c_true_bool}
+% Verify pages=first vs default pages=all and hyperlinked page emission
+\typeout{--- TREE PAGES-FIRST ---}
+\group_begin:
+  \str_set:Nn \l__compounds_ov_call_phantom_str { conditional }
+  \bool_set_false:N \l__compounds_ov_call_unprinted_bool
+  \str_set:Nn \l__compounds_ov_call_pages_str { first }
+  \__compounds_ov_build_tree:
+  \__compounds_overview_map_tree:N \DumpTreeRow
+\group_end:
+\typeout{--- PAGE HYPERLINKS ---}
+\group_begin:
+  \cs_set_protected:Npn \hyperlink #1#2 { \typeout{PAGELINK=#1|#2} }
+  \__compounds_ov_render_pages:n { benz||| }
+  \__compounds_ov_render_pages:n { lone||counterion=BArF4| }
+  \__compounds_ov_render_pages:n { fam|a|counterion=BArF4| }
+\group_end:
+\ExplSyntaxOff
+
+% Test row-warn-limit warning, list columns info, and multicol auto fallback vs explicit error
+\TYPE{=== OVERVIEW DIAGNOSTICS ===}
+\cmpdsetup{overview/row-warn-limit = 2}
+\printcompoundsoverview[title={}]
+\cmpdsetup{overview/row-warn-limit = 400}
+
+\begin{multicols}{2}
+  \printcompoundsoverview[backend=auto, title={Multicol Auto}]
+  \printcompoundsoverview[backend=tabularray, title={}]
+\end{multicols}
+
+% Test unified overview/heading, call-site heading, and label options
+\TYPE{=== HEADING & LABEL OPTIONS ===}
+\newcommand{\CustomOvHead}[1]{\typeout{CUSTOM-HEAD=#1}\par\textbf{#1}\par}
+\cmpdsetup{overview/heading = \CustomOvHead}
+\printcompoundsoverview[backend=list, title={Global Custom}]
+\printcompoundsoverview[backend=list, heading=none, title={Suppressed Title}, label={ov:none}]
+\printcompoundsoverview[backend=list, heading=\subsection, title={Numbered Subsec}, label={ov:num}]
+\typeout{SUBSEC-AFTER-NUM=\thesubsection}
+\printcompoundsoverview[backend=list, heading=\subsection*, title={Starred Subsec}, label={ov:star}]
+\typeout{SUBSEC-AFTER-STAR=\thesubsection}
+\printcompoundsoverview[backend=list, heading=auto, title={Auto Override}]
+\cmpdsetup{overview/heading = auto}
+\typeout{REF-NUM=\getrefnumber{ov:num}|NAME=\getrefbykeydefault{ov:num}{name}{}}
+\typeout{PAGE-STAR=\getpagerefnumber{ov:star}|PAGE-NONE=\getpagerefnumber{ov:none}}
+
+\OMIT
+\end{document}

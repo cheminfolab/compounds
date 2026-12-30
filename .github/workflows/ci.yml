@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install luacheck
+        run: sudo apt-get update && sudo apt-get install -y luacheck
+
+      - name: Set up TeX Live
+        uses: TeX-Live/setup-texlive-action@v3
+        with:
+          packages: |
+            scheme-basic
+            xetex
+            l3build
+            l3kernel
+            l3packages
+            babel
+            babel-german
+            babel-french
+            babel-spanish
+            babel-english
+            hyperref
+            fancyhdr
+            amsmath
+            caption
+            tools
+            physics
+            unicode-math
+            achemso
+            elsarticle
+            revtex
+            koma-script
+            siunitx
+            tabularray
+            ninecolors
+            chemformula
+            mhchem
+            chemgreek
+            translations
+            polyglossia
+            fontspec
+            lm
+            xcolor
+            booktabs
+            acro
+            textgreek
+            greek-inputenc
+            cbfonts
+            cbfonts-fd
+            hyphen-german
+            listings
+            cm-super
+            float
+            setspace
+            mciteplus
+            pgf
+            xfrac
+            zref
+            footmisc
+            textcase
+            hyphen-french
+            hyphen-spanish
+
+      - name: Run luacheck on Lua modules
+        run: luacheck src/compounds-toml.lua
+
+      - name: Run static security and non-regex invariants
+        run: |
+          python3 - <<'EOF'
+          import glob, re
+          regex_hits = [
+              p for p in sorted(glob.glob("src/compounds-core-*.def") + ["src/compounds-loader-bib.def"])
+              if re.search(r"regex_", open(p).read())
+          ]
+          assert not regex_hits, f"Forbidden l3regex usage: {regex_hits}"
+
+          lua_src = open("src/compounds-toml.lua").read()
+          io_opens = re.findall(r"io\.open\([^)]*\)", lua_src)
+          assert len(io_opens) == 1 and '"r"' in io_opens[0], f"Unexpected io.open: {io_opens}"
+          for sym in ("kpse.find_file", "kpse.in_name_ok_silent_extended", "kpse.record_input_file"):
+              assert sym in lua_src, f"Missing required kpse guard: {sym}"
+          print("Static invariants passed.")
+          EOF
+
+      - name: Run l3build check across all engines and checkconfigs
+        run: l3build check
+
+      - name: Run pdfLaTeX scaling and pool-exhaustion benchmarks
+        run: |
+          python3 - <<'EOF'
+          import os, subprocess, time
+          os.chdir("benchmarks")
+          env = os.environ.copy()
+          env["TEXINPUTS"] = os.path.abspath("../src") + ":" + env.get("TEXINPUTS", "")
+          for tex in ("bench-baseline.tex", "bench-100-compounds.tex", "bench-500-compounds.tex", "bench-1000-bib.tex"):
+              times = []
+              for _ in range(3):
+                  t0 = time.perf_counter()
+                  res = subprocess.run(["pdflatex", "-interaction=nonstopmode", tex],
+                                       env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                  dt = time.perf_counter() - t0
+                  assert res.returncode == 0, f"{tex} failed:\n{res.stdout[-1500:]}"
+                  assert "capacity exceeded" not in res.stdout.lower(), f"TeX pool exhausted in {tex}"
+                  times.append(dt)
+              print(f"{tex}: avg {sum(times)/len(times):.3f} s/pass ({[round(x, 3) for x in times]})")
+          EOF
+
+      - name: Build package documentation
+        run: l3build doc

@@ -1,0 +1,153 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[english,ngerman]{babel}
+\usepackage{amsmath}
+\usepackage{tabularray}
+\usepackage[pdfencoding=pdfdoc]{hyperref}
+\usepackage{acro}
+\usepackage[loader-bib,names,overview-list,acronyms-acro]{compounds}
+
+% Passthrough \ch test stub (handles optional arg)
+\NewDocumentCommand{\ch}{o m}{#2}
+
+\DeclareCompoundComponent{BArF4}{role=counterion, display={BAr\textsuperscript{F}\textsubscript{4}}, pdfstring={BArF4}}
+\DeclareCompoundComponent{OTf}{role=counterion, display={OTf}, pdfstring={OTf}}
+
+\LoadCompoundsBib{compounds-acronyms.bib}
+
+\cmpdsetup{
+  registry/parent-fallback = true,
+  acronyms/foreign-lang    = en,
+  acronyms/tag             = chem,
+}
+
+% Manual user acronym (must be untouched by compounds, and unused DB `ms` must not collide)
+\DeclareAcronym{nmr}{short=NMR, long=Kernspinresonanzspektroskopie}
+\DeclareAcronym{ms}{short=MS, long=Massenspektrometrie}
+
+\acsetup{make-links=true}
+
+\begin{document}
+\START
+
+\OMIT
+% Front-matter list (tests Pass-2/Pass-3 convergence via compounds rerun diff)
+\printacronyms
+\printacronyms[include=solvent]
+\printacronyms[exclude=reagent]
+\TIMO
+
+% 1. Bilingual German -> English prose + global first-use + \text_case_switch:nnnn
+\TYPE{=== BILINGUAL EXPANSION ===}
+\ExplSyntaxOn
+\cs_new_protected:Npn \TestExpandAcro #1#2
+  {
+    \str_set:Ne \l_tmpa_str { \str_mdfive_hash:n {#1} }
+    \typeout{SHORT(#2)=\compounds_acronyms_short_exp:n { \l_tmpa_str }}
+    \typeout{LONG(#2)=\compounds_acronyms_long_exp:n { \l_tmpa_str }}
+    \typeout{LIST(#2)=\compounds_acronyms_list_exp:n { \l_tmpa_str }}
+    \typeout{SORT(#2)=\compounds_acronyms_sort_exp:n { \l_tmpa_str }}
+    \typeout{PDF(#2)=\compounds_acronyms_pdfstring_exp:n { \l_tmpa_str }}
+  }
+\ExplSyntaxOff
+
+\OMIT
+\section{Synthese mit \Acl{tbu} und \cname[style=acronym]{nabh4} und \cname[style=acronym]{etoac}}
+% German chapter: first use of dcm, etoac, acet, deonly, tbu, nabh4, composite & parent-fallback
+\ac{dcm}; \ac{etoac}; \ac{acet}; \ac{deonly}; \Ac{tbu}; \Acp{tbu}; \ac{nabh4};
+\ac{tellurazole.Ph-counterion-BArF4}; \ac{tel-otf}; \ac{cat.a}; \ac{nmr}; \ac{ms}.
+\acuse{dmf, dcm}
+\par
+\TIMO
+
+\TestExpandAcro{dcm|||}{dcm-de}
+\TestExpandAcro{etoac|||}{etoac-de}
+\TestExpandAcro{acet|||}{acet-de}
+\TestExpandAcro{deonly|||}{deonly-de}
+\TestExpandAcro{tbu|||}{tbu-de}
+\TestExpandAcro{nabh4|||}{nabh4-de}
+
+% Verify custom foreign-label and empty {} suppression
+\TYPE{=== FOREIGN LABEL ===}
+\begingroup
+  \cmpdsetup{acronyms/foreign-label={English}}
+  \TestExpandAcro{dcm|||}{dcm-custom-lbl}
+  \cmpdsetup{acronyms/foreign-label={}}
+  \TestExpandAcro{dcm|||}{dcm-empty-lbl}
+\endgroup
+
+% Switch to English chapter
+\OMIT
+\selectlanguage{english}
+\ac{dcm}; \Ac{etoh}; \ac{etoac}; \acl{tbu}.\par
+\TIMO
+\TestExpandAcro{dcm|||}{dcm-en}
+\TestExpandAcro{etoac|||}{etoac-en}
+\TestExpandAcro{tbu|||}{tbu-en}
+\OMIT
+\selectlanguage{ngerman}
+\TIMO
+\TestExpandAcro{etoh|||}{etoh-de}
+
+% 2. \cname[style=acronym] & \cmpd[style=acronym] vs non-acronym \cname & starred \cname*
+\TYPE{=== COMPOUNDS CALLS AND GATING ===}
+\OMIT
+\cmpd[style=acronym]{dmf}; \cname{thf}; \cname*[style=acronym]{nmp}.
+% Also test under use-only-first=true
+\begingroup
+  \acsetup{use-only-first=true}
+  \cname[style=acronym]{dcm}.
+\endgroup
+% Trial passes: tabularray & amsmath measuring (must not mark nmp used or double-count)
+\begin{tblr}{colspec={l l}}
+  \cname[style=acronym]{dmf} & \ac{dcm} \\
+\end{tblr}
+\begin{align}
+  a &= \text{\cname[style=acronym]{dmf} \ac{dcm}}
+\end{align}
+% Overview table must not mark acronyms used
+\printcompoundsoverview
+\TIMO
+
+\ExplSyntaxOn
+\typeout{THF-DEFINED=\acro_if_defined:nTF {thf} {YES} {NO}}
+\typeout{NMP-DEFINED=\acro_if_defined:nTF {nmp} {YES} {NO}}
+\typeout{METAONLY-INDEXED=\cs_if_exist:cTF {g__compounds_ac_map_meta-only-id_str} {YES} {NO}}
+\typeout{DMF-USED=\acroifusedTF {dmf} {YES} {NO}}
+\typeout{DCM-USED=\acroifusedTF {dcm} {YES} {NO}}
+\typeout{ETOH-USED=\acroifusedTF {etoh} {YES} {NO}}
+\typeout{CATA-USED=\acroifusedTF {cat.a} {YES} {NO}}
+\typeout{TELPH-USED=\acroifusedTF {tellurazole.Ph-counterion-BArF4} {YES} {NO}}
+\typeout{TELOTF-USED=\acroifusedTF {tel-otf} {YES} {NO}}
+% Verify localized PDF bookmark lookups (compounds + acro e-expanded pdfstring + \pdfstringdef)
+\typeout{PDF-NABH4=\__compounds_pdf_lookup_name:nn {nabh4} {acronym}}
+\typeout{PDF-ETOAC-DE=\__compounds_pdf_lookup_name:nn {etoac} {acronym}}
+\typeout{PDFPROP-ETOAC-DE=\acro_property_get:nn {etoac} {pdfstring}}
+\typeout{PDFPROP-NABH4=\acro_property_get:nn {nabh4} {pdfstring}}
+\group_begin:
+  \acro_list_choose_set:
+  \acro_list_sort:
+  \typeout{SORTED-DE=\seq_use:Nn \g__acro_list_seq {,}}
+\group_end:
+\group_begin:
+  \selectlanguage{english}
+  \typeout{PDFPROP-ETOAC-EN=\acro_property_get:nn {etoac} {pdfstring}}
+  \acro_list_choose_set:
+  \acro_list_sort:
+  \typeout{SORTED-EN=\seq_use:Nn \g__acro_list_seq {,}}
+\group_end:
+\ExplSyntaxOff
+% Ensure \pdfstringdef produces zero hyperref warnings on \acs
+\pdfstringdef\TestPdfEtoacDe{\acs{etoac}}
+\pdfstringdef\TestPdfNabh{\acs{nabh4}}
+
+% 3. \acshow must expand cleanly without TeX errors
+\TYPE{=== ACSHOW ===}
+\OMIT
+\acshow{dcm}
+\acshow{nabh4}
+\acshow{tbu}
+\TIMO
+
+\OMIT
+\end{document}

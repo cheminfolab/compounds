@@ -1,0 +1,234 @@
+% compounds-export-json.def — Opt-in UTF-8 RFC 8259 JSON manifest export
+\ProvidesExplFile{compounds-export-json.def}{2026-12-22}{0.1.0}
+  {Opt-in JSON manifest export module for compounds}
+
+% -----------------------------------------------------------------------------
+% Call-site provenance capture (file & line per (kind, canon, uid))
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_json_file_str
+
+\cs_new_protected:Npn \__compounds_json_current_file:N #1
+  {
+    % Capture \CurrentFilePath + conditional '/' + \CurrentFile,
+    % falling back to \c_sys_jobname_str.tex when \CurrentFile is empty.
+    \str_set:Ne \l_tmpa_str { \tl_to_str:V \CurrentFile }
+    \str_if_empty:NTF \l_tmpa_str
+      { \str_set:Ne #1 { \c_sys_jobname_str .tex } }
+      {
+        \str_set:Ne \l_tmpb_str { \tl_to_str:V \CurrentFilePath }
+        \str_if_empty:NTF \l_tmpb_str
+          { \str_set_eq:NN #1 \l_tmpa_str }
+          {
+            % Append '/' only if \CurrentFilePath does not already end with '/'
+            \str_if_eq:eeTF { \str_item:Nn \l_tmpb_str { -1 } } { / }
+              { \str_set:Ne #1 { \l_tmpb_str \l_tmpa_str } }
+              { \str_set:Ne #1 { \l_tmpb_str / \l_tmpa_str } }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_json_record_prov:nnn #1#2#3
+  {
+    % #1 = init | occ, #2 = canon, #3 = uid
+    \__compounds_json_current_file:N \l__compounds_json_file_str
+    \str_set:Ne \l_tmpa_str { \str_mdfive_hash:n {#2} }
+    \cs_if_exist:cF { g__compounds_prov_ #1 _ \l_tmpa_str _ #3 _file_str }
+      {
+        \str_new:c { g__compounds_prov_ #1 _ \l_tmpa_str _ #3 _file_str }
+        \int_new:c { g__compounds_prov_ #1 _ \l_tmpa_str _ #3 _line_int }
+      }
+    \str_gset_eq:cN { g__compounds_prov_ #1 _ \l_tmpa_str _ #3 _file_str }
+      \l__compounds_json_file_str
+    \int_gset:cn { g__compounds_prov_ #1 _ \l_tmpa_str _ #3 _line_int }
+      { \inputlineno }
+  }
+
+\compounds_core_provenance_hook_set:n
+  { \__compounds_json_record_prov:nnn {#1} {#2} {#3} }
+
+% -----------------------------------------------------------------------------
+% Non-regex UTF-8 RFC 8259 §8.1 JSON string escaper
+% Escapes: '"' -> '\"', '\' -> '\\', control chars 0x00..0x1F -> \b,\f,\n,\r,\t,\u00xx
+% Preserves valid UTF-8 characters directly without mojibake.
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_json_esc_str
+\int_new:N \l__compounds_json_cp_int
+
+\cs_new_protected:Npn \__compounds_json_escape:nN #1#2
+  {
+    \str_clear:N #2
+    \str_set:Nn \l_tmpa_str {#1}
+    \str_map_inline:Nn \l_tmpa_str
+      {
+        \int_set:Nn \l__compounds_json_cp_int { `##1 }
+        \int_case:nnF { \l__compounds_json_cp_int }
+          {
+            { 34 } { \str_put_right:Ne #2 { \c_backslash_str " } }
+            { 92 } { \str_put_right:Ne #2 { \c_backslash_str \c_backslash_str } }
+            {  8 } { \str_put_right:Ne #2 { \c_backslash_str b } }
+            { 12 } { \str_put_right:Ne #2 { \c_backslash_str f } }
+            { 10 } { \str_put_right:Ne #2 { \c_backslash_str n } }
+            { 13 } { \str_put_right:Ne #2 { \c_backslash_str r } }
+            {  9 } { \str_put_right:Ne #2 { \c_backslash_str t } }
+          }
+          {
+            \int_compare:nNnTF { \l__compounds_json_cp_int } < { 32 }
+              {
+                \str_put_right:Ne #2
+                  {
+                    \c_backslash_str u00
+                    \int_compare:nNnT { \l__compounds_json_cp_int } < { 16 } { 0 }
+                    \int_to_hex:n { \l__compounds_json_cp_int }
+                  }
+              }
+              { \str_put_right:Nn #2 {##1} }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_json_escape:nN { VN , eN }
+
+% -----------------------------------------------------------------------------
+% Write <jobname>.compounds.json at enddocument/afteraux (strictly after core)
+% -----------------------------------------------------------------------------
+
+\iow_new:N  \g__compounds_json_iow
+\bool_new:N \l__compounds_json_first_bool
+
+\str_new:N  \l__compounds_j_canon_str
+\str_new:N  \l__compounds_j_plain_str
+\str_new:N  \l__compounds_j_tex_str
+\str_new:N  \l__compounds_j_page_str
+\str_new:N  \l__compounds_j_file_str
+\tl_new:N   \l__compounds_j_val_tl
+\tl_new:N   \l__compounds_j_init_json_tl
+\tl_new:N   \l__compounds_j_print_json_tl
+\str_new:N  \l__compounds_j_uid_str
+\str_new:N  \l__compounds_j_abspage_str
+\str_new:N  \l__compounds_j_count_str
+
+\cs_new:Npn \__compounds_engine_name:
+  {
+    \sys_if_engine_luatex:TF { luatex }
+      {
+        \sys_if_engine_xetex:TF { xetex } { pdftex }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_export_json_write:
+  {
+    \iow_open:Ne \g__compounds_json_iow { \c_sys_jobname_str .compounds.json }
+    \iow_now:Ne \g__compounds_json_iow { \c_left_brace_str }
+    \iow_now:Ne \g__compounds_json_iow { ~~"schema_version":~1, }
+    \iow_now:Ne \g__compounds_json_iow { ~~"engine":~"\__compounds_engine_name:", }
+    \iow_now:Ne \g__compounds_json_iow { ~~"compounds":~[ }
+
+    \bool_set_true:N \l__compounds_json_first_bool
+    \compounds_core_map_shipped:n
+      {
+        \bool_if:NTF \l__compounds_json_first_bool
+          { \bool_set_false:N \l__compounds_json_first_bool }
+          { \iow_now:Nn \g__compounds_json_iow { ~~~~, } }
+
+        \str_set:Ne \l_tmpb_str { \str_mdfive_hash:n {##1} }
+        \__compounds_json_escape:nN {##1} \l__compounds_j_canon_str
+
+        \compounds_core_get_prop:nnNTF {##1} { plain_label } \l__compounds_j_val_tl
+          { \__compounds_json_escape:eN { \l__compounds_j_val_tl } \l__compounds_j_plain_str }
+          { \str_clear:N \l__compounds_j_plain_str }
+
+        \compounds_core_get_prop:nnNTF {##1} { tex_label } \l__compounds_j_val_tl
+          { \__compounds_json_escape:eN { \l__compounds_j_val_tl } \l__compounds_j_tex_str }
+          { \str_clear:N \l__compounds_j_tex_str }
+
+        \compounds_core_get_prop:nnNTF {##1} { used_count } \l__compounds_j_val_tl
+          { \str_set:Ne \l__compounds_j_count_str { \l__compounds_j_val_tl } }
+          { \str_set:Nn \l__compounds_j_count_str { 0 } }
+
+        % init_site (null if auto-allocated without \cnrinit)
+        \tl_set:Nn \l__compounds_j_init_json_tl { null }
+        \compounds_core_get_prop:nnNTF {##1} { init_uid } \l__compounds_j_val_tl
+          {
+            \int_compare:nT { \l__compounds_j_val_tl >= 0 }
+              {
+                \str_set:Ne \l__compounds_j_uid_str { \l__compounds_j_val_tl }
+                \cs_if_exist:cT
+                  { g__compounds_prov_init_ \l_tmpb_str _ \l__compounds_j_uid_str _file_str }
+                  {
+                    \__compounds_json_escape:eN
+                      { \str_use:c { g__compounds_prov_init_ \l_tmpb_str _ \l__compounds_j_uid_str _file_str } }
+                      \l__compounds_j_file_str
+                    \tl_set:Ne \l__compounds_j_init_json_tl
+                      {
+                        \c_left_brace_str
+                        "file":~"\l__compounds_j_file_str",~
+                        "line":~\int_use:c { g__compounds_prov_init_ \l_tmpb_str _ \l__compounds_j_uid_str _line_int }
+                        \c_right_brace_str
+                      }
+                  }
+              }
+          }
+          { }
+
+        % first_print_site (null if never printed)
+        \tl_set:Nn \l__compounds_j_print_json_tl { null }
+        \compounds_core_get_prop:nnNTF {##1} { first_uid } \l__compounds_j_val_tl
+          {
+            \int_compare:nNnT { \l__compounds_j_val_tl } > { 0 }
+              {
+                \str_set:Ne \l__compounds_j_uid_str { \l__compounds_j_val_tl }
+                \compounds_core_get_prop:nnNTF {##1} { first_print_page } \l__compounds_j_val_tl
+                  { \__compounds_json_escape:eN { \l__compounds_j_val_tl } \l__compounds_j_page_str }
+                  { \str_clear:N \l__compounds_j_page_str }
+                \compounds_core_get_prop:nnNTF {##1} { first_print_abs_page } \l__compounds_j_val_tl
+                  { \str_set:Ne \l__compounds_j_abspage_str { \l__compounds_j_val_tl } }
+                  { \str_set:Nn \l__compounds_j_abspage_str { 0 } }
+                \cs_if_exist:cTF
+                  { g__compounds_prov_occ_ \l_tmpb_str _ \l__compounds_j_uid_str _file_str }
+                  {
+                    \__compounds_json_escape:eN
+                      { \str_use:c { g__compounds_prov_occ_ \l_tmpb_str _ \l__compounds_j_uid_str _file_str } }
+                      \l__compounds_j_file_str
+                    \int_set:Nn \l_tmpa_int
+                      { \int_use:c { g__compounds_prov_occ_ \l_tmpb_str _ \l__compounds_j_uid_str _line_int } }
+                  }
+                  {
+                    \__compounds_json_escape:eN { \c_sys_jobname_str .tex } \l__compounds_j_file_str
+                    \int_set:Nn \l_tmpa_int { 0 }
+                  }
+                \tl_set:Ne \l__compounds_j_print_json_tl
+                  {
+                    \c_left_brace_str
+                    "file":~"\l__compounds_j_file_str",~
+                    "line":~\int_use:N \l_tmpa_int,~
+                    "page":~"\l__compounds_j_page_str",~
+                    "abs_page":~\l__compounds_j_abspage_str
+                    \c_right_brace_str
+                  }
+              }
+          }
+          { }
+
+        \iow_now:Ne \g__compounds_json_iow { ~~~~\c_left_brace_str }
+        \iow_now:Ne \g__compounds_json_iow { ~~~~~~"canonical_id":~"\l__compounds_j_canon_str", }
+        \iow_now:Ne \g__compounds_json_iow { ~~~~~~"plain_label":~"\l__compounds_j_plain_str", }
+        \iow_now:Ne \g__compounds_json_iow { ~~~~~~"tex_label":~"\l__compounds_j_tex_str", }
+        \iow_now:Ne \g__compounds_json_iow { ~~~~~~"init_site":~\l__compounds_j_init_json_tl, }
+        \iow_now:Ne \g__compounds_json_iow { ~~~~~~"first_print_site":~\l__compounds_j_print_json_tl, }
+        \iow_now:Ne \g__compounds_json_iow { ~~~~~~"used_count":~\l__compounds_j_count_str }
+        \iow_now:Ne \g__compounds_json_iow { ~~~~\c_right_brace_str }
+      }
+
+    \iow_now:Ne \g__compounds_json_iow { ~~] }
+    \iow_now:Ne \g__compounds_json_iow { \c_right_brace_str }
+    \iow_close:N \g__compounds_json_iow
+  }
+\cs_generate_variant:Nn \iow_open:Nn { Ne }
+\cs_generate_variant:Nn \iow_now:Nn  { Ne }
+
+\AddToHook { enddocument / afteraux } [ compounds/export-json ]
+  { \__compounds_export_json_write: }
+\DeclareHookRule { enddocument / afteraux } { compounds/export-json } { after } { compounds/core }
+
+\endinput

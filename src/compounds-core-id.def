@@ -1,0 +1,534 @@
+% compounds-core-id.def — Hybrid path/KV parser, canonical identity & O(1) store
+\ProvidesExplFile{compounds-core-id.def}{2026-12-22}{0.1.0}
+  {Hybrid path/KV parser and canonical identity for compounds}
+
+% -----------------------------------------------------------------------------
+% Scratch variables & global registries (O(1) hash tables via csname)
+% -----------------------------------------------------------------------------
+
+\str_new:N  \l__compounds_id_raw_str
+\str_new:N  \l__compounds_id_main_str
+\str_new:N  \l__compounds_id_sub_str
+\str_new:N  \l__compounds_id_comps_str
+\str_new:N  \l__compounds_id_anns_str
+\str_new:N  \l__compounds_id_canon_str
+\str_new:N  \l__compounds_id_role_str
+\str_new:N  \l__compounds_id_key_str
+
+\seq_new:N  \l__compounds_id_parts_seq
+\seq_new:N  \l__compounds_id_at_seq
+\seq_new:N  \l__compounds_id_plus_seq
+\seq_new:N  \l__compounds_id_dot_seq
+\seq_new:N  \l__compounds_id_colon_seq
+\seq_new:N  \l__compounds_id_comps_seq
+\seq_new:N  \l__compounds_id_anns_seq
+\seq_new:N  \l__compounds_id_tmp_seq
+
+% Call-site merged modifiers (populated by compounds/call or compounds/init keys)
+\seq_new:N  \l__compounds_call_comps_seq
+\seq_new:N  \l__compounds_call_anns_seq
+
+% Catcode-12 (str) delimiters safe inside .sty/.def (\makeatletter + \ExplSyntaxOn)
+\str_const:Nn \c__compounds_at_str    { @ }
+\str_const:Nn \c__compounds_plus_str  { + }
+\str_const:Nn \c__compounds_dot_str   { . }
+\str_const:Nn \c__compounds_colon_str { : }
+\str_const:Nn \c__compounds_pipe_str  { | }
+\str_const:Nn \c__compounds_comma_str { , }
+\str_const:Nn \c__compounds_eq_str    { = }
+\cs_generate_variant:Nn \seq_set_split:Nnn { NVn , NVV }
+
+% Global list of declared aliases (for begindocument pdfstring pre-population)
+\seq_new:N  \g__compounds_all_aliases_seq
+
+% -----------------------------------------------------------------------------
+% Non-regex ASCII identifier validation: [A-Za-z0-9_-]+
+% -----------------------------------------------------------------------------
+
+\bool_new:N \l__compounds_ident_ok_bool
+
+\cs_new_protected:Npn \__compounds_id_validate_ident:nn #1#2
+  {
+    \str_if_empty:nTF {#2}
+      { \msg_error:nnnn { compounds } { invalid-identifier } {#1} {#2} }
+      {
+        \bool_set_true:N \l__compounds_ident_ok_bool
+        \str_map_inline:nn {#2}
+          {
+            \int_set:Nn \l_tmpa_int { `##1 }
+            \bool_lazy_any:nF
+              {
+                {
+                  \bool_lazy_and_p:nn
+                    { \int_compare_p:n { \l_tmpa_int >= `A } }
+                    { \int_compare_p:n { \l_tmpa_int <= `Z } }
+                }
+                {
+                  \bool_lazy_and_p:nn
+                    { \int_compare_p:n { \l_tmpa_int >= `a } }
+                    { \int_compare_p:n { \l_tmpa_int <= `z } }
+                }
+                {
+                  \bool_lazy_and_p:nn
+                    { \int_compare_p:n { \l_tmpa_int >= `0 } }
+                    { \int_compare_p:n { \l_tmpa_int <= `9 } }
+                }
+                { \int_compare_p:nNn { \l_tmpa_int } = { `_ } }
+                { \int_compare_p:nNn { \l_tmpa_int } = { `- } }
+              }
+              {
+                \bool_set_false:N \l__compounds_ident_ok_bool
+                \str_map_break:
+              }
+          }
+        \bool_if:NF \l__compounds_ident_ok_bool
+          { \msg_error:nnnn { compounds } { invalid-identifier } {#1} {#2} }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_id_validate_ident:nn { nV , ne }
+
+% -----------------------------------------------------------------------------
+% Expandable MD5 target name & canonical tuple helpers
+% -----------------------------------------------------------------------------
+
+\cs_new:Npn \__compounds_pdf_target:n #1
+  { cmpd- \str_mdfive_hash:n {#1} }
+\cs_generate_variant:Nn \__compounds_pdf_target:n { V , e }
+
+\cs_new:Npn \__compounds_canon_key:n #1
+  { \str_mdfive_hash:n {#1} }
+
+% Split canonical address main|sub|comps|anns into 4 local strings
+\cs_new_protected:Npn \__compounds_canon_unpack:n #1
+  {
+    \seq_set_split:NVn \l__compounds_id_parts_seq \c__compounds_pipe_str {#1}
+    \str_set:Ne \l__compounds_id_main_str  { \seq_item:Nn \l__compounds_id_parts_seq { 1 } }
+    \str_set:Ne \l__compounds_id_sub_str   { \seq_item:Nn \l__compounds_id_parts_seq { 2 } }
+    \str_set:Ne \l__compounds_id_comps_str { \seq_item:Nn \l__compounds_id_parts_seq { 3 } }
+    \str_set:Ne \l__compounds_id_anns_str  { \seq_item:Nn \l__compounds_id_parts_seq { 4 } }
+  }
+\cs_generate_variant:Nn \__compounds_canon_unpack:n { V , e }
+
+% Build sorted canonical string from local main, sub, comps_seq, anns_seq
+\cs_new_protected:Npn \__compounds_id_finalize_canon:N #1
+  {
+    \seq_remove_duplicates:N \l__compounds_id_comps_seq
+    \seq_sort:Nn \l__compounds_id_comps_seq
+      {
+        \str_compare:nNnTF {##1} > {##2}
+          { \sort_return_swapped: }
+          { \sort_return_same: }
+      }
+    \seq_remove_duplicates:N \l__compounds_id_anns_seq
+    \seq_sort:Nn \l__compounds_id_anns_seq
+      {
+        \str_compare:nNnTF {##1} > {##2}
+          { \sort_return_swapped: }
+          { \sort_return_same: }
+      }
+    \str_set:Ne \l__compounds_id_comps_str
+      { \seq_use:Nn \l__compounds_id_comps_seq { , } }
+    \str_set:Ne \l__compounds_id_anns_str
+      { \seq_use:Nn \l__compounds_id_anns_seq { , } }
+    \str_set:Ne #1
+      {
+        \l__compounds_id_main_str |
+        \l__compounds_id_sub_str |
+        \l__compounds_id_comps_str |
+        \l__compounds_id_anns_str
+      }
+  }
+
+% Enforce unique = true role constraint across \l__compounds_id_comps_seq
+\cs_generate_variant:Nn \str_if_eq:NNF  { cNF }
+\cs_generate_variant:Nn \str_set:Nn     { cV }
+\cs_new_protected:Npn \__compounds_err_unique:nnn #1#2#3
+  { \msg_error:nnnnn { compounds } { unique-role-conflict } {#1} {#2} {#3} }
+\cs_generate_variant:Nn \__compounds_err_unique:nnn { VvV }
+
+\cs_new_protected:Npn \__compounds_id_check_unique_roles:
+  {
+    \group_begin:
+      \seq_map_inline:Nn \l__compounds_id_comps_seq
+        {
+          \seq_set_split:NVn \l__compounds_id_colon_seq \c__compounds_eq_str {##1}
+          \str_set:Ne \l__compounds_id_role_str { \seq_item:Nn \l__compounds_id_colon_seq { 1 } }
+          \str_set:Ne \l__compounds_id_key_str  { \seq_item:Nn \l__compounds_id_colon_seq { 2 } }
+          \cs_if_exist:cT { g__compounds_role_ \l__compounds_id_role_str _unique_bool }
+            {
+              \bool_if:cT { g__compounds_role_ \l__compounds_id_role_str _unique_bool }
+                {
+                  \cs_if_exist:cTF { l__compounds_seen_unique_ \l__compounds_id_role_str _str }
+                    {
+                      \str_if_eq:cNF { l__compounds_seen_unique_ \l__compounds_id_role_str _str }
+                        \l__compounds_id_key_str
+                        {
+                          \__compounds_err_unique:VvV \l__compounds_id_role_str
+                            { l__compounds_seen_unique_ \l__compounds_id_role_str _str }
+                            \l__compounds_id_key_str
+                        }
+                    }
+                    {
+                      \str_set:cV { l__compounds_seen_unique_ \l__compounds_id_role_str _str }
+                        \l__compounds_id_key_str
+                    }
+                }
+            }
+        }
+    \group_end:
+  }
+
+% -----------------------------------------------------------------------------
+% Internal path parser (mode #1 = call | alias-target | syntactic)
+% -----------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__compounds_id_parse_path:nnN #1#2#3
+  {
+    \str_set:Ne \l__compounds_id_raw_str
+      { \tl_trim_spaces:e { \tl_to_str:n {#2} } }
+    \str_clear:N \l__compounds_id_main_str
+    \str_clear:N \l__compounds_id_sub_str
+    \seq_clear:N \l__compounds_id_comps_seq
+    \seq_clear:N \l__compounds_id_anns_seq
+
+    \str_if_empty:NTF \l__compounds_id_raw_str
+      { \msg_error:nnnn { compounds } { invalid-ref } {#2} { empty~reference } }
+      {
+        % Check direct alias match (only in call mode)
+        \bool_lazy_and:nnTF
+          { \str_if_eq_p:nn {#1} { call } }
+          { \cs_if_exist_p:c { g__compounds_alias_ \l__compounds_id_raw_str _str } }
+          {
+            \__compounds_canon_unpack:e
+              { \str_use:c { g__compounds_alias_ \l__compounds_id_raw_str _str } }
+            \str_if_empty:NF \l__compounds_id_comps_str
+              { \seq_set_split:NVV \l__compounds_id_comps_seq \c__compounds_comma_str \l__compounds_id_comps_str }
+            \str_if_empty:NF \l__compounds_id_anns_str
+              { \seq_set_split:NVV \l__compounds_id_anns_seq \c__compounds_comma_str \l__compounds_id_anns_str }
+          }
+          {
+            % Split annotations at '@'
+            \seq_set_split:NVV \l__compounds_id_at_seq \c__compounds_at_str \l__compounds_id_raw_str
+            \seq_pop_left:NN \l__compounds_id_at_seq \l_tmpa_tl
+            \str_set:Ne \l_tmpa_str { \l_tmpa_tl }
+
+            % Process annotations
+            \seq_map_inline:Nn \l__compounds_id_at_seq
+              {
+                \str_set:Nn \l__compounds_id_key_str {##1}
+                \__compounds_id_validate_ident:nV { annotation~key } \l__compounds_id_key_str
+                \str_if_eq:nnF {#1} { syntactic }
+                  {
+                    \cs_if_exist:cF { g__compounds_ann_ \l__compounds_id_key_str _bool }
+                      {
+                        \msg_error:nnV { compounds } { unknown-annotation }
+                          \l__compounds_id_key_str
+                      }
+                  }
+                \seq_put_right:NV \l__compounds_id_anns_seq \l__compounds_id_key_str
+              }
+
+            % Split components at '+'
+            \seq_set_split:NVV \l__compounds_id_plus_seq \c__compounds_plus_str \l_tmpa_str
+            \seq_pop_left:NN \l__compounds_id_plus_seq \l_tmpb_tl
+            \str_set:Ne \l_tmpb_str { \l_tmpb_tl }
+
+            % Split main[.sub] at '.'
+            \seq_set_split:NVV \l__compounds_id_dot_seq \c__compounds_dot_str \l_tmpb_str
+            \int_compare:nNnTF { \seq_count:N \l__compounds_id_dot_seq } > { 2 }
+              {
+                \msg_error:nnnn { compounds } { invalid-ref } {#2}
+                  { at~most~one~'.'~is~allowed~in~main.sub }
+              }
+              {
+                \str_set:Ne \l__compounds_id_main_str { \seq_item:Nn \l__compounds_id_dot_seq { 1 } }
+                \__compounds_id_validate_ident:nV { main-id } \l__compounds_id_main_str
+                \int_compare:nNnT { \seq_count:N \l__compounds_id_dot_seq } = { 2 }
+                  {
+                    \str_set:Ne \l__compounds_id_sub_str { \seq_item:Nn \l__compounds_id_dot_seq { 2 } }
+                    \__compounds_id_validate_ident:nV { sub-id } \l__compounds_id_sub_str
+                  }
+              }
+
+            % Alias shadowing / chaining check on main-id
+            \cs_if_exist:cT { g__compounds_alias_ \l__compounds_id_main_str _str }
+              {
+                \str_case:nn {#1}
+                  {
+                    { syntactic }
+                      {
+                        \msg_error:nnVV { compounds } { db-key-alias }
+                          \l__compounds_id_raw_str \l__compounds_id_main_str
+                      }
+                    { alias-target }
+                      {
+                        \msg_error:nnVV { compounds } { alias-chain }
+                          \l__compounds_decl_alias_str \l__compounds_id_main_str
+                      }
+                    { call }
+                      {
+                        \msg_error:nnV { compounds } { alias-shadow }
+                          \l__compounds_id_main_str
+                      }
+                  }
+              }
+
+            % Record seen main-id so later \DeclareCompoundAlias cannot shadow it
+            \cs_if_exist:cF { g__compounds_main_seen_ \l__compounds_id_main_str _bool }
+              {
+                \bool_new:c { g__compounds_main_seen_ \l__compounds_id_main_str _bool }
+                \bool_gset_true:c { g__compounds_main_seen_ \l__compounds_id_main_str _bool }
+              }
+
+            % Process component tokens ([role:]key)
+            \seq_map_inline:Nn \l__compounds_id_plus_seq
+              {
+                \seq_set_split:NVn \l__compounds_id_colon_seq \c__compounds_colon_str {##1}
+                \int_case:nnF { \seq_count:N \l__compounds_id_colon_seq }
+                  {
+                    { 1 }
+                      {
+                        \str_set:Nn \l__compounds_id_key_str {##1}
+                        \__compounds_id_validate_ident:nV { component~key } \l__compounds_id_key_str
+                        \str_if_eq:nnTF {#1} { syntactic }
+                          {
+                            \msg_error:nnVV { compounds } { db-key-unqualified }
+                              \l__compounds_id_raw_str \l__compounds_id_key_str
+                          }
+                          {
+                            \cs_if_exist:cTF { g__compounds_comp_roles_ \l__compounds_id_key_str _clist }
+                              {
+                                \int_compare:nNnTF
+                                  { \clist_count:c { g__compounds_comp_roles_ \l__compounds_id_key_str _clist } } = { 1 }
+                                  {
+                                    \str_set:Ne \l__compounds_id_role_str
+                                      { \clist_item:cn { g__compounds_comp_roles_ \l__compounds_id_key_str _clist } { 1 } }
+                                    \seq_put_right:Ne \l__compounds_id_comps_seq
+                                      { \l__compounds_id_role_str = \l__compounds_id_key_str }
+                                  }
+                                  {
+                                    \msg_error:nnVe { compounds } { ambiguous-component }
+                                      \l__compounds_id_key_str
+                                      { \clist_use:cn { g__compounds_comp_roles_ \l__compounds_id_key_str _clist } { ,~ } }
+                                  }
+                              }
+                              {
+                                \msg_error:nnV { compounds } { unknown-component-unqualified }
+                                  \l__compounds_id_key_str
+                              }
+                          }
+                      }
+                    { 2 }
+                      {
+                        \str_set:Ne \l__compounds_id_role_str { \seq_item:Nn \l__compounds_id_colon_seq { 1 } }
+                        \str_set:Ne \l__compounds_id_key_str  { \seq_item:Nn \l__compounds_id_colon_seq { 2 } }
+                        \__compounds_id_validate_ident:nV { role~name } \l__compounds_id_role_str
+                        \__compounds_id_validate_ident:nV { component~key } \l__compounds_id_key_str
+                        \str_if_eq:nnF {#1} { syntactic }
+                          {
+                            \cs_if_exist:cTF { g__compounds_role_ \l__compounds_id_role_str _bool }
+                              {
+                                \cs_if_exist:cF
+                                  { g__compounds_comp_ \l__compounds_id_role_str _ \l__compounds_id_key_str _bool }
+                                  {
+                                    \msg_error:nnVV { compounds } { unknown-component }
+                                      \l__compounds_id_key_str \l__compounds_id_role_str
+                                  }
+                              }
+                              {
+                                \msg_error:nnV { compounds } { unknown-role }
+                                  \l__compounds_id_role_str
+                              }
+                          }
+                        \seq_put_right:Ne \l__compounds_id_comps_seq
+                          { \l__compounds_id_role_str = \l__compounds_id_key_str }
+                      }
+                  }
+                  {
+                    \msg_error:nnnn { compounds } { invalid-ref } {#2}
+                      { malformed~component~token~'##1' }
+                  }
+              }
+          }
+
+        % In call mode, merge list-wide call-site [role=...] and [annotation=...]
+        \str_if_eq:nnT {#1} { call }
+          {
+            \seq_map_inline:Nn \l__compounds_call_comps_seq
+              { \seq_put_right:Nn \l__compounds_id_comps_seq {##1} }
+            \seq_map_inline:Nn \l__compounds_call_anns_seq
+              { \seq_put_right:Nn \l__compounds_id_anns_seq {##1} }
+          }
+
+        \str_if_eq:nnF {#1} { syntactic }
+          { \__compounds_id_check_unique_roles: }
+
+        \__compounds_id_finalize_canon:N #3
+      }
+  }
+\cs_generate_variant:Nn \msg_error:nnnn { nnVe }
+
+% -----------------------------------------------------------------------------
+% Cross-module SPI: syntactic DB normalization, canonical serialization & call-site resolution
+% -----------------------------------------------------------------------------
+
+% Serialize canonical address `main|sub|comps|anns` -> explicit DB key
+% `main[.sub][+role:key...][@ann...]`
+\cs_new_protected:Npn \compounds_id_canon_to_db_key:nN #1#2
+  {
+    \__compounds_canon_unpack:n {#1}
+    \str_set_eq:NN #2 \l__compounds_id_main_str
+    \str_if_empty:NF \l__compounds_id_sub_str
+      {
+        \str_put_right:Nn #2 { . }
+        \str_put_right:NV #2 \l__compounds_id_sub_str
+      }
+    \str_if_empty:NF \l__compounds_id_comps_str
+      {
+        \seq_set_split:NVV \l__compounds_id_tmp_seq \c__compounds_comma_str \l__compounds_id_comps_str
+        \seq_map_inline:Nn \l__compounds_id_tmp_seq
+          {
+            \seq_set_split:NVn \l__compounds_id_colon_seq \c__compounds_eq_str {##1}
+            \str_put_right:Nn #2 { + }
+            \str_put_right:Ne #2
+              {
+                \seq_item:Nn \l__compounds_id_colon_seq { 1 }
+                :
+                \seq_item:Nn \l__compounds_id_colon_seq { 2 }
+              }
+          }
+      }
+    \str_if_empty:NF \l__compounds_id_anns_str
+      {
+        \seq_set_split:NVV \l__compounds_id_tmp_seq \c__compounds_comma_str \l__compounds_id_anns_str
+        \seq_map_inline:Nn \l__compounds_id_tmp_seq
+          {
+            \str_put_right:Nn #2 { @ }
+            \str_put_right:Nn #2 {##1}
+          }
+      }
+  }
+\cs_generate_variant:Nn \compounds_id_canon_to_db_key:nN { VN }
+
+\cs_new_protected:Npn \compounds_id_normalize_syntactic:nN #1#2
+  { \__compounds_id_parse_path:nnN { syntactic } {#1} #2 }
+
+\cs_new_protected:Npn \compounds_id_resolve_call:nN #1#2
+  {
+    \bool_lazy_all:nTF
+      {
+        { \g__compounds_in_document_bool }
+        { \seq_if_empty_p:N \l__compounds_call_comps_seq }
+        { \seq_if_empty_p:N \l__compounds_call_anns_seq }
+      }
+      {
+        \str_set:Ne \l__compounds_id_raw_str
+          { \tl_trim_spaces:e { \tl_to_str:n {#1} } }
+        \cs_if_exist:cTF { g__compounds_idcache_ \l__compounds_id_raw_str _str }
+          { \str_set_eq:Nc #2 { g__compounds_idcache_ \l__compounds_id_raw_str _str } }
+          {
+            \__compounds_id_parse_path:nnN { call } {#1} #2
+            \str_new:c { g__compounds_idcache_ \l__compounds_id_raw_str _str }
+            \str_gset_eq:cN { g__compounds_idcache_ \l__compounds_id_raw_str _str } #2
+          }
+      }
+      { \__compounds_id_parse_path:nnN { call } {#1} #2 }
+  }
+
+% -----------------------------------------------------------------------------
+% Declaration tracking & core/undeclared validation
+% -----------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__compounds_id_mark_declared:n #1
+  {
+    \__compounds_canon_unpack:n {#1}
+    \str_set:Ne \l_tmpa_str { \l__compounds_id_main_str | \l__compounds_id_sub_str || }
+    \cs_if_exist:cF { g__compounds_decl_ \str_mdfive_hash:V \l_tmpa_str _bool }
+      {
+        \bool_new:c { g__compounds_decl_ \str_mdfive_hash:V \l_tmpa_str _bool }
+        \bool_gset_true:c { g__compounds_decl_ \str_mdfive_hash:V \l_tmpa_str _bool }
+      }
+  }
+\cs_generate_variant:Nn \str_mdfive_hash:n { V , e }
+\cs_generate_variant:Nn \__compounds_id_mark_declared:n { V , e }
+
+\bool_new:N \l__compounds_id_is_decl_bool
+
+\cs_new_protected:Npn \__compounds_id_check_undeclared:n #1
+  {
+    \str_if_eq:VnF \g__compounds_undeclared_str { auto }
+      {
+        \__compounds_canon_unpack:n {#1}
+        \str_set:Ne \l_tmpa_str { \l__compounds_id_main_str | \l__compounds_id_sub_str || }
+        \bool_set_false:N \l__compounds_id_is_decl_bool
+        \cs_if_exist:cT { g__compounds_decl_ \str_mdfive_hash:V \l_tmpa_str _bool }
+          { \bool_set_true:N \l__compounds_id_is_decl_bool }
+        \bool_if:NF \l__compounds_id_is_decl_bool
+          {
+            \cs_if_exist:NT \compounds_registry_if_exist:nTF
+              {
+                \compounds_registry_if_exist:nTF {#1}
+                  { \bool_set_true:N \l__compounds_id_is_decl_bool }
+                  {
+                    \compounds_registry_if_exist:nTF { \l_tmpa_str }
+                      { \bool_set_true:N \l__compounds_id_is_decl_bool }
+                      { }
+                  }
+              }
+          }
+        \bool_if:NF \l__compounds_id_is_decl_bool
+          {
+            \str_set:Ne \l_tmpb_str
+              {
+                \l__compounds_id_main_str
+                \str_if_empty:NF \l__compounds_id_sub_str
+                  { . \l__compounds_id_sub_str }
+              }
+            \str_if_eq:VnTF \g__compounds_undeclared_str { strict }
+              {
+                \msg_error:nnVV { compounds } { undeclared-compound }
+                  \l_tmpb_str \g__compounds_undeclared_str
+              }
+              {
+                \msg_warning:nnVV { compounds } { undeclared-compound }
+                  \l_tmpb_str \g__compounds_undeclared_str
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_id_check_undeclared:n { V }
+\cs_generate_variant:Nn \msg_warning:nnnn { nnVV }
+
+% -----------------------------------------------------------------------------
+% \DeclareCompoundAlias{<alias>}{<canonical-ref>}
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_decl_alias_str
+
+\NewDocumentCommand \DeclareCompoundAlias { m m }
+  {
+    \bool_if:NTF \g__compounds_in_document_bool
+      { \msg_error:nnn { compounds } { preamble-only } { \DeclareCompoundAlias } }
+      {
+        \str_set:Ne \l__compounds_decl_alias_str
+          { \tl_trim_spaces:e { \tl_to_str:n {#1} } }
+        \__compounds_id_validate_ident:nV { alias } \l__compounds_decl_alias_str
+        \cs_if_exist:cTF { g__compounds_alias_ \l__compounds_decl_alias_str _str }
+          { \msg_error:nnV { compounds } { alias-duplicate } \l__compounds_decl_alias_str }
+          {
+            \cs_if_exist:cTF { g__compounds_main_seen_ \l__compounds_decl_alias_str _bool }
+              { \msg_error:nnV { compounds } { alias-shadow } \l__compounds_decl_alias_str }
+              {
+                \__compounds_id_parse_path:nnN { alias-target } {#2} \l__compounds_id_canon_str
+                \str_new:c { g__compounds_alias_ \l__compounds_decl_alias_str _str }
+                \str_gset_eq:cN
+                  { g__compounds_alias_ \l__compounds_decl_alias_str _str }
+                  \l__compounds_id_canon_str
+                \seq_gput_right:NV \g__compounds_all_aliases_seq \l__compounds_decl_alias_str
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \str_gset_eq:NN { cN }
+
+\endinput

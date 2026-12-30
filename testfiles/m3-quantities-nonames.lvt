@@ -1,0 +1,37 @@
+\input{regression-test.tex}
+\documentclass{article}
+% Standalone quantities test: NO names, NO registry, NO babel
+\usepackage[quantities]{compounds}
+
+\begin{document}
+\START
+
+\OMIT
+\cnr[lang=de, equiv=1.0]{cat};
+\cnr[equiv=1.0, lang=de]{cat};
+\cnr[mass={150}{\milli\gram}, yield=85]{cat}.
+\par
+\TIMO
+
+\TYPE{=== M3 STANDALONE QUANTITIES (NO NAMES / NO BABEL) ===}
+\ExplSyntaxOn
+\cs_if_exist:NTF \cmpd
+  { \typeout{CMPD-DEFINED=YES} }
+  { \typeout{CMPD-DEFINED=NO} }
+\cs_if_exist:NTF \compounds_registry_get:nnNTF
+  { \typeout{REGISTRY-LOADED=YES} }
+  { \typeout{REGISTRY-LOADED=NO} }
+\group_begin:
+  \keys_set:nn { compounds/call } { lang=de, equiv=1.0 }
+  \__compounds_qty_resolve_lang:
+  \typeout{STANDALONE-LANG=\l__compounds_qty_lang_str}
+\group_end:
+\group_begin:
+  \keys_set:nn { compounds/call } { equiv=1.0, lang=fr }
+  \__compounds_qty_resolve_lang:
+  \typeout{STANDALONE-LANG-AFTER=\l__compounds_qty_lang_str}
+\group_end:
+\ExplSyntaxOff
+
+\OMIT
+\end{document}

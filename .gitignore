@@ -1,0 +1,21 @@
+# l3build output
+build/
+compounds-ctan.zip
+compounds.tds.zip
+
+# TeX auxiliary and build artifacts
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.toc
+*.lof
+*.lot
+*.out
+*.pdf
+*.synctex.gz
+*.xdv
+
+# compounds generated outputs
+*.compounds.json
+*.compounds.bib

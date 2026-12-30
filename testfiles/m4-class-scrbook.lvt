@@ -1,0 +1,37 @@
+\input{regression-test.tex}
+\documentclass[listof=totoc]{scrbook}
+\usepackage[pdfencoding=pdfdoc]{hyperref}
+\usepackage[loader-bib,names,overview-tabularray]{compounds}
+
+\LoadCompoundsBib{compounds-sample.bib}
+
+\begin{document}
+\START
+\OMIT
+\tableofcontents
+\printcompoundsoverview[label={ov:koma}]
+
+\chapter{Synthesis of \cmpd{benz}}
+First mention of \cmpd{tbu} and \cnr{cat}.
+\clearpage
+\TIMO
+
+\TYPE{=== KOMA SCRBOOK ASSERTIONS ===}
+\ExplSyntaxOn
+\cs_if_exist:NTF \KOMAClassName
+  { \typeout{KOMA-CLASS=\KOMAClassName} }
+  { \typeout{KOMA-CLASS=NONE} }
+\KOMAoptionOf[\str_set:Ne \l_tmpa_str]{\KOMAClassFileName}{listof}
+\typeout{KOMA-LISTOF=\l_tmpa_str}
+% Verify NO tocbasic sidecar file was created
+\file_if_exist:nTF { \c_sys_jobname_str .loc }
+  { \typeout{SIDECAR-LOC=EXISTS} }
+  { \typeout{SIDECAR-LOC=NONE} }
+\typeout{BENZ=\cnrplain{benz}}
+\typeout{TBU=\cnrplain{tbu}}
+\typeout{CAT=\cnrplain{cat}}
+\typeout{KOMA-OV-PAGE=\getpagerefnumber{ov:koma}|NAME=\getrefbykeydefault{ov:koma}{name}{}}
+\ExplSyntaxOff
+
+\OMIT
+\end{document}

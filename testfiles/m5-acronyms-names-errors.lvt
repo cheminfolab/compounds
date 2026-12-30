@@ -1,0 +1,23 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{acro}
+\usepackage[loader-bib,names,acronyms-acro]{compounds}
+
+\LoadCompoundsBib{compounds-acronyms.bib}
+
+\DeclareAcronym{ms}{short=MS, long=mass spectrometry}
+
+\begin{document}
+\START
+
+\TYPE{=== USER COLLISION VIA NAMES ===}
+% Direct \ac{ms} resolves cleanly to user declaration
+\OMIT
+\ac{ms}.\par
+\TIMO
+% \cname[style=acronym]{ms} and \cmpd[style=acronym]{ms} must raise acronym-user-collision
+\cname[style=acronym]{ms}
+\cmpd[style=acronym]{ms}
+
+\OMIT
+\end{document}

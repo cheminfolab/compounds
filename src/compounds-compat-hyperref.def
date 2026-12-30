@@ -1,0 +1,191 @@
+% compounds-compat-hyperref.def — Load-order-independent hyperref adapter
+\ProvidesExplFile{compounds-compat-hyperref.def}{2026-12-22}{0.1.0}
+  {Load-order-independent hyperref compatibility adapter for compounds}
+
+\bool_new:N \g__compounds_hyperref_wired_bool
+\bool_new:N \l__compounds_in_hyperlink_bool
+
+\cs_new_protected:Npn \__compounds_make_target_star:n #1
+  { \MakeLinkTarget* {#1} }
+\cs_generate_variant:Nn \__compounds_make_target_star:n { e }
+
+\makeatletter
+% Emit starred \MakeLinkTarget* while preserving both \@currentHref and \@currenttarget
+\cs_new_protected:Npn \__compounds_hyperref_anchor_impl:n #1
+  {
+    \compounds_if_read_only:F
+      {
+        \cs_if_exist:NT \@currentHref
+          { \tl_set_eq:NN \l__compounds_saved_href_tl \@currentHref }
+        \cs_if_exist:NT \@currenttarget
+          { \tl_set_eq:NN \l__compounds_saved_target_tl \@currenttarget }
+        \__compounds_make_target_star:e { \__compounds_pdf_target:n {#1} }
+        \cs_if_exist:NT \@currentHref
+          { \tl_gset_eq:NN \@currentHref \l__compounds_saved_href_tl }
+        \cs_if_exist:NT \@currenttarget
+          { \tl_gset_eq:NN \@currenttarget \l__compounds_saved_target_tl }
+      }
+  }
+\tl_new:N \l__compounds_saved_href_tl
+\tl_new:N \l__compounds_saved_target_tl
+\makeatother
+
+% Check if canonical ID #1 has a printed anchor in prev snapshot
+\str_new:N \l__compounds_hyp_hash_str
+
+\prg_new_conditional:Npnn \__compounds_has_printed_anchor:n #1 { T , F , TF }
+  {
+    \str_set:Ne \l__compounds_hyp_hash_str { \str_mdfive_hash:n {#1} }
+    \bool_lazy_and:nnTF
+      { \cs_if_exist_p:c { g__compounds_prev_c_ \l__compounds_hyp_hash_str _firstuid_int } }
+      { \int_compare_p:nNn { \int_use:c { g__compounds_prev_c_ \l__compounds_hyp_hash_str _firstuid_int } } > { 0 } }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+\cs_generate_variant:Nn \__compounds_has_printed_anchor:nTF { VTF , eTF }
+
+% Resolve upward link cascade: exact -> sub -> main -> none
+\str_new:N \l__compounds_resolved_target_str
+
+\cs_new_protected:Npn \__compounds_resolve_link_target:nnN #1#2#3
+  {
+    \str_clear:N #3
+    \str_if_eq:nnF {#2} { none }
+      {
+        \__compounds_canon_unpack:n {#1}
+        \str_case:nn {#2}
+          {
+            { exact }
+              {
+                \__compounds_has_printed_anchor:nTF {#1}
+                  { \str_set:Nn #3 {#1} }
+                  { \__compounds_resolve_link_sub_up:N #3 }
+              }
+            { sub }
+              { \__compounds_resolve_link_sub_up:N #3 }
+            { main }
+              { \__compounds_resolve_link_main_up:N #3 }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_resolve_link_sub_up:N #1
+  {
+    \str_if_empty:NTF \l__compounds_id_sub_str
+      { \__compounds_resolve_link_main_up:N #1 }
+      {
+        \str_set:Ne \l_tmpb_str { \l__compounds_id_main_str | \l__compounds_id_sub_str || }
+        \__compounds_has_printed_anchor:VTF \l_tmpb_str
+          { \str_set_eq:NN #1 \l_tmpb_str }
+          { \__compounds_resolve_link_main_up:N #1 }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_resolve_link_main_up:N #1
+  {
+    \str_set:Ne \l_tmpb_str { \l__compounds_id_main_str ||| }
+    \__compounds_has_printed_anchor:VT \l_tmpb_str
+      { \str_set_eq:NN #1 \l_tmpb_str }
+  }
+\cs_generate_variant:Nn \__compounds_has_printed_anchor:nT { VT }
+
+\cs_new_protected:Npn \__compounds_hyperref_link_impl:nnn #1#2#3
+  {
+    \bool_lazy_or:nnTF
+      { \compounds_if_no_link_p: }
+      { \l__compounds_in_hyperlink_bool }
+      { #3 }
+      {
+        \__compounds_resolve_link_target:nnN {#1} {#2} \l__compounds_resolved_target_str
+        \str_if_empty:NTF \l__compounds_resolved_target_str
+          { #3 }
+          {
+            \group_begin:
+              \bool_set_true:N \l__compounds_in_hyperlink_bool
+              \exp_args:Ne \hyperlink
+                { \__compounds_pdf_target:V \l__compounds_resolved_target_str }
+                {#3}
+            \group_end:
+          }
+      }
+  }
+
+\makeatletter
+\cs_new_protected:Npn \__compounds_hyperref_page_link_impl:nn #1#2
+  {
+    \bool_lazy_any:nTF
+      {
+        { \compounds_if_no_link_p: }
+        { \l__compounds_in_hyperlink_bool }
+        { \str_if_eq_p:Vn \l__compounds_link_mode_str { none } }
+        { ! \legacy_if_p:n { Hy@pageanchor } }
+      }
+      { #1 }
+      {
+        \group_begin:
+          \bool_set_true:N \l__compounds_in_hyperlink_bool
+          \legacy_if:nTF { Hy@hypertexnames }
+            { \hyperlink { page.#1 } {#1} }
+            { \hyperlink { page.#2 } {#1} }
+        \group_end:
+      }
+  }
+\makeatother
+
+% Expandable PDF bookmark handler for \cnr (consumes optional * and [...])
+\cs_new:Npn \__compounds_pdfstring_cnr:w #1
+  {
+    \str_if_eq:nnTF {#1} {*}
+      { \__compounds_pdfstring_cnr_opt:w }
+      {
+        \str_if_eq:nnTF {#1} {[}
+          { \__compounds_pdfstring_cnr_skip_opt:w }
+          { \__compounds_expand_pdfstring:n {#1} }
+      }
+  }
+\cs_new:Npn \__compounds_pdfstring_cnr_opt:w #1
+  {
+    \str_if_eq:nnTF {#1} {[}
+      { \__compounds_pdfstring_cnr_skip_opt:w }
+      { \__compounds_expand_pdfstring:n {#1} }
+  }
+\cs_new:Npn \__compounds_pdfstring_cnr_skip_opt:w #1 ] #2
+  { \__compounds_expand_pdfstring:n {#2} }
+
+\cs_new_protected:Npn \__compounds_wire_hyperref:
+  {
+    \bool_if:NF \g__compounds_hyperref_wired_bool
+      {
+        \bool_gset_true:N \g__compounds_hyperref_wired_bool
+        \cs_gset_eq:NN \__compounds_hyperref_anchor:n \__compounds_hyperref_anchor_impl:n
+        \cs_gset_eq:NN \__compounds_hyperref_link:nnn \__compounds_hyperref_link_impl:nnn
+        \cs_gset_eq:NN \__compounds_hyperref_page_link:nn \__compounds_hyperref_page_link_impl:nn
+        \cs_if_exist:NT \pdfstringdefDisableCommands
+          {
+            \pdfstringdefDisableCommands
+              {
+                \cs_set_eq:NN \cnr \__compounds_pdfstring_cnr:w
+                \cs_set:Npn \cnrinit { \__compounds_pdfstring_gobble:w }
+                \cs_set:Npn \cnrreset { \__compounds_pdfstring_gobble:w }
+              }
+          }
+      }
+  }
+
+\cs_new:Npn \__compounds_pdfstring_gobble:w #1
+  {
+    \str_if_eq:nnTF {#1} {[}
+      { \__compounds_pdfstring_gobble_opt:w }
+      { }
+  }
+\cs_new:Npn \__compounds_pdfstring_gobble_opt:w #1 ] #2 { }
+
+% Load-order-independent activation
+\IfPackageLoadedTF { hyperref }
+  { \__compounds_wire_hyperref: }
+  {
+    \AddToHook { package / hyperref / after } [ compounds/hyperref ]
+      { \__compounds_wire_hyperref: }
+  }
+
+\endinput

@@ -1,0 +1,1127 @@
+% compounds-acronyms.def — Internal backend-agnostic acronym bridge
+\ProvidesExplFile{compounds-acronyms.def}{2026-12-30}{0.1.0}
+  {Internal backend-agnostic acronym bridge for compounds}
+
+\__compounds_load_module_file:n { registry }
+\__compounds_load_module_file:n { compat-babel }
+
+\cs_generate_variant:Nn \text_lowercase:n { e , V }
+\cs_generate_variant:Nn \text_purify:n { V , v }
+\cs_generate_variant:Nn \tl_to_str:n { e }
+\cs_generate_variant:Nn \tl_gset_eq:NN { cc }
+\cs_generate_variant:Nn \str_set:Nn { cV , ce }
+\cs_generate_variant:Nn \str_gset:Nn { cV , ce }
+\cs_generate_variant:Nn \str_if_eq:nnTF { eVTF , nVTF }
+\cs_generate_variant:Nn \msg_error:nnnn { nnVV , nneV }
+
+% Helper to safely create-and-set a global str csname (check-declarations safe)
+\cs_new_protected:Npn \__compounds_ac_str_gset_new:nn #1#2
+  {
+    \str_gclear_new:c {#1}
+    \str_gset:cn {#1} {#2}
+  }
+\cs_generate_variant:Nn \__compounds_ac_str_gset_new:nn { nV , ne }
+
+% -----------------------------------------------------------------------------
+% Shared activation state & Messages
+% -----------------------------------------------------------------------------
+
+\bool_new:N \g__compounds_ac_active_bool
+\bool_gset_true:N \g__compounds_ac_active_bool
+
+\cs_new_protected:Npn \compounds_acronyms_deactivate:
+  { \bool_gset_false:N \g__compounds_ac_active_bool }
+
+\msg_new:nnn { compounds } { key-preamble-only }
+  {
+    Option~'#1'~may~only~be~set~in~the~preamble.
+  }
+
+\msg_new:nnn { compounds } { invalid-acronym-id }
+  {
+    Invalid~acronym-id~'#1'~for~compound~'#2':~
+    only~ASCII~letters,~digits,~'_',~'.',~and~'-'~are~allowed.
+  }
+
+\msg_new:nnn { compounds } { invalid-acronym-tag }
+  {
+    Invalid~acronym~tag~'#1'~(#2):~
+    unbalanced~braces~and~'\c_hash_str'~are~not~allowed.
+  }
+
+\msg_new:nnn { compounds } { acronym-id-collision }
+  {
+    Acronym~ID~collision~on~'#1'~(#2):~
+    both~'#3'~and~'#4'~map~to~this~ID.~
+    Disambiguate~with~'acronym-id'.
+  }
+
+\msg_new:nnn { compounds } { acronym-user-collision }
+  {
+    Acronym~ID~'#1'~(prefix='#2',~case-insensitive=#3)~for~compound~'#4'~
+    collides~with~an~existing~manual~acronym~declaration.~
+    Disambiguate~with~'acronym-id'~or~'acronyms/id-prefix'.
+  }
+
+\msg_new:nnn { compounds } { acronym-missing-name }
+  {
+    Cannot~bridge~acronym~'#1'~(compound~'#2'):~
+    no~'name'~or~'name-<lang>'~field~found~in~registry.
+  }
+
+\cs_new_protected:Npn \__compounds_ac_err_id_coll:nnnn #1#2#3#4
+  { \msg_error:nnnnnn { compounds } { acronym-id-collision } {#1} {#2} {#3} {#4} }
+\cs_generate_variant:Nn \__compounds_ac_err_id_coll:nnnn { neee }
+
+\cs_new_protected:Npn \__compounds_ac_err_user_coll:nnnn #1#2#3#4
+  { \msg_error:nnnnnn { compounds } { acronym-user-collision } {#1} {#2} {#3} {#4} }
+\cs_generate_variant:Nn \__compounds_ac_err_user_coll:nnnn { nVeV }
+
+% -----------------------------------------------------------------------------
+% Validators (zero l3regex)
+% -----------------------------------------------------------------------------
+
+\bool_new:N \l__compounds_ac_valid_bool
+\int_new:N  \l__compounds_ac_brace_depth_int
+
+% Validate acronym-id: [A-Za-z0-9_.-]+
+\cs_new_protected:Npn \__compounds_ac_validate_id:nn #1#2
+  {
+    \bool_set_true:N \l__compounds_ac_valid_bool
+    \str_if_empty:nTF {#1}
+      { \bool_set_false:N \l__compounds_ac_valid_bool }
+      {
+        \str_map_inline:nn {#1}
+          {
+            \int_set:Nn \l_tmpa_int { `##1 }
+            \bool_lazy_any:nF
+              {
+                {
+                  \bool_lazy_and_p:nn
+                    { \int_compare_p:n { \l_tmpa_int >= `A } }
+                    { \int_compare_p:n { \l_tmpa_int <= `Z } }
+                }
+                {
+                  \bool_lazy_and_p:nn
+                    { \int_compare_p:n { \l_tmpa_int >= `a } }
+                    { \int_compare_p:n { \l_tmpa_int <= `z } }
+                }
+                {
+                  \bool_lazy_and_p:nn
+                    { \int_compare_p:n { \l_tmpa_int >= `0 } }
+                    { \int_compare_p:n { \l_tmpa_int <= `9 } }
+                }
+                { \int_compare_p:nNn { \l_tmpa_int } = { `_ } }
+                { \int_compare_p:nNn { \l_tmpa_int } = { `- } }
+                { \int_compare_p:nNn { \l_tmpa_int } = { `. } }
+              }
+              {
+                \bool_set_false:N \l__compounds_ac_valid_bool
+                \str_map_break:
+              }
+          }
+      }
+    \bool_if:NF \l__compounds_ac_valid_bool
+      { \msg_error:nnnn { compounds } { invalid-acronym-id } {#1} {#2} }
+  }
+\cs_generate_variant:Nn \__compounds_ac_validate_id:nn { Vn }
+
+% Validate acronym tag / tag list: balanced braces and no '#'
+\cs_new_protected:Npn \__compounds_ac_validate_tag:nn #1#2
+  {
+    \bool_set_true:N \l__compounds_ac_valid_bool
+    \int_zero:N \l__compounds_ac_brace_depth_int
+    \str_map_inline:nn {#1}
+      {
+        \str_if_eq:eeTF {##1} { \c_hash_str }
+          {
+            \bool_set_false:N \l__compounds_ac_valid_bool
+            \str_map_break:
+          }
+          {
+            \str_if_eq:eeTF {##1} { \c_left_brace_str }
+              { \int_incr:N \l__compounds_ac_brace_depth_int }
+              {
+                \str_if_eq:eeT {##1} { \c_right_brace_str }
+                  {
+                    \int_decr:N \l__compounds_ac_brace_depth_int
+                    \int_compare:nNnT { \l__compounds_ac_brace_depth_int } < { 0 }
+                      {
+                        \bool_set_false:N \l__compounds_ac_valid_bool
+                        \str_map_break:
+                      }
+                  }
+              }
+          }
+      }
+    \int_compare:nNnF { \l__compounds_ac_brace_depth_int } = { 0 }
+      { \bool_set_false:N \l__compounds_ac_valid_bool }
+    \bool_if:NF \l__compounds_ac_valid_bool
+      { \msg_error:nnnn { compounds } { invalid-acronym-tag } {#1} {#2} }
+  }
+\cs_generate_variant:Nn \__compounds_ac_validate_tag:nn { Vn , Ve }
+
+% -----------------------------------------------------------------------------
+% Configuration keys (\cmpdsetup{acronyms/...})
+% -----------------------------------------------------------------------------
+
+\str_new:N  \g__compounds_ac_prefix_str
+\str_new:N  \g__compounds_ac_default_tag_str
+\str_new:N  \l__compounds_ac_foreign_lang_str
+\str_new:N  \l__compounds_ac_foreign_prim_str
+\tl_new:N   \l__compounds_ac_foreign_label_tl
+\bool_new:N \l__compounds_ac_foreign_label_set_bool
+
+\keys_define:nn { compounds }
+  {
+    acronyms/id-prefix .code:n =
+      {
+        \bool_if:NTF \g__compounds_in_document_bool
+          { \msg_error:nnn { compounds } { key-preamble-only } { acronyms/id-prefix } }
+          {
+            \str_set:Ne \l_tmpa_str { \tl_trim_spaces:e { \tl_to_str:n {#1} } }
+            \str_if_empty:NF \l_tmpa_str
+              { \__compounds_id_validate_ident:nV { acronyms/id-prefix } \l_tmpa_str }
+            \str_gset_eq:NN \g__compounds_ac_prefix_str \l_tmpa_str
+          }
+      } ,
+    acronyms/foreign-lang .code:n =
+      {
+        \str_set:Ne \l__compounds_ac_foreign_lang_str
+          { \str_lowercase:e { \tl_trim_spaces:e { \tl_to_str:n {#1} } } }
+        \str_set:Ne \l__compounds_ac_foreign_prim_str
+          { \compounds_lang_bcp_primary_exp:V \l__compounds_ac_foreign_lang_str }
+      } ,
+    acronyms/foreign-label .code:n =
+      {
+        \tl_set:Nn \l__compounds_ac_foreign_label_tl {#1}
+        \bool_set_true:N \l__compounds_ac_foreign_label_set_bool
+      } ,
+    acronyms/tag .code:n =
+      {
+        \bool_if:NTF \g__compounds_in_document_bool
+          { \msg_error:nnn { compounds } { key-preamble-only } { acronyms/tag } }
+          {
+            \str_set:Ne \l_tmpa_str { \tl_trim_spaces:e { \tl_to_str:n {#1} } }
+            \str_if_empty:NF \l_tmpa_str
+              { \__compounds_ac_validate_tag:Vn \l_tmpa_str { acronyms/tag } }
+            \str_gset_eq:NN \g__compounds_ac_default_tag_str \l_tmpa_str
+          }
+      } ,
+  }
+
+% -----------------------------------------------------------------------------
+% Shared single-gate context-guard predicate
+% (NEVER uses \compounds_if_read_only_p:, which is always true for \cname)
+% -----------------------------------------------------------------------------
+
+\prg_new_conditional:Npnn \compounds_acronyms_context_guarded: { p , T , F , TF }
+  {
+    \bool_lazy_any:nTF
+      {
+        { \compounds_if_no_link_p: }
+        { \int_compare_p:nNn { \g__compounds_norecord_depth_int } > { 0 } }
+        {
+          \bool_lazy_and_p:nn
+            { \cs_if_exist_p:N \lTblrMeasuringBool }
+            { \lTblrMeasuringBool }
+        }
+        {
+          \bool_lazy_and_p:nn
+            { \cs_if_exist_p:c { ifmeasuring@ } }
+            { \legacy_if_p:n { measuring@ } }
+        }
+      }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+
+% -----------------------------------------------------------------------------
+% Direct internal driver hooks (overridden by compounds-acronyms-acro.def)
+% -----------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__compounds_ac_driver_fold_id:nN #1#2
+  { \str_set:Nn #2 {#1} }
+\cs_generate_variant:Nn \__compounds_ac_driver_fold_id:nN { VN }
+
+\cs_new:Npn \__compounds_ac_driver_case_state: { false }
+
+\cs_new_protected:Npn \__compounds_ac_driver_exists:nTF #1#2#3 {#3}
+
+\cs_new_protected:Npn \__compounds_ac_driver_declare:nn #1#2 { }
+\cs_generate_variant:Nn \__compounds_ac_driver_declare:nn { VV }
+
+\cs_new_protected:Npn \__compounds_ac_driver_use_short:nnN #1#2#3 { }
+\cs_generate_variant:Nn \__compounds_ac_driver_use_short:nnN { VnN }
+
+\prg_new_conditional:Npnn \__compounds_ac_driver_use_disabled: { p , T , F , TF }
+  { \prg_return_false: }
+
+% -----------------------------------------------------------------------------
+% O(N) non-marking index pass (begindocument/before)
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_ac_orig_id_str
+\str_new:N \l__compounds_ac_folded_str
+\str_new:N \l__compounds_ac_canon_str
+\str_new:N \l__compounds_ac_hash_str
+\str_new:N \l__compounds_ac_raw_str
+\str_new:N \l__compounds_ac_tag_str
+
+% Fast delimited canonical-key -> acronym ID extractor:
+% #1 = main, #2 = sub, #3 = comps, #4 = anns; full canon passed via #5 on complex keys
+\cs_new_protected:Npn \__compounds_ac_canon_fast_id:w #1 | #2 | #3 | #4 \q_stop #5
+  {
+    \str_if_empty:nTF { #2 #3 #4 }
+      { \str_set:Nn \l__compounds_ac_orig_id_str {#1} }
+      {
+        \compounds_id_canon_to_db_key:nN {#5} \l__compounds_ac_orig_id_str
+        \str_replace_all:Nnn \l__compounds_ac_orig_id_str { + } { - }
+        \str_replace_all:Nnn \l__compounds_ac_orig_id_str { : } { - }
+        \str_replace_all:Nnn \l__compounds_ac_orig_id_str { @ } { - }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_ac_index_entry:n #1
+  {
+    \str_set:Ne \l__compounds_ac_hash_str { \str_mdfive_hash:n {#1} }
+    \str_clear:N \l__compounds_ac_orig_id_str
+    \cs_if_exist:cT { g__compounds_reg_ \l__compounds_ac_hash_str _f_acronym-id_str }
+      {
+        \str_set:Ne \l__compounds_ac_raw_str
+          { \tl_trim_spaces:v { g__compounds_reg_ \l__compounds_ac_hash_str _f_acronym-id_str } }
+        \str_if_empty:NF \l__compounds_ac_raw_str
+          {
+            \__compounds_ac_validate_id:Vn \l__compounds_ac_raw_str {#1}
+            \str_set_eq:NN \l__compounds_ac_orig_id_str \l__compounds_ac_raw_str
+          }
+      }
+    \str_if_empty:NT \l__compounds_ac_orig_id_str
+      { \__compounds_ac_canon_fast_id:w #1 \q_stop {#1} }
+    \str_if_empty:NF \g__compounds_ac_prefix_str
+      {
+        \str_set:Ne \l__compounds_ac_orig_id_str
+          { \g__compounds_ac_prefix_str \l__compounds_ac_orig_id_str }
+      }
+    \__compounds_ac_driver_fold_id:VN \l__compounds_ac_orig_id_str \l__compounds_ac_folded_str
+
+    % Always store reverse map canon_hash -> folded_id (including both colliding entries)
+    \__compounds_ac_str_gset_new:nV
+      { g__compounds_ac_rev_ \l__compounds_ac_hash_str _str }
+      \l__compounds_ac_folded_str
+
+    \cs_if_exist:cTF { g__compounds_ac_map_ \l__compounds_ac_folded_str _str }
+      {
+        % Deferred intra-DB collision sentinel
+        \cs_if_exist:cF { g__compounds_ac_coll_ \l__compounds_ac_folded_str _bool }
+          {
+            \bool_new:c { g__compounds_ac_coll_ \l__compounds_ac_folded_str _bool }
+            \bool_gset_true:c { g__compounds_ac_coll_ \l__compounds_ac_folded_str _bool }
+            \__compounds_ac_str_gset_new:nn
+              { g__compounds_ac_coll2_ \l__compounds_ac_folded_str _str } {#1}
+          }
+      }
+      {
+        \str_new:c { g__compounds_ac_map_ \l__compounds_ac_folded_str _str }
+        \str_gset:cn { g__compounds_ac_map_ \l__compounds_ac_folded_str _str } {#1}
+        \str_new:c { g__compounds_ac_orig_ \l__compounds_ac_folded_str _str }
+        \str_gset_eq:cN
+          { g__compounds_ac_orig_ \l__compounds_ac_folded_str _str }
+          \l__compounds_ac_orig_id_str
+      }
+  }
+
+\AddToHook { begindocument / before } [ compounds/acronyms-sync ]
+  {
+    \bool_if:NT \g__compounds_ac_active_bool
+      {
+        \compounds_registry_map_acronym_entries:n
+          { \__compounds_ac_index_entry:n {#1} }
+      }
+  }
+\DeclareHookRule { begindocument / before } { compounds/acronyms-sync } { after } { compounds/loader-bib }
+\DeclareHookRule { begindocument / before } { compounds/acronyms-sync } { after } { compounds/loader-toml }
+
+% -----------------------------------------------------------------------------
+% Safe local purification (\ch/\ce optional-arg passthrough, zero global mutation)
+% -----------------------------------------------------------------------------
+
+\tl_new:N  \l__compounds_ac_purify_tl
+\str_new:N \l__compounds_ac_purify_str
+
+\cs_new:Npn \__compounds_ac_chem_passthrough:w #1
+  {
+    \str_if_eq:nnTF {#1} { [ }
+      { \__compounds_ac_chem_skip_opt:w }
+      {#1}
+  }
+\cs_new:Npn \__compounds_ac_chem_skip_opt:w #1 ] #2 {#2}
+
+% #1 = source tl csname, #2 = out plain str, #3 = out folded str
+\cs_new_protected:Npn \__compounds_ac_purify_and_fold:cNN #1#2#3
+  {
+    \group_begin:
+      \cs_set_eq:NN \ch \__compounds_ac_chem_passthrough:w
+      \cs_set_eq:NN \ce \__compounds_ac_chem_passthrough:w
+      \tl_set:Ne \l__compounds_ac_purify_tl { \text_purify:v {#1} }
+      \str_set:Ne \l__compounds_ac_purify_str
+        { \tl_trim_spaces:e { \tl_to_str:N \l__compounds_ac_purify_tl } }
+      \str_set:Ne \l_tmpb_str
+        { \tl_to_str:e { \text_lowercase:V \l__compounds_ac_purify_tl } }
+      \str_set:Ne \l_tmpb_str { \tl_trim_spaces:V \l_tmpb_str }
+      \use:e
+        {
+          \group_end:
+          \exp_not:N \str_set:Nn \exp_not:N #2 { \exp_not:V \l__compounds_ac_purify_str }
+          \exp_not:N \str_set:Nn \exp_not:N #3 { \exp_not:V \l_tmpb_str }
+        }
+  }
+
+% -----------------------------------------------------------------------------
+% On-demand entry materialization (\compounds_acronyms_materialize:n)
+% -----------------------------------------------------------------------------
+
+\seq_new:N  \l__compounds_ac_chain_seq
+\seq_new:N  \l__compounds_ac_name_sufs_seq
+\bool_new:N \l__compounds_ac_has_name_bool
+\str_new:N  \l__compounds_ac_src_canon_str
+\str_new:N  \l__compounds_ac_src_hash_str
+\str_new:N  \l__compounds_ac_plain_str
+\str_new:N  \l__compounds_ac_fold_str
+
+\prg_new_conditional:Npnn \__compounds_ac_is_name_field:n #1 { T , F , TF }
+  {
+    \bool_lazy_and:nnTF
+      {
+        \bool_lazy_or_p:nn
+          { \str_if_eq_p:nn {#1} { name } }
+          { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 5 } } { name- } }
+      }
+      {
+        \bool_lazy_and_p:nn
+          { ! \str_if_eq_p:nn {#1} { name-cap } }
+          { ! \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 9 } } { name-cap- } }
+      }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+
+\prg_new_conditional:Npnn \__compounds_ac_is_bridged_display_field:n #1 { T , F , TF }
+  {
+    \bool_lazy_any:nTF
+      {
+        { \str_if_eq_p:nn {#1} { name } }
+        { \str_if_eq_p:nn {#1} { name-cap } }
+        { \str_if_eq_p:nn {#1} { acronym } }
+        { \str_if_eq_p:nn {#1} { acronym-pdfstring } }
+        { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 5 } } { name- } }
+        {
+          \bool_lazy_and_p:nn
+            { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 8 } } { acronym- } }
+            { ! \__compounds_reg_is_reserved_ac_meta_p:n {#1} }
+        }
+      }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+
+% Ensure tokenized under src canon, alias under target entry hash, purify & fold
+\cs_new_protected:Npn \__compounds_ac_cache_field:nnn #1#2#3
+  {
+    \compounds_registry_ensure_tokenized_nomark:nn {#1} {#3}
+    \cs_if_exist:cT { g__compounds_reg_ #2 _t_ #3 _tl }
+      {
+        \tl_gclear_new:c { g__compounds_ac_tok_ \l__compounds_ac_hash_str _ #3 _tl }
+        \tl_gset_eq:cc
+          { g__compounds_ac_tok_ \l__compounds_ac_hash_str _ #3 _tl }
+          { g__compounds_reg_ #2 _t_ #3 _tl }
+        \__compounds_ac_purify_and_fold:cNN
+          { g__compounds_ac_tok_ \l__compounds_ac_hash_str _ #3 _tl }
+          \l__compounds_ac_plain_str
+          \l__compounds_ac_fold_str
+        \__compounds_ac_str_gset_new:nV
+          { g__compounds_ac_plain_ \l__compounds_ac_hash_str _ #3 _str }
+          \l__compounds_ac_plain_str
+        \__compounds_ac_str_gset_new:nV
+          { g__compounds_ac_fold_ \l__compounds_ac_hash_str _ #3 _str }
+          \l__compounds_ac_fold_str
+        \bool_lazy_and:nnT
+          { \str_if_eq_p:ee { \str_range:nnn {#3} { 1 } { 8 } } { acronym- } }
+          { ! \str_if_eq_p:nn {#3} { acronym-pdfstring } }
+          { \cs_gset_eq:cN { g__compounds_ac_langac_ \l__compounds_ac_hash_str _bool } \c_true_bool }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ac_cache_field:nnn { VVn }
+
+% Pre-build \text_case_switch:nnnn token list for name<suf> when name-cap<suf> exists
+\cs_new_protected:Npn \__compounds_ac_build_case_switch:nn #1#2
+  {
+    % #1 = hash, #2 = suffix ("" or "-<lang>")
+    \cs_if_exist:cT { g__compounds_ac_tok_ #1 _ name-cap #2 _tl }
+      {
+        \tl_gclear_new:c { g__compounds_ac_long_ #1 _ name #2 _tl }
+        \tl_gset:ce { g__compounds_ac_long_ #1 _ name #2 _tl }
+          {
+            \exp_not:N \text_case_switch:nnnn
+              { \exp_not:v { g__compounds_ac_tok_ #1 _ name #2 _tl } }
+              { \exp_not:N \text_uppercase:n { \exp_not:v { g__compounds_ac_tok_ #1 _ name #2 _tl } } }
+              { \exp_not:N \text_lowercase:n { \exp_not:v { g__compounds_ac_tok_ #1 _ name #2 _tl } } }
+              { \exp_not:v { g__compounds_ac_tok_ #1 _ name-cap #2 _tl } }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ac_build_case_switch:nn { Vn }
+
+% Materialize indexed entry #1 (= folded ID) into backend
+\cs_new_protected:Npn \compounds_acronyms_materialize:n #1
+  {
+    % 1. Idempotency guard
+    \cs_if_exist:cF { g__compounds_ac_mat_ #1 _bool }
+      {
+        % 2. Deferred intra-DB collision sentinel
+        \cs_if_exist:cTF { g__compounds_ac_coll_ #1 _bool }
+          {
+            \__compounds_ac_err_id_coll:neee
+              {#1}
+              { prefix='\g__compounds_ac_prefix_str',~case-insensitive=\__compounds_ac_driver_case_state: }
+              { \str_use:c { g__compounds_ac_map_ #1 _str } }
+              { \str_use:c { g__compounds_ac_coll2_ #1 _str } }
+          }
+          {
+            % 3. Indexed check
+            \cs_if_exist:cT { g__compounds_ac_map_ #1 _str }
+              {
+                \str_set_eq:Nc \l__compounds_ac_canon_str { g__compounds_ac_map_ #1 _str }
+                \str_set_eq:Nc \l__compounds_ac_orig_id_str { g__compounds_ac_orig_ #1 _str }
+
+                % 4. User-declaration collision check
+                \__compounds_ac_driver_exists:nTF {#1}
+                  {
+                    \__compounds_ac_err_user_coll:nVeV
+                      {#1}
+                      \g__compounds_ac_prefix_str
+                      { \__compounds_ac_driver_case_state: }
+                      \l__compounds_ac_canon_str
+                  }
+                  {
+                    \str_set:Ne \l__compounds_ac_hash_str
+                      { \str_mdfive_hash:V \l__compounds_ac_canon_str }
+                    \bool_set_false:N \l__compounds_ac_has_name_bool
+                    \str_clear:N \l__compounds_ac_tag_str
+                    \seq_clear:N \l__compounds_ac_name_sufs_seq
+                    \seq_gclear_new:c { g__compounds_ac_anc_ \l__compounds_ac_hash_str _seq }
+
+                    % 5. Bottom-up fallback merge (main||| -> main|sub|| -> <canon>)
+                    \compounds_registry_collect_fallback_chain:VN
+                      \l__compounds_ac_canon_str \l__compounds_ac_chain_seq
+
+                    \seq_map_inline:Nn \l__compounds_ac_chain_seq
+                      {
+                        \str_set:Nn \l__compounds_ac_src_canon_str {##1}
+                        \str_set:Ne \l__compounds_ac_src_hash_str
+                          { \str_mdfive_hash:V \l__compounds_ac_src_canon_str }
+                        \compounds_registry_map_raw_fields:nn {##1}
+                          {
+                            \tl_if_blank:nF {####2}
+                              {
+                                \str_if_eq:VVTF \l__compounds_ac_src_canon_str \l__compounds_ac_canon_str
+                                  {
+                                    % Own entry fields
+                                    \str_case:nnF {####1}
+                                      {
+                                        { acronym-sort }
+                                          {
+                                            \__compounds_ac_str_gset_new:ne
+                                              { g__compounds_ac_sort_ \l__compounds_ac_hash_str _str }
+                                              { \tl_trim_spaces:e { \tl_to_str:n {####2} } }
+                                          }
+                                        { acronym-tag }
+                                          {
+                                            \str_set:Ne \l__compounds_ac_tag_str
+                                              { \tl_trim_spaces:e { \tl_to_str:n {####2} } }
+                                          }
+                                      }
+                                      {
+                                        \__compounds_ac_is_bridged_display_field:nT {####1}
+                                          {
+                                            \__compounds_ac_is_name_field:nT {####1}
+                                              {
+                                                \bool_set_true:N \l__compounds_ac_has_name_bool
+                                                \seq_put_right:Ne \l__compounds_ac_name_sufs_seq
+                                                  { \str_range:nnn {####1} { 5 } { -1 } }
+                                              }
+                                            \__compounds_ac_cache_field:VVn
+                                              \l__compounds_ac_src_canon_str
+                                              \l__compounds_ac_src_hash_str
+                                              {####1}
+                                          }
+                                      }
+                                  }
+                                  {
+                                    % Inherited parent-fallback field
+                                    \__compounds_reg_can_fallback:nT {####1}
+                                      {
+                                        \__compounds_ac_is_bridged_display_field:nT {####1}
+                                          {
+                                            \__compounds_ac_is_name_field:nT {####1}
+                                              {
+                                                \bool_set_true:N \l__compounds_ac_has_name_bool
+                                                \seq_put_right:Ne \l__compounds_ac_name_sufs_seq
+                                                  { \str_range:nnn {####1} { 5 } { -1 } }
+                                              }
+                                            \__compounds_ac_cache_field:VVn
+                                              \l__compounds_ac_src_canon_str
+                                              \l__compounds_ac_src_hash_str
+                                              {####1}
+                                            \seq_gput_right:cV
+                                              { g__compounds_ac_anc_ \l__compounds_ac_hash_str _seq }
+                                              \l__compounds_ac_src_canon_str
+                                          }
+                                      }
+                                  }
+                              }
+                          }
+                      }
+
+                    % 6. Mandatory name check
+                    \bool_if:NTF \l__compounds_ac_has_name_bool
+                      {
+                        % Pre-build \text_case_switch:nnnn token lists for name-cap<suf> entries
+                        \seq_remove_duplicates:N \l__compounds_ac_name_sufs_seq
+                        \seq_map_inline:Nn \l__compounds_ac_name_sufs_seq
+                          { \__compounds_ac_build_case_switch:Vn \l__compounds_ac_hash_str {##1} }
+
+                        % 7. Tag validation & effective tag
+                        \bool_set_true:N \l__compounds_ac_valid_bool
+                        \str_if_empty:NTF \l__compounds_ac_tag_str
+                          { \str_set_eq:NN \l__compounds_ac_tag_str \g__compounds_ac_default_tag_str }
+                          {
+                            \__compounds_ac_validate_tag:Ve \l__compounds_ac_tag_str
+                              { entry~'\l__compounds_ac_canon_str'~acronym-tag }
+                          }
+                        \bool_if:NT \l__compounds_ac_valid_bool
+                          {
+                            \__compounds_ac_str_gset_new:nV
+                              { g__compounds_ac_tag_ \l__compounds_ac_hash_str _str }
+                              \l__compounds_ac_tag_str
+                            \__compounds_ac_str_gset_new:nV
+                              { g__compounds_ac_id_ \l__compounds_ac_hash_str _str }
+                              \l__compounds_ac_orig_id_str
+
+                            % 8. Mark materialized and declare into backend
+                            \bool_new:c { g__compounds_ac_mat_ #1 _bool }
+                            \bool_gset_true:c { g__compounds_ac_mat_ #1 _bool }
+                            \__compounds_ac_driver_declare:VV
+                              \l__compounds_ac_orig_id_str \l__compounds_ac_canon_str
+                          }
+                      }
+                      {
+                        \msg_error:nnVV { compounds } { acronym-missing-name }
+                          \l__compounds_ac_orig_id_str \l__compounds_ac_canon_str
+                      }
+                  }
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \compounds_acronyms_materialize:n { V , e }
+
+% Effective tag accessor (for driver declare)
+\cs_new_protected:Npn \compounds_acronyms_tag:nN #1#2
+  {
+    \str_set:Ne \l__compounds_ac_hash_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cTF { g__compounds_ac_tag_ \l__compounds_ac_hash_str _str }
+      { \str_set_eq:Nc #2 { g__compounds_ac_tag_ \l__compounds_ac_hash_str _str } }
+      { \str_clear:N #2 }
+  }
+
+% -----------------------------------------------------------------------------
+% Single-argument expandable metadata dispatchers (zero non-expandable ops)
+% Resolved display token lists are wrapped in \exp_not:v so \acshow's raw
+% \iow_term:x never breaks on formatting/formula macros.
+% -----------------------------------------------------------------------------
+
+\prg_new_conditional:Npnn \__compounds_ac_is_safe_ac_suffix:nn #1#2 { p , T , F , TF }
+  {
+    \bool_lazy_and:nnTF
+      { \str_if_eq_p:nn {#1} { acronym } }
+      { \__compounds_reg_is_reserved_ac_meta_p:n { acronym - #2 } }
+      { \prg_return_false: }
+      { \prg_return_true: }
+  }
+
+% Expandable resolver: returns winning suffix ("" or "-<tag>") or "!" sentinel if absent
+% (uses plain catcode-12 "!" rather than a quark so e-expansion is always safe)
+\cs_new:Npn \__compounds_ac_resolve_suffix_exp:nnnn #1#2#3#4
+  {
+    \str_if_empty:nTF {#3}
+      {
+        % No language package & no override: bare -> -en
+        \cs_if_exist:cTF { g__compounds_ac_tok_ #1 _ #2 _tl }
+          { }
+          {
+            \cs_if_exist:cTF { g__compounds_ac_tok_ #1 _ #2 -en _tl }
+              { -en }
+              { ! }
+          }
+      }
+      {
+        \bool_lazy_and:nnTF
+          { \__compounds_ac_is_safe_ac_suffix_p:nn {#2} {#3} }
+          { \cs_if_exist_p:c { g__compounds_ac_tok_ #1 _ #2 - #3 _tl } }
+          { - #3 }
+          {
+            \bool_lazy_all:nTF
+              {
+                { ! \str_if_empty_p:n {#4} }
+                { ! \str_if_eq_p:nn {#4} {#3} }
+                { \__compounds_ac_is_safe_ac_suffix_p:nn {#2} {#4} }
+                { \cs_if_exist_p:c { g__compounds_ac_tok_ #1 _ #2 - #4 _tl } }
+              }
+              { - #4 }
+              {
+                \cs_if_exist:cTF { g__compounds_ac_tok_ #1 _ #2 _tl }
+                  { }
+                  { ! }
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ac_resolve_suffix_exp:nnnn { nnee , nnVV }
+
+\cs_new:Npn \__compounds_ac_emit_tok_or_fb:nnnn #1#2#3#4
+  {
+    \str_if_eq:nnTF {#3} { ! }
+      {#4}
+      { \tl_use:c { g__compounds_ac_tok_ #1 _ #2 #3 _tl } }
+  }
+\cs_generate_variant:Nn \__compounds_ac_emit_tok_or_fb:nnnn { nnen }
+
+\cs_new:Npn \__compounds_ac_emit_plain_or_fb:nnnn #1#2#3#4
+  {
+    \str_if_eq:nnTF {#3} { ! }
+      {#4}
+      { \str_use:c { g__compounds_ac_plain_ #1 _ #2 #3 _str } }
+  }
+\cs_generate_variant:Nn \__compounds_ac_emit_plain_or_fb:nnnn { nnen }
+
+\cs_new:Npn \__compounds_ac_emit_fold_or_empty:nnn #1#2#3
+  {
+    \str_if_eq:nnF {#3} { ! }
+      { \str_use:c { g__compounds_ac_fold_ #1 _ #2 #3 _str } }
+  }
+
+% Single-call active-language wrapper: evaluates \compounds_lang_current_bcp_exp: ONCE
+\cs_new:Npn \__compounds_ac_resolve_active_exp:nnn #1#2#3
+  {
+    \__compounds_ac_resolve_suffix_exp:nnne {#1} {#2} {#3}
+      { \compounds_lang_bcp_primary_exp:n {#3} }
+  }
+\cs_generate_variant:Nn \__compounds_ac_resolve_active_exp:nnn { nne }
+\cs_generate_variant:Nn \__compounds_ac_resolve_suffix_exp:nnnn { nnne }
+
+% 1. short dispatcher
+\cs_new:Npn \compounds_acronyms_short_exp:n #1
+  {
+    \bool_lazy_and:nnTF
+      { ! \cs_if_exist_p:c { g__compounds_ac_langac_ #1 _bool } }
+      { \cs_if_exist_p:c { g__compounds_ac_tok_ #1 _acronym_tl } }
+      { \tl_use:c { g__compounds_ac_tok_ #1 _acronym_tl } }
+      {
+        \__compounds_ac_emit_tok_or_fb:nnen {#1} { acronym }
+          {
+            \__compounds_ac_resolve_active_exp:nne {#1} { acronym }
+              { \compounds_lang_current_bcp_exp: }
+          }
+          { \str_use:c { g__compounds_ac_id_ #1 _str } }
+      }
+  }
+
+% Emit long name (pre-built \text_case_switch:nnnn tl when name-cap<suffix> exists)
+\cs_new:Npn \__compounds_ac_emit_long_with_cap:nn #1#2
+  {
+    \str_if_eq:nnTF {#2} { ! }
+      { \str_use:c { g__compounds_ac_id_ #1 _str } }
+      {
+        \cs_if_exist:cTF { g__compounds_ac_long_ #1 _ name #2 _tl }
+          { \tl_use:c { g__compounds_ac_long_ #1 _ name #2 _tl } }
+          { \tl_use:c { g__compounds_ac_tok_ #1 _ name #2 _tl } }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ac_emit_long_with_cap:nn { ne }
+
+% 2. long / first-long dispatcher
+\cs_new:Npn \compounds_acronyms_long_exp:n #1
+  {
+    \__compounds_ac_emit_long_with_cap:ne {#1}
+      {
+        \__compounds_ac_resolve_active_exp:nne {#1} { name }
+          { \compounds_lang_current_bcp_exp: }
+      }
+  }
+
+% 3. sort / index-sort dispatcher (acronym-sort -> purified short)
+\cs_new:Npn \compounds_acronyms_sort_exp:n #1
+  {
+    \cs_if_exist:cTF { g__compounds_ac_sort_ #1 _str }
+      { \str_use:c { g__compounds_ac_sort_ #1 _str } }
+      {
+        \bool_lazy_and:nnTF
+          { ! \cs_if_exist_p:c { g__compounds_ac_langac_ #1 _bool } }
+          { \cs_if_exist_p:c { g__compounds_ac_plain_ #1 _acronym_str } }
+          { \str_use:c { g__compounds_ac_plain_ #1 _acronym_str } }
+          {
+            \__compounds_ac_emit_plain_or_fb:nnen {#1} { acronym }
+              {
+                \__compounds_ac_resolve_active_exp:nne {#1} { acronym }
+                  { \compounds_lang_current_bcp_exp: }
+              }
+              { \str_use:c { g__compounds_ac_id_ #1 _str } }
+          }
+      }
+  }
+
+% 4. pdfstring / short-acc dispatcher (purified acronym-pdfstring -> purified short)
+\cs_new:Npn \compounds_acronyms_pdfstring_exp:n #1
+  {
+    \cs_if_exist:cTF { g__compounds_ac_plain_ #1 _acronym-pdfstring_str }
+      { \str_use:c { g__compounds_ac_plain_ #1 _acronym-pdfstring_str } }
+      {
+        \bool_lazy_and:nnTF
+          { ! \cs_if_exist_p:c { g__compounds_ac_langac_ #1 _bool } }
+          { \cs_if_exist_p:c { g__compounds_ac_plain_ #1 _acronym_str } }
+          { \str_use:c { g__compounds_ac_plain_ #1 _acronym_str } }
+          {
+            \__compounds_ac_emit_plain_or_fb:nnen {#1} { acronym }
+              {
+                \__compounds_ac_resolve_active_exp:nne {#1} { acronym }
+                  { \compounds_lang_current_bcp_exp: }
+              }
+              { \str_use:c { g__compounds_ac_id_ #1 _str } }
+          }
+      }
+  }
+
+% 5. long-acc / list-acc dispatcher (purified long)
+\cs_new:Npn \compounds_acronyms_plain_long_exp:n #1
+  {
+    \__compounds_ac_emit_plain_or_fb:nnen {#1} { name }
+      {
+        \__compounds_ac_resolve_active_exp:nne {#1} { name }
+          { \compounds_lang_current_bcp_exp: }
+      }
+      { \str_use:c { g__compounds_ac_id_ #1 _str } }
+  }
+
+% 6. Bilingual list dispatcher (\printacronyms)
+% Strict foreign-name lookup: exact -> primary -> (bare ONLY if foreign-prim == en && active-prim != en)
+\cs_new:Npn \__compounds_ac_resolve_foreign_name_exp:nnnn #1#2#3#4
+  {
+    \cs_if_exist:cTF { g__compounds_ac_tok_ #1 _ name- #2 _tl }
+      { - #2 }
+      {
+        \bool_lazy_and:nnTF
+          { ! \str_if_empty_p:n {#3} }
+          { \cs_if_exist_p:c { g__compounds_ac_tok_ #1 _ name- #3 _tl } }
+          { - #3 }
+          {
+            \bool_lazy_all:nTF
+              {
+                { \str_if_eq_p:nn {#3} { en } }
+                { ! \str_if_eq_p:nn {#4} { en } }
+                { \cs_if_exist_p:c { g__compounds_ac_tok_ #1 _ name _tl } }
+              }
+              { }
+              { ! }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ac_resolve_foreign_name_exp:nnnn { nVVn }
+
+% Default localized foreign-label map keyed on (active-prim, foreign-prim)
+\cs_new:Npn \__compounds_ac_default_foreign_label_exp:nn #1#2
+  {
+    \str_case:nnF { #1 : #2 }
+      {
+        { de : en } { engl. }
+        { de : fr } { frz. }
+        { en : de } { Ger. }
+        { en : fr } { Fr. }
+      }
+      { #2 . }
+  }
+
+\cs_new:Npn \__compounds_ac_emit_foreign_label_exp:nn #1#2
+  {
+    \bool_if:NTF \l__compounds_ac_foreign_label_set_bool
+      {
+        \tl_if_empty:NF \l__compounds_ac_foreign_label_tl
+          { \tl_use:N \l__compounds_ac_foreign_label_tl \c_space_tl }
+      }
+      { \__compounds_ac_default_foreign_label_exp:nn {#1} {#2} \c_space_tl }
+  }
+\cs_generate_variant:Nn \__compounds_ac_emit_foreign_label_exp:nn { nV }
+
+\cs_new:Npn \__compounds_ac_list_gloss_step:nnnnnn #1#2#3#4#5#6
+  {
+    \__compounds_ac_list_gloss_decide:nnnneeee
+      {#1} {#2} {#4} {#6}
+      { \__compounds_ac_emit_fold_or_empty:nnn {#1} { name } {#3} }
+      { \__compounds_ac_emit_fold_or_empty:nnn {#1} { name } {#4} }
+      { \__compounds_ac_emit_fold_or_empty:nnn {#1} { acronym } {#5} }
+      { \__compounds_ac_emit_fold_or_empty:nnn {#1} { acronym } {#6} }
+  }
+\cs_new:Npn \__compounds_ac_list_gloss_decide:nnnnnnnn #1#2#3#4#5#6#7#8
+  {
+    \bool_lazy_and:nnTF
+      { ! \str_if_eq_p:nn {#3} { ! } }
+      {
+        \bool_lazy_and_p:nn
+          { ! \str_if_empty_p:n {#6} }
+          { ! \str_if_eq_p:nn {#5} {#6} }
+      }
+      {
+        % Foreign long is non-empty and differs from local long
+        \c_space_tl (
+        \__compounds_ac_emit_foreign_label_exp:nV {#2} \l__compounds_ac_foreign_prim_str
+        \tl_use:c { g__compounds_ac_tok_ #1 _ name #3 _tl }
+        \bool_lazy_all:nT
+          {
+            { ! \str_if_eq_p:nn {#4} { ! } }
+            { ! \str_if_empty_p:n {#8} }
+            { ! \str_if_eq_p:nn {#7} {#8} }
+          }
+          { , \c_space_tl \tl_use:c { g__compounds_ac_tok_ #1 _ acronym #4 _tl } }
+        )
+      }
+      {
+        % Foreign long absent or matches local long: emit gloss iff foreign short non-empty & differs
+        \bool_lazy_all:nT
+          {
+            { ! \str_if_eq_p:nn {#4} { ! } }
+            { ! \str_if_empty_p:n {#8} }
+            { ! \str_if_eq_p:nn {#7} {#8} }
+          }
+          {
+            \c_space_tl (
+            \__compounds_ac_emit_foreign_label_exp:nV {#2} \l__compounds_ac_foreign_prim_str
+            \tl_use:c { g__compounds_ac_tok_ #1 _ acronym #4 _tl }
+            )
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ac_list_gloss_decide:nnnnnnnn { nnnneeee }
+
+\cs_new:Npn \__compounds_ac_list_exp_emit:nnnn #1#2#3#4
+  {
+    \__compounds_ac_emit_long_with_cap:nn {#1} {#4}
+    \bool_lazy_and:nnT
+      { ! \str_if_empty_p:N \l__compounds_ac_foreign_prim_str }
+      { ! \str_if_eq_p:nV {#3} \l__compounds_ac_foreign_prim_str }
+      {
+        \__compounds_ac_list_gloss_step:nnneee {#1} {#3} {#4}
+          {
+            \__compounds_ac_resolve_foreign_name_exp:nVVn {#1}
+              \l__compounds_ac_foreign_lang_str
+              \l__compounds_ac_foreign_prim_str
+              {#3}
+          }
+          { \__compounds_ac_resolve_suffix_exp:nnnn {#1} { acronym } {#2} {#3} }
+          {
+            \__compounds_ac_resolve_suffix_exp:nnVV {#1} { acronym }
+              \l__compounds_ac_foreign_lang_str
+              \l__compounds_ac_foreign_prim_str
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ac_list_exp_emit:nnnn { nnne }
+\cs_generate_variant:Nn \__compounds_ac_list_gloss_step:nnnnnn { nnneee }
+
+\cs_new:Npn \__compounds_ac_list_exp_aux:nnn #1#2#3
+  {
+    \__compounds_ac_list_exp_emit:nnne {#1} {#2} {#3}
+      { \__compounds_ac_resolve_suffix_exp:nnnn {#1} { name } {#2} {#3} }
+  }
+\cs_generate_variant:Nn \__compounds_ac_list_exp_aux:nnn { nne }
+
+\cs_new:Npn \__compounds_ac_list_exp_step:nn #1#2
+  {
+    \__compounds_ac_list_exp_aux:nne {#1} {#2}
+      { \compounds_lang_bcp_primary_exp:n {#2} }
+  }
+\cs_generate_variant:Nn \__compounds_ac_list_exp_step:nn { ne }
+\cs_generate_variant:Nn \__compounds_ac_list_exp_aux:nnn { nne }
+
+\cs_new:Npn \compounds_acronyms_list_exp:n #1
+  { \__compounds_ac_list_exp_step:ne {#1} { \compounds_lang_current_bcp_exp: } }
+
+% -----------------------------------------------------------------------------
+% Deferred emitter for compounds-names.def (\cname[style=acronym], \cmpd[style=acronym])
+% -----------------------------------------------------------------------------
+
+\tl_new:N \l__compounds_ac_fb_tl
+
+\cs_new_protected:Npn \__compounds_ac_deferred_emit:nnn #1#2#3
+  {
+    % #1 = resolved canon, #2 = effective lang, #3 = already-resolved plain fallback tl
+    \bool_lazy_any:nTF
+      {
+        { ! \g__compounds_ac_active_bool }
+        { \l__compounds_call_refonly_bool }
+        { \compounds_acronyms_context_guarded_p: }
+        { \__compounds_ac_driver_use_disabled_p: }
+      }
+      { #3 }
+      {
+        \str_set:Ne \l__compounds_ac_hash_str { \str_mdfive_hash:n {#1} }
+        \cs_if_exist:cTF { g__compounds_ac_rev_ \l__compounds_ac_hash_str _str }
+          {
+            \str_set_eq:Nc \l__compounds_ac_folded_str
+              { g__compounds_ac_rev_ \l__compounds_ac_hash_str _str }
+            \compounds_acronyms_materialize:V \l__compounds_ac_folded_str
+            \cs_if_exist:cTF { g__compounds_ac_mat_ \l__compounds_ac_folded_str _bool }
+              {
+                \str_set_eq:Nc \l__compounds_ac_orig_id_str
+                  { g__compounds_ac_orig_ \l__compounds_ac_folded_str _str }
+                \group_begin:
+                  \str_set:Nn \l_compounds_call_lang_str {#2}
+                  \__compounds_ac_driver_use_short:VnN
+                    \l__compounds_ac_orig_id_str
+                    {#1}
+                    \l__compounds_in_hyperlink_bool
+                \group_end:
+              }
+              { #3 }
+          }
+          { #3 }
+      }
+  }
+
+\cs_new_protected:Npn \compounds_acronyms_emit_from_names:nnN #1#2#3
+  {
+    \bool_if:NT \g__compounds_ac_active_bool
+      {
+        \tl_set_eq:NN \l__compounds_ac_fb_tl #3
+        \tl_set:Ne #3
+          {
+            \exp_not:N \__compounds_ac_deferred_emit:nnn
+              { \exp_not:n {#1} }
+              { \exp_not:n {#2} }
+              { \exp_not:V \l__compounds_ac_fb_tl }
+          }
+      }
+  }
+\cs_generate_variant:Nn \compounds_acronyms_emit_from_names:nnN { VVN }
+
+% -----------------------------------------------------------------------------
+% Touched tracking, .aux manifest, rerun diff & freeze-data sync
+% -----------------------------------------------------------------------------
+
+\seq_new:N  \g__compounds_ac_touched_seq
+\seq_new:N  \g__compounds_ac_prev_used_seq
+\bool_new:N \l__compounds_ac_rerun_needed_bool
+
+\cs_new_protected:Npn \compounds_acronyms_mark_touched:n #1
+  {
+    \cs_if_exist:cF { g__compounds_ac_touched_ #1 _bool }
+      {
+        \bool_new:c { g__compounds_ac_touched_ #1 _bool }
+        \bool_gset_true:c { g__compounds_ac_touched_ #1 _bool }
+        \seq_gput_right:Nn \g__compounds_ac_touched_seq {#1}
+      }
+  }
+\cs_generate_variant:Nn \compounds_acronyms_mark_touched:n { V , e }
+
+\makeatletter
+\cs_new_protected:cpn { compounds@aux@vI@acused } #1
+  {
+    \bool_if:NF \g__compounds_aux_curr_mode_bool
+      {
+        \cs_if_exist:cF { g__compounds_ac_prev_ #1 _bool }
+          {
+            \bool_new:c { g__compounds_ac_prev_ #1 _bool }
+            \bool_gset_true:c { g__compounds_ac_prev_ #1 _bool }
+            \seq_gput_right:Nn \g__compounds_ac_prev_used_seq {#1}
+          }
+      }
+  }
+
+\AddToHook { begindocument } [ compounds/acronyms-auxguard ]
+  {
+    \bool_if:NT \g__compounds_ac_active_bool
+      {
+        \if@filesw
+          \immediate\write\@mainaux
+            { \string\providecommand\string\compounds@aux@vI@acused[1]{} }
+        \fi
+      }
+  }
+\DeclareHookRule { begindocument } { compounds/acronyms-auxguard } { after } { compounds/core }
+
+\cs_new_protected:Npn \__compounds_ac_write_aux_used:
+  {
+    \bool_if:NT \g__compounds_ac_active_bool
+      {
+        \if@filesw
+          \seq_map_inline:Nn \g__compounds_ac_touched_seq
+            {
+              \immediate\write\@mainaux
+                { \string\compounds@aux@vI@acused{##1} }
+            }
+        \fi
+      }
+  }
+
+\AddToHook { enddocument / afterlastpage } [ compounds/acronyms-auxwrite ]
+  { \__compounds_ac_write_aux_used: }
+\makeatother
+
+\cs_new_protected:Npn \__compounds_ac_freeze_and_rerun:
+  {
+    \bool_if:NT \g__compounds_ac_active_bool
+      {
+        % 1. Diff prev_used vs touched -> emit compounds rerun warning on mismatch
+        \bool_set_false:N \l__compounds_ac_rerun_needed_bool
+        \int_compare:nNnF
+          { \seq_count:N \g__compounds_ac_prev_used_seq }
+          =
+          { \seq_count:N \g__compounds_ac_touched_seq }
+          { \bool_set_true:N \l__compounds_ac_rerun_needed_bool }
+        \bool_if:NF \l__compounds_ac_rerun_needed_bool
+          {
+            \seq_map_inline:Nn \g__compounds_ac_touched_seq
+              {
+                \cs_if_exist:cF { g__compounds_ac_prev_ ##1 _bool }
+                  {
+                    \bool_set_true:N \l__compounds_ac_rerun_needed_bool
+                    \seq_map_break:
+                  }
+              }
+          }
+        \bool_if:NT \l__compounds_ac_rerun_needed_bool
+          { \msg_warning:nn { compounds } { rerun } }
+
+        % 2. Mark all touched bridged entries & their parent-fallback ancestors accessed
+        \seq_map_inline:Nn \g__compounds_ac_touched_seq
+          {
+            \cs_if_exist:cT { g__compounds_ac_map_ ##1 _str }
+              {
+                \str_set_eq:Nc \l__compounds_ac_canon_str { g__compounds_ac_map_ ##1 _str }
+                \__compounds_reg_mark_accessed:V \l__compounds_ac_canon_str
+                \str_set:Ne \l__compounds_ac_hash_str
+                  { \str_mdfive_hash:V \l__compounds_ac_canon_str }
+                \cs_if_exist:cT { g__compounds_ac_anc_ \l__compounds_ac_hash_str _seq }
+                  {
+                    \seq_map_inline:cn { g__compounds_ac_anc_ \l__compounds_ac_hash_str _seq }
+                      { \__compounds_reg_mark_accessed:n {####1} }
+                  }
+              }
+          }
+      }
+  }
+
+\AddToHook { enddocument / afteraux } [ compounds/acronyms-freeze-sync ]
+  { \__compounds_ac_freeze_and_rerun: }
+\DeclareHookRule { enddocument / afteraux } { compounds/acronyms-freeze-sync } { before } { compounds/loader-toml-freeze }
+
+\endinput

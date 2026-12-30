@@ -1,0 +1,25 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{acro}[=v2]
+\usepackage[loader-bib,names,acronyms-acro]{compounds}
+
+\LoadCompoundsBib{compounds-acronyms.bib}
+
+\START
+\OMIT
+\AddToHook{begindocument/before}[test-log-on]{\TIMO}
+\DeclareHookRule{begindocument/before}{test-log-on}{before}{compounds/acronyms-acro-init}
+\AddToHook{begindocument/before}[test-log-off]{\OMIT}
+\DeclareHookRule{begindocument/before}{test-log-off}{after}{compounds/acronyms-acro-init}
+
+\begin{document}
+\TIMO
+
+\TYPE{=== ACRO V2 REJECTION AND FALLBACK ===}
+\ExplSyntaxOn
+\typeout{AC-ACTIVE=\bool_if:NTF \g__compounds_ac_active_bool {TRUE} {FALSE}}
+\ExplSyntaxOff
+
+\OMIT
+\cname[style=acronym]{dmf}.\par
+\end{document}

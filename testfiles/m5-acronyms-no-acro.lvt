@@ -1,0 +1,30 @@
+\input{regression-test.tex}
+\documentclass{article}
+% Deliberately omit \usepackage{acro}
+\usepackage[loader-bib,names,acronyms-acro]{compounds}
+
+\LoadCompoundsBib{compounds-acronyms.bib}
+
+\START
+\OMIT
+\AddToHook{begindocument/before}[test-log-on]{\TIMO}
+\DeclareHookRule{begindocument/before}{test-log-on}{before}{compounds/acronyms-acro-init}
+\AddToHook{begindocument/before}[test-log-off]{\OMIT}
+\DeclareHookRule{begindocument/before}{test-log-off}{after}{compounds/acronyms-acro-init}
+
+\begin{document}
+\TIMO
+
+\TYPE{=== NO ACRO DEACTIVATION FALLBACK ===}
+% Deactivated bridge must still render plain compounds acronym without crashing
+\setbox0=\hbox{\cname[style=acronym]{dmf}}
+\ExplSyntaxOn
+\typeout{AC-ACTIVE=\bool_if:NTF \g__compounds_ac_active_bool {TRUE} {FALSE}}
+\compounds_lang_resolve_field:nnnNTF { dmf||| } { acronym } { } \l_tmpa_tl
+  { \typeout{FALLBACK-DMF=\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{FALLBACK-DMF=MISSING} }
+\ExplSyntaxOff
+
+\OMIT
+\cname[style=acronym]{dmf}.\par
+\end{document}

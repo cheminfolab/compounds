@@ -1,0 +1,17 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== LOADER-TOML ENGINE GUARD ===
+(compounds-loader-toml.def
+File: compounds-loader-toml.def ....-..-.. v... LuaLaTeX-only TOML loader and frozen .bib exporter for compounds
+! Package compounds Error: Module 'loader-toml' requires LuaLaTeX. To compile with pdfLaTeX or XeLaTeX, first run LuaLaTeX with '\cmpdsetup{loader-toml/freeze-data=true}' to export '<jobname>.compounds.bib', then load that frozen file explicitly via module 'loader-bib' and '\LoadCompoundsBib'.
+Type <return> to continue.
+ ...                                              
+l. ...  }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+)
+===NO-BABELBCPDATAGATING===
+NOBABEL-BENZ=[]benzene
+NOBABEL-ENONLY=[-en]english-only substrate
+FROZEN-SMILES=C%10CCCCC%10#N

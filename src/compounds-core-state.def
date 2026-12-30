@@ -1,0 +1,1307 @@
+% compounds-core-state.def — Deferred .aux lifecycle, read-only gate & range compression
+\ProvidesExplFile{compounds-core-state.def}{2026-12-22}{0.1.0}
+  {Deferred .aux shipout lifecycle, read-only gate and range compression}
+
+% -----------------------------------------------------------------------------
+% Two-level depth-counted read-only gate (no-record vs. no-link)
+% -----------------------------------------------------------------------------
+
+\int_new:N  \g__compounds_norecord_depth_int
+\int_new:N  \g__compounds_nolink_depth_int
+\bool_new:N \l__compounds_local_norecord_bool
+\bool_new:N \l__compounds_local_nolink_bool
+
+\cs_new_protected:Npn \__compounds_norecord_enter:
+  { \int_gincr:N \g__compounds_norecord_depth_int }
+\cs_new_protected:Npn \__compounds_norecord_leave:
+  {
+    \int_compare:nNnT { \g__compounds_norecord_depth_int } > { 0 }
+      { \int_gdecr:N \g__compounds_norecord_depth_int }
+  }
+
+\cs_new_protected:Npn \__compounds_nolink_enter:
+  { \int_gincr:N \g__compounds_nolink_depth_int }
+\cs_new_protected:Npn \__compounds_nolink_leave:
+  {
+    \int_compare:nNnT { \g__compounds_nolink_depth_int } > { 0 }
+      { \int_gdecr:N \g__compounds_nolink_depth_int }
+  }
+
+% Cross-module SPI
+\prg_new_conditional:Npnn \compounds_if_read_only: { p , T , F , TF }
+  {
+    \bool_lazy_any:nTF
+      {
+        { \int_compare_p:nNn { \g__compounds_norecord_depth_int } > { 0 } }
+        { \int_compare_p:nNn { \g__compounds_nolink_depth_int } > { 0 } }
+        { \l__compounds_local_norecord_bool }
+        { \l__compounds_local_nolink_bool }
+      }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+
+\prg_new_conditional:Npnn \compounds_if_no_link: { p , T , F , TF }
+  {
+    \bool_lazy_or:nnTF
+      { \int_compare_p:nNn { \g__compounds_nolink_depth_int } > { 0 } }
+      { \l__compounds_local_nolink_bool }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+
+% Hook TOC/LOF/LOT and running-header page output boundaries
+\AddToHook { cmd / @starttoc / before } [ compounds/readonly ]
+  { \__compounds_nolink_enter: }
+\AddToHook { cmd / @starttoc / after } [ compounds/readonly ]
+  { \__compounds_nolink_leave: }
+
+\AddToHook { cmd / @outputpage / before } [ compounds/readonly ]
+  { \__compounds_nolink_enter: }
+\AddToHook { cmd / @outputpage / after } [ compounds/readonly ]
+  { \__compounds_nolink_leave: }
+
+% KOMA-Script tocbasic hooks (activated only if tocbasic is loaded)
+\cs_new_protected:Npn \__compounds_wire_tocbasic_hooks:
+  {
+    \cs_if_exist:NT \BeforeStartingTOC
+      { \BeforeStartingTOC { \__compounds_nolink_enter: } }
+    \cs_if_exist:NT \AfterStartingTOC
+      { \AfterStartingTOC { \__compounds_nolink_leave: } }
+  }
+\AddToHook { package / tocbasic / after } [ compounds/readonly ]
+  { \__compounds_wire_tocbasic_hooks: }
+\AddToHook { begindocument / before } [ compounds/readonly-tocbasic ]
+  {
+    \IfPackageLoadedTF { tocbasic }
+      { }
+      { \__compounds_wire_tocbasic_hooks: }
+  }
+
+% -----------------------------------------------------------------------------
+% Case-change protection for s O{} m commands (\MakeUppercase running headers)
+% -----------------------------------------------------------------------------
+% Expands inside \text_expand:n (before case-changing runs) and wraps the
+% entire command invocation in \NoCaseChange{...} so neither option keys,
+% nested braced values, nor compound IDs are uppercased.
+
+\cs_new_protected:Npn \compounds_case_protect_cmd:NN #1#2
+  {
+    \text_declare_expand_equivalent:Nn #1
+      { \__compounds_case_scan_star:Nw #2 }
+  }
+
+\cs_new:Npn \__compounds_case_scan_star:Nw #1#2
+  {
+    \str_if_eq:nnTF {#2} {*}
+      { \__compounds_case_scan_opt:Nnw #1 { 1 } }
+      {
+        \str_if_eq:nnTF {#2} {[}
+          { \__compounds_case_grab_opt:Nnw #1 { 0 } }
+          { \NoCaseChange { #1 { 0 } { } {#2} } }
+      }
+  }
+\cs_new:Npn \__compounds_case_scan_opt:Nnw #1#2#3
+  {
+    \str_if_eq:nnTF {#3} {[}
+      { \__compounds_case_grab_opt:Nnw #1 {#2} }
+      { \NoCaseChange { #1 {#2} { } {#3} } }
+  }
+\cs_new:Npn \__compounds_case_grab_opt:Nnw #1#2#3 ] #4
+  { \NoCaseChange { #1 {#2} {#3} {#4} } }
+
+% -----------------------------------------------------------------------------
+% Call-site provenance hook SPI (consumed by export-json)
+% -----------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__compounds_provenance_hook:nnn #1#2#3 { }
+
+\cs_new_protected:Npn \compounds_core_provenance_hook_set:n #1
+  { \cs_gset_protected:Npn \__compounds_provenance_hook:nnn ##1##2##3 {#1} }
+
+% -----------------------------------------------------------------------------
+% Deferred vertical-mode queue for body \cnrinit and \cnrreset[clearpage=false]
+% -----------------------------------------------------------------------------
+
+\tl_new:N \g__compounds_vmode_pending_tl
+
+\cs_new_protected:Npn \__compounds_vmode_flush:
+  {
+    \tl_if_empty:NF \g__compounds_vmode_pending_tl
+      {
+        \tl_set_eq:NN \l_tmpa_tl \g__compounds_vmode_pending_tl
+        \tl_gclear:N \g__compounds_vmode_pending_tl
+        \l_tmpa_tl
+      }
+  }
+
+\AddToHook { para / begin } [ compounds/vmode ]
+  { \__compounds_vmode_flush: }
+\AddToHook { cmd / @startsection / before } [ compounds/vmode ]
+  { \__compounds_vmode_flush: }
+\AddToHook { cmd / @float / before } [ compounds/vmode ]
+  { \__compounds_vmode_flush: }
+\AddToHook { enddocument / afterlastpage } [ compounds/vmode ]
+  { \__compounds_vmode_flush: }
+
+% -----------------------------------------------------------------------------
+% Versioned .aux record buffers & snapshot replay engine
+% -----------------------------------------------------------------------------
+% Three .aux records:
+%   \compounds@aux@vI@reset{<epoch>}{<start>}{<prefix>}
+%   \compounds@aux@vI@init{<canon>}{<uid>}{<epoch>}
+%   \compounds@aux@vI@occ{<canon>}{<uid>}{<epoch>}{<page>}{<abs-page>}
+
+\seq_new:N  \g__compounds_preamble_init_seq
+\int_new:N  \g__compounds_aux_prev_len_int
+\bool_new:N \g__compounds_aux_curr_mode_bool
+\bool_new:N \g__compounds_shipped_sorted_dirty_bool
+
+\makeatletter
+\cs_new_protected:cpn { compounds@aux@vI@reset } #1#2#3
+  {
+    \bool_if:NTF \g__compounds_aux_curr_mode_bool
+      { \__compounds_snap_rec_reset:nnn {#1} {#2} {#3} }
+      {
+        \int_gincr:N \g__compounds_aux_prev_len_int
+        \cs_gset_protected:cpe
+          { g__compounds_aux_prev_rec_ \int_use:N \g__compounds_aux_prev_len_int }
+          {
+            \exp_not:N \__compounds_snap_rec_reset:nnn
+              { \exp_not:n {#1} } { \exp_not:n {#2} } { \exp_not:n {#3} }
+          }
+      }
+  }
+\cs_new_protected:cpn { compounds@aux@vI@init } #1#2#3
+  {
+    \bool_if:NTF \g__compounds_aux_curr_mode_bool
+      { \__compounds_snap_rec_init:nnn {#1} {#2} {#3} }
+      {
+        \int_gincr:N \g__compounds_aux_prev_len_int
+        \cs_gset_protected:cpe
+          { g__compounds_aux_prev_rec_ \int_use:N \g__compounds_aux_prev_len_int }
+          {
+            \exp_not:N \__compounds_snap_rec_init:nnn
+              { \exp_not:n {#1} } { \exp_not:n {#2} } { \exp_not:n {#3} }
+          }
+      }
+  }
+\cs_new_protected:cpn { compounds@aux@vI@occ } #1#2#3#4#5
+  {
+    \bool_if:NTF \g__compounds_aux_curr_mode_bool
+      { \__compounds_snap_rec_occ:nnnnn {#1} {#2} {#3} {#4} {#5} }
+      {
+        \int_gincr:N \g__compounds_aux_prev_len_int
+        \cs_gset_protected:cpe
+          { g__compounds_aux_prev_rec_ \int_use:N \g__compounds_aux_prev_len_int }
+          {
+            \exp_not:N \__compounds_snap_rec_occ:nnnnn
+              { \exp_not:n {#1} } { \exp_not:n {#2} } { \exp_not:n {#3} }
+              { \exp_not:n {#4} } { \exp_not:n {#5} }
+          }
+      }
+  }
+
+% Write \providecommand no-op guards at the top of .aux
+\cs_new_protected:Npn \__compounds_write_aux_guards:
+  {
+    \if@filesw
+      \immediate\write\@mainaux
+        {
+          \string\providecommand\string\compounds@aux@vI@reset[3]{}^^J
+          \string\providecommand\string\compounds@aux@vI@init[3]{}^^J
+          \string\providecommand\string\compounds@aux@vI@occ[5]{}
+        }
+    \fi
+  }
+
+% Emit immediate @reset (when clearpage=true)
+\cs_new_protected:Npn \__compounds_emit_reset_immediate:nnn #1#2#3
+  {
+    \if@filesw
+      \immediate\write\@mainaux
+        { \string\compounds@aux@vI@reset{#1}{#2}{\unexpanded{#3}} }
+    \fi
+  }
+
+% Emit deferred @reset (when clearpage=false)
+\cs_new_protected:Npn \__compounds_emit_reset_deferred:nnn #1#2#3
+  {
+    \if@filesw
+      \protected@write\@auxout{}
+        { \string\compounds@aux@vI@reset{#1}{#2}{\unexpanded{#3}} }
+    \fi
+  }
+
+% Emit immediate @init (for preamble \cnrinit)
+\cs_new_protected:Npn \__compounds_emit_init_immediate:nnn #1#2#3
+  {
+    \if@filesw
+      \immediate\write\@mainaux
+        { \string\compounds@aux@vI@init{#1}{#2}{#3} }
+    \fi
+  }
+
+% Emit deferred @init (for body \cnrinit)
+\cs_new_protected:Npn \__compounds_emit_init_deferred:nnn #1#2#3
+  {
+    \if@filesw
+      \protected@write\@auxout{}
+        { \string\compounds@aux@vI@init{#1}{#2}{#3} }
+    \fi
+  }
+
+% Emit deferred @occ (shipout-time \thepage and 1-based physical page)
+\cs_new:Npn \__compounds_abs_shipout:
+  { \the \ReadonlyShipoutCounter }
+\cs_new_protected:Npn \__compounds_emit_occ_deferred:nnn #1#2#3
+  {
+    \if@filesw
+      \protected@write\@auxout
+        { \let\__compounds_abs_shipout:\relax }
+        { \string\compounds@aux@vI@occ{#1}{#2}{#3}{\thepage}{\__compounds_abs_shipout:} }
+    \fi
+  }
+\makeatother
+\cs_generate_variant:Nn \__compounds_emit_reset_immediate:nnn { eee }
+\cs_generate_variant:Nn \__compounds_emit_reset_deferred:nnn  { eee }
+\cs_generate_variant:Nn \__compounds_emit_init_immediate:nnn  { Vee , eee }
+\cs_generate_variant:Nn \__compounds_emit_init_deferred:nnn   { Vee , eee }
+\cs_generate_variant:Nn \__compounds_emit_occ_deferred:nnn    { Vee , eee }
+
+% -----------------------------------------------------------------------------
+% Snapshot Replay Engine (parameterized by snapshot name #1 = prev | curr)
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_snap_str
+\int_new:N \l__compounds_replay_epoch_int
+\int_new:N \l__compounds_replay_next_main_int
+\tl_new:N  \l__compounds_replay_prefix_tl
+\str_new:N \l__compounds_replay_hash_str
+\str_new:N \l__compounds_replay_mhash_str
+\str_new:N \l__compounds_replay_shash_str
+
+\seq_new:N \g__compounds_prev_canons_seq
+\seq_new:N \g__compounds_curr_canons_seq
+\seq_new:N \g__compounds_shipped_sorted_seq
+
+\cs_new_protected:Npn \__compounds_snap_ensure_alloc:n #1
+  {
+    % Allocates main-id (document-global within snapshot) and optional sub-id
+    % for canonical ID #1, and records #1 in g__compounds_<snap>_canons_seq.
+    \__compounds_canon_unpack:n {#1}
+    \str_set:Ne \l__compounds_replay_hash_str  { \str_mdfive_hash:n {#1} }
+    \str_set:Ne \l__compounds_replay_mhash_str { \str_mdfive_hash:V \l__compounds_id_main_str }
+
+    % Allocate main counter if first time seeing main-id in this snapshot
+    \cs_if_exist:cF { g__compounds_ \l__compounds_snap_str _m_ \l__compounds_replay_mhash_str _int }
+      {
+        \int_new:c { g__compounds_ \l__compounds_snap_str _m_ \l__compounds_replay_mhash_str _int }
+        \int_gset_eq:cN { g__compounds_ \l__compounds_snap_str _m_ \l__compounds_replay_mhash_str _int }
+          \l__compounds_replay_next_main_int
+        \int_incr:N \l__compounds_replay_next_main_int
+
+        \int_new:c { g__compounds_ \l__compounds_snap_str _mepoch_ \l__compounds_replay_mhash_str _int }
+        \int_gset_eq:cN { g__compounds_ \l__compounds_snap_str _mepoch_ \l__compounds_replay_mhash_str _int }
+          \l__compounds_replay_epoch_int
+
+        \tl_new:c { g__compounds_ \l__compounds_snap_str _mprefix_ \l__compounds_replay_mhash_str _tl }
+        \tl_gset_eq:cN { g__compounds_ \l__compounds_snap_str _mprefix_ \l__compounds_replay_mhash_str _tl }
+          \l__compounds_replay_prefix_tl
+
+        \int_new:c { g__compounds_ \l__compounds_snap_str _mnextsub_ \l__compounds_replay_mhash_str _int }
+        \int_gset:cn { g__compounds_ \l__compounds_snap_str _mnextsub_ \l__compounds_replay_mhash_str _int } { 1 }
+      }
+
+    % Allocate sub counter if sub-id non-empty and not yet allocated for this main-id
+    \str_if_empty:NTF \l__compounds_id_sub_str
+      { \int_set:Nn \l_tmpb_int { 0 } }
+      {
+        \str_set:Ne \l__compounds_replay_shash_str
+          { \str_mdfive_hash:e { \l__compounds_id_main_str | \l__compounds_id_sub_str } }
+        \cs_if_exist:cF { g__compounds_ \l__compounds_snap_str _s_ \l__compounds_replay_shash_str _int }
+          {
+            \int_new:c { g__compounds_ \l__compounds_snap_str _s_ \l__compounds_replay_shash_str _int }
+            \int_gset:cn { g__compounds_ \l__compounds_snap_str _s_ \l__compounds_replay_shash_str _int }
+              { \int_use:c { g__compounds_ \l__compounds_snap_str _mnextsub_ \l__compounds_replay_mhash_str _int } }
+            \int_gincr:c { g__compounds_ \l__compounds_snap_str _mnextsub_ \l__compounds_replay_mhash_str _int }
+          }
+        \int_set:Nn \l_tmpb_int
+          { \int_use:c { g__compounds_ \l__compounds_snap_str _s_ \l__compounds_replay_shash_str _int } }
+      }
+
+    % Register canonical variant record if first time seeing #1 in this snapshot
+    \cs_if_exist:cF { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _bool }
+      {
+        \bool_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _bool }
+        \bool_gset_true:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _bool }
+
+        \int_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _epoch_int }
+        \int_gset:cn { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _epoch_int }
+          { \int_use:c { g__compounds_ \l__compounds_snap_str _mepoch_ \l__compounds_replay_mhash_str _int } }
+
+        \tl_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _prefix_tl }
+        \tl_gset_eq:cc
+          { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _prefix_tl }
+          { g__compounds_ \l__compounds_snap_str _mprefix_ \l__compounds_replay_mhash_str _tl }
+
+        \int_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _main_int }
+        \int_gset:cn { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _main_int }
+          { \int_use:c { g__compounds_ \l__compounds_snap_str _m_ \l__compounds_replay_mhash_str _int } }
+
+        \int_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _sub_int }
+        \int_gset_eq:cN { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _sub_int }
+          \l_tmpb_int
+
+        \int_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _inituid_int }
+        \int_gset:cn { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _inituid_int } { -1 }
+
+        \int_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _firstuid_int }
+        \int_gset:cn { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _firstuid_int } { 0 }
+
+        \str_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _page_str }
+        \str_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _pages_str }
+        \seq_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _pages_seq }
+        \int_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _lastabspage_int }
+        \str_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _plain_str }
+        \str_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _tex_str }
+        \int_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _abspage_int }
+        \int_new:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _count_int }
+
+        \int_gincr:c { g__compounds_ \l__compounds_snap_str _canons_len_int }
+        \str_new:c
+          {
+            g__compounds_ \l__compounds_snap_str _canon_
+            \int_use:c { g__compounds_ \l__compounds_snap_str _canons_len_int } _str
+          }
+        \str_gset:cn
+          {
+            g__compounds_ \l__compounds_snap_str _canon_
+            \int_use:c { g__compounds_ \l__compounds_snap_str _canons_len_int } _str
+          }
+          {#1}
+      }
+  }
+\int_new:N \g__compounds_prev_canons_len_int
+\int_new:N \g__compounds_curr_canons_len_int
+\cs_generate_variant:Nn \tl_gset_eq:NN { cc }
+\cs_generate_variant:Nn \seq_gput_right:Nn { cn }
+\cs_generate_variant:Nn \str_gput_right:Nn { cn }
+
+\cs_new_protected:Npn \__compounds_snap_rec_reset:nnn #1#2#3
+  {
+    \int_set:Nn \l__compounds_replay_epoch_int {#1}
+    \int_set:Nn \l__compounds_replay_next_main_int {#2}
+    \tl_set:Nn  \l__compounds_replay_prefix_tl {#3}
+  }
+
+\cs_new_protected:Npn \__compounds_snap_rec_init:nnn #1#2#3
+  {
+    \__compounds_snap_ensure_alloc:n {#1}
+    \str_set:Ne \l__compounds_replay_hash_str { \str_mdfive_hash:n {#1} }
+    \int_compare:nNnT
+      { \int_use:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _inituid_int } } < { 0 }
+      {
+        \int_gset:cn
+          { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _inituid_int }
+          {#2}
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_snap_rec_occ:nnnnn #1#2#3#4#5
+  {
+    \str_set:Ne \l__compounds_replay_hash_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cF { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _bool }
+      { \__compounds_snap_ensure_alloc:n {#1} }
+    \int_compare:nNnT
+      { \int_use:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _firstuid_int } } = { 0 }
+      {
+        \int_gset:cn
+          { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _firstuid_int }
+          {#2}
+        \str_gset:cn
+          { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _page_str }
+          {#4}
+        \int_gset:cn
+          { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _abspage_int }
+          {#5}
+      }
+    \int_compare:nNnF
+      { \int_use:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _lastabspage_int } }
+      = {#5}
+      {
+        \int_gset:cn
+          { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _lastabspage_int }
+          {#5}
+        \seq_gput_right:cn
+          { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _pages_seq }
+          { {#4} {#5} }
+        \str_gput_right:cn
+          { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _pages_str }
+          { #4 @ #5 | }
+      }
+    \int_gincr:c { g__compounds_ \l__compounds_snap_str _c_ \l__compounds_replay_hash_str _count_int }
+  }
+
+\cs_new_protected:Npn \__compounds_snap_begin:n #1
+  {
+    \str_set:Nn \l__compounds_snap_str {#1}
+    \int_set:Nn \l__compounds_replay_epoch_int { 0 }
+    \int_set:Nn \l__compounds_replay_next_main_int { 1 }
+    \tl_set_eq:NN \l__compounds_replay_prefix_tl \g__compounds_main_prefix_tl
+
+    % Commit preamble \cnrinit queue strictly BEFORE .aux body shipouts
+    \seq_map_inline:Nn \g__compounds_preamble_init_seq
+      { \__compounds_snap_rec_init:nnn {##1} { 0 } { 0 } }
+  }
+
+\cs_new_protected:Npn \__compounds_replay_prev:
+  {
+    \__compounds_snap_begin:n { prev }
+    \int_step_inline:nn { \g__compounds_aux_prev_len_int }
+      { \use:c { g__compounds_aux_prev_rec_ ##1 } }
+  }
+
+% -----------------------------------------------------------------------------
+% In-memory expandable pdfstring table & label compilation
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_comp_plain_str
+\str_new:N \l__compounds_comp_tex_str
+\str_new:N \l__compounds_comp_hash_str
+
+\cs_new_protected:Npn \__compounds_compile_label_strings:nnNN #1#2#3#4
+  {
+    % #1 = snap (prev | curr), #2 = canon, #3 = out plain_str, #4 = out tex_str
+    \str_set:Ne \l__compounds_comp_hash_str { \str_mdfive_hash:n {#2} }
+    \__compounds_canon_unpack:n {#2}
+    \__compounds_slots_assemble:VV \l__compounds_id_comps_str \l__compounds_id_anns_str
+    \tl_set:Ne \l_tmpa_tl
+      {
+        \tl_to_str:c { g__compounds_ #1 _c_ \l__compounds_comp_hash_str _prefix_tl }
+        \__compounds_format_int:Ve \l__compounds_main_format_str
+          { \int_use:c { g__compounds_ #1 _c_ \l__compounds_comp_hash_str _main_int } }
+        \int_compare:nNnF { \int_use:c { g__compounds_ #1 _c_ \l__compounds_comp_hash_str _sub_int } } = { 0 }
+          {
+            \__compounds_format_int:Ve \l__compounds_sub_format_str
+              { \int_use:c { g__compounds_ #1 _c_ \l__compounds_comp_hash_str _sub_int } }
+          }
+      }
+    \__compounds_slots_build_strings:eNN { \l_tmpa_tl } #3 #4
+  }
+\cs_generate_variant:Nn \tl_to_str:N { c }
+
+\cs_new_protected:Npn \__compounds_store_pdfstring:nn #1#2
+  {
+    % Store expandable pdfstring indexed by raw lookup key #1 -> #2
+    \cs_gset:cpe { g__compounds_pdfstr_ \str_mdfive_hash:n {#1} _str } {#2}
+  }
+\cs_generate_variant:Nn \__compounds_store_pdfstring:nn { eV , VV }
+
+\cs_new_protected:Npn \__compounds_populate_pdfstrings:n #1
+  {
+    \int_step_inline:nn { \int_use:c { g__compounds_ #1 _canons_len_int } }
+      {
+        \str_set_eq:Nc \l__compounds_pop_canon_str { g__compounds_ #1 _canon_ ##1 _str }
+        \__compounds_compile_label_strings:nVNN {#1} \l__compounds_pop_canon_str
+          \l__compounds_comp_plain_str \l__compounds_comp_tex_str
+        \str_set:Ne \l_tmpa_str { \str_mdfive_hash:V \l__compounds_pop_canon_str }
+        \str_gset:ce { g__compounds_ #1 _c_ \l_tmpa_str _plain_str } { \l__compounds_comp_plain_str }
+        \str_gset:ce { g__compounds_ #1 _c_ \l_tmpa_str _tex_str }   { \l__compounds_comp_tex_str }
+
+        \__compounds_store_pdfstring:VV \l__compounds_pop_canon_str \l__compounds_comp_plain_str
+
+        \__compounds_canon_unpack:V \l__compounds_pop_canon_str
+        \bool_lazy_and:nnT
+          { \str_if_empty_p:N \l__compounds_id_comps_str }
+          { \str_if_empty_p:N \l__compounds_id_anns_str }
+          {
+            \str_if_empty:NTF \l__compounds_id_sub_str
+              { \__compounds_store_pdfstring:VV \l__compounds_id_main_str \l__compounds_comp_plain_str }
+              {
+                \__compounds_store_pdfstring:eV
+                  { \l__compounds_id_main_str . \l__compounds_id_sub_str }
+                  \l__compounds_comp_plain_str
+              }
+          }
+      }
+
+    \seq_map_inline:Nn \g__compounds_all_aliases_seq
+      {
+        \str_set_eq:Nc \l_tmpb_str { g__compounds_alias_ ##1 _str }
+        \str_set:Ne \l_tmpa_str { \str_mdfive_hash:V \l_tmpb_str }
+        \cs_if_exist:cT { g__compounds_ #1 _c_ \l_tmpa_str _plain_str }
+          {
+            \str_set_eq:Nc \l__compounds_comp_plain_str { g__compounds_ #1 _c_ \l_tmpa_str _plain_str }
+            \__compounds_store_pdfstring:eV {##1} \l__compounds_comp_plain_str
+          }
+      }
+  }
+\str_new:N \l__compounds_pop_canon_str
+\cs_generate_variant:Nn \__compounds_compile_label_strings:nnNN { nVNN }
+
+% Purely expandable lookup for \cnrplain and hyperref PDF bookmarks
+\cs_new:Npn \__compounds_expand_pdfstring:n #1
+  {
+    \exp_args:Ne \__compounds_expand_pdfstring_aux:n
+      { \str_mdfive_hash:e { \tl_trim_spaces:e { \tl_to_str:n {#1} } } }
+  }
+\cs_new:Npn \__compounds_expand_pdfstring_aux:n #1
+  {
+    \cs_if_exist:cTF { g__compounds_pdfstr_ #1 _str }
+      { \use:c { g__compounds_pdfstr_ #1 _str } }
+      { \l__compounds_placeholder_tl }
+  }
+
+\NewExpandableDocumentCommand \cnrplain { m }
+  { \__compounds_expand_pdfstring:n {#1} }
+
+\AddToNoCaseChangeList { \cnrplain }
+
+% -----------------------------------------------------------------------------
+% Deterministic sorting of shipped variants for SPI (export-json, overview)
+% Sort key: (reset-epoch, main-rank, sub-rank, canonical-slot-order)
+% where bare main has sub-rank 0, unmodified "" sorts before modified comps|anns
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_sort_snap_str
+
+\cs_new_protected:Npn \__compounds_sort_snapshot:n #1
+  {
+    \str_set:Nn \l__compounds_sort_snap_str {#1}
+    \seq_gclear:N \g__compounds_shipped_sorted_seq
+    \int_step_inline:nn { \int_use:c { g__compounds_ #1 _canons_len_int } }
+      {
+        \seq_gput_right:Ne \g__compounds_shipped_sorted_seq
+          { \str_use:c { g__compounds_ #1 _canon_ ##1 _str } }
+      }
+    \seq_gsort:Nn \g__compounds_shipped_sorted_seq
+      {
+        \__compounds_cmp_canons:Vnn \l__compounds_sort_snap_str {##1} {##2}
+      }
+    \bool_gset_false:N \g__compounds_shipped_sorted_dirty_bool
+  }
+
+\cs_new:Npn \__compounds_cmp_canons:nnn #1#2#3
+  {
+    \exp_args:Nnee \__compounds_cmp_canons_aux:nnnnn {#1}
+      { \str_mdfive_hash:n {#2} } { \str_mdfive_hash:n {#3} }
+      {#2} {#3}
+  }
+\cs_generate_variant:Nn \__compounds_cmp_canons:nnn { Vnn }
+
+\cs_new:Npn \__compounds_cmp_canons_aux:nnnnn #1#2#3#4#5
+  {
+    % 1. epoch
+    \int_compare:nNnTF
+      { \int_use:c { g__compounds_ #1 _c_ #2 _epoch_int } } >
+      { \int_use:c { g__compounds_ #1 _c_ #3 _epoch_int } }
+      { \sort_return_swapped: }
+      {
+        \int_compare:nNnTF
+          { \int_use:c { g__compounds_ #1 _c_ #2 _epoch_int } } <
+          { \int_use:c { g__compounds_ #1 _c_ #3 _epoch_int } }
+          { \sort_return_same: }
+          {
+            % 2. main-rank
+            \int_compare:nNnTF
+              { \int_use:c { g__compounds_ #1 _c_ #2 _main_int } } >
+              { \int_use:c { g__compounds_ #1 _c_ #3 _main_int } }
+              { \sort_return_swapped: }
+              {
+                \int_compare:nNnTF
+                  { \int_use:c { g__compounds_ #1 _c_ #2 _main_int } } <
+                  { \int_use:c { g__compounds_ #1 _c_ #3 _main_int } }
+                  { \sort_return_same: }
+                  {
+                    % 3. sub-rank (0 for bare main < 1, 2, ...)
+                    \int_compare:nNnTF
+                      { \int_use:c { g__compounds_ #1 _c_ #2 _sub_int } } >
+                      { \int_use:c { g__compounds_ #1 _c_ #3 _sub_int } }
+                      { \sort_return_swapped: }
+                      {
+                        \int_compare:nNnTF
+                          { \int_use:c { g__compounds_ #1 _c_ #2 _sub_int } } <
+                          { \int_use:c { g__compounds_ #1 _c_ #3 _sub_int } }
+                          { \sort_return_same: }
+                          {
+                            % 4. canonical-slot-order: unmodified ("||" suffix) before modified,
+                            %    then lexicographic canonical string
+                            \__compounds_cmp_slot_order:nn {#4} {#5}
+                          }
+                      }
+                  }
+              }
+          }
+      }
+  }
+
+\cs_new:Npn \__compounds_cmp_slot_order:nn #1#2
+  {
+    \str_if_eq:eeTF { \str_range:nnn {#1} { -2 } { -1 } } { || }
+      {
+        \str_if_eq:eeTF { \str_range:nnn {#2} { -2 } { -1 } } { || }
+          { \sort_return_same: }
+          { \sort_return_same: }
+      }
+      {
+        \str_if_eq:eeTF { \str_range:nnn {#2} { -2 } { -1 } } { || }
+          { \sort_return_swapped: }
+          {
+            \str_compare:nNnTF {#1} > {#2}
+              { \sort_return_swapped: }
+              { \sort_return_same: }
+          }
+      }
+  }
+
+% Active snapshot name for SPI queries (prev during document, curr at afteraux)
+\str_new:N  \g__compounds_active_snap_str
+\str_gset:Nn \g__compounds_active_snap_str { prev }
+
+% Cross-module SPI: ordered shipped-variant iterator (sorts lazily on demand)
+\cs_new_protected:Npn \compounds_core_map_shipped:n #1
+  {
+    \bool_if:NT \g__compounds_shipped_sorted_dirty_bool
+      { \__compounds_sort_snapshot:V \g__compounds_active_snap_str }
+    \seq_map_inline:Nn \g__compounds_shipped_sorted_seq {#1}
+  }
+\cs_generate_variant:Nn \__compounds_sort_snapshot:n { V }
+
+\cs_new_protected:Npn \compounds_core_get_prop:nnNTF #1#2#3#4#5
+  {
+    \str_set:Ne \l_tmpa_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cTF { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _bool }
+      {
+        \str_case:nnF {#2}
+          {
+            { plain_label }
+              { \tl_set:Ne #3 { \str_use:c { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _plain_str } } #4 }
+            { tex_label }
+              { \tl_set:Ne #3 { \str_use:c { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _tex_str } } #4 }
+            { first_print_page }
+              { \tl_set:Ne #3 { \str_use:c { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _page_str } } #4 }
+            { first_print_abs_page }
+              { \tl_set:Ne #3 { \int_use:c { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _abspage_int } } #4 }
+            { used_count }
+              { \tl_set:Ne #3 { \int_use:c { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _count_int } } #4 }
+            { first_uid }
+              { \tl_set:Ne #3 { \int_use:c { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _firstuid_int } } #4 }
+            { init_uid }
+              { \tl_set:Ne #3 { \int_use:c { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _inituid_int } } #4 }
+            { epoch }
+              { \tl_set:Ne #3 { \int_use:c { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _epoch_int } } #4 }
+            { main }
+              { \tl_set:Ne #3 { \int_use:c { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _main_int } } #4 }
+            { sub }
+              { \tl_set:Ne #3 { \int_use:c { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _sub_int } } #4 }
+            { pages_count }
+              { \tl_set:Ne #3 { \seq_count:c { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _pages_seq } } #4 }
+          }
+          { #5 }
+      }
+      { #5 }
+  }
+
+% Cross-module SPI: iterate unique printed pages of canon #1 in active snapshot,
+% invoking #2 with two arguments: {<thepage>}{<abspage>}
+\cs_new_protected:Npn \compounds_core_map_pages:nN #1#2
+  {
+    \str_set:Ne \l_tmpa_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cT { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _pages_seq }
+      {
+        \seq_map_inline:cn
+          { g__compounds_ \g__compounds_active_snap_str _c_ \l_tmpa_str _pages_seq }
+          { #2 ##1 }
+      }
+  }
+\cs_generate_variant:Nn \seq_map_inline:Nn { cn }
+
+% -----------------------------------------------------------------------------
+% Lifecycle hooks: begindocument & enddocument/afteraux (rerun diff)
+% -----------------------------------------------------------------------------
+
+\AddToHook { begindocument } [ compounds/core ]
+  {
+    \__compounds_write_aux_guards:
+    % Write preamble \cnrinit records to .aux so Pass-N curr matches Pass-(N-1)
+    \seq_map_inline:Nn \g__compounds_preamble_init_seq
+      { \__compounds_emit_init_immediate:eee {#1} { 0 } { 0 } }
+    % Replay previous pass (.aux) after preamble \cnrinit queue
+    \__compounds_replay_prev:
+    \__compounds_populate_pdfstrings:n { prev }
+    \bool_gset_true:N \g__compounds_shipped_sorted_dirty_bool
+    \str_gset:Nn \g__compounds_active_snap_str { prev }
+  }
+
+% Prepare direct O(1) streaming into curr snapshot right before .aux closes and re-reads
+\AddToHook { enddocument / afterlastpage } [ compounds/core-prepare-curr ]
+  {
+    \__compounds_snap_begin:n { curr }
+    \bool_gset_true:N \g__compounds_aux_curr_mode_bool
+  }
+\DeclareHookRule { enddocument / afterlastpage } { compounds/core-prepare-curr } { after } { compounds/vmode }
+
+\bool_new:N \l__compounds_rerun_needed_bool
+
+\cs_new_protected:Npn \__compounds_diff_snapshots:
+  {
+    \bool_set_false:N \l__compounds_rerun_needed_bool
+    \int_compare:nNnTF
+      { \g__compounds_prev_canons_len_int } =
+      { \g__compounds_curr_canons_len_int }
+      {
+        \int_step_inline:nn { \g__compounds_curr_canons_len_int }
+          {
+            \bool_if:NF \l__compounds_rerun_needed_bool
+              {
+                \str_set:Ne \l_tmpa_str
+                  { \str_mdfive_hash:e { \str_use:c { g__compounds_curr_canon_ ##1 _str } } }
+                \cs_if_exist:cTF { g__compounds_prev_c_ \l_tmpa_str _bool }
+                  {
+                    \bool_lazy_any:nT
+                      {
+                        {
+                          ! \int_compare_p:nNn
+                              { \int_use:c { g__compounds_prev_c_ \l_tmpa_str _epoch_int } } =
+                              { \int_use:c { g__compounds_curr_c_ \l_tmpa_str _epoch_int } }
+                        }
+                        {
+                          ! \str_if_eq_p:ee
+                              { \tl_to_str:c { g__compounds_prev_c_ \l_tmpa_str _prefix_tl } }
+                              { \tl_to_str:c { g__compounds_curr_c_ \l_tmpa_str _prefix_tl } }
+                        }
+                        {
+                          ! \int_compare_p:nNn
+                              { \int_use:c { g__compounds_prev_c_ \l_tmpa_str _main_int } } =
+                              { \int_use:c { g__compounds_curr_c_ \l_tmpa_str _main_int } }
+                        }
+                        {
+                          ! \int_compare_p:nNn
+                              { \int_use:c { g__compounds_prev_c_ \l_tmpa_str _sub_int } } =
+                              { \int_use:c { g__compounds_curr_c_ \l_tmpa_str _sub_int } }
+                        }
+                        {
+                          ! \int_compare_p:nNn
+                              { \int_use:c { g__compounds_prev_c_ \l_tmpa_str _firstuid_int } } =
+                              { \int_use:c { g__compounds_curr_c_ \l_tmpa_str _firstuid_int } }
+                        }
+                        {
+                          ! \str_if_eq_p:ee
+                              { \str_use:c { g__compounds_prev_c_ \l_tmpa_str _pages_str } }
+                              { \str_use:c { g__compounds_curr_c_ \l_tmpa_str _pages_str } }
+                        }
+                      }
+                      { \bool_set_true:N \l__compounds_rerun_needed_bool }
+                  }
+                  { \bool_set_true:N \l__compounds_rerun_needed_bool }
+              }
+          }
+      }
+      { \bool_set_true:N \l__compounds_rerun_needed_bool }
+
+    \bool_if:NT \l__compounds_rerun_needed_bool
+      { \msg_warning:nn { compounds } { rerun } }
+  }
+\cs_generate_variant:Nn \str_if_eq_p:nn { ee }
+
+\AddToHook { enddocument / afteraux } [ compounds/core ]
+  {
+    \__compounds_populate_pdfstrings:n { curr }
+    \bool_gset_true:N \g__compounds_shipped_sorted_dirty_bool
+    \str_gset:Nn \g__compounds_active_snap_str { curr }
+    \__compounds_diff_snapshots:
+  }
+
+% -----------------------------------------------------------------------------
+% Default hyperref no-op hooks (overridden by compounds-compat-hyperref.def)
+% -----------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__compounds_hyperref_anchor:n #1 { }
+\cs_new_protected:Npn \__compounds_hyperref_link:nnn #1#2#3 {#3}
+\cs_new_protected:Npn \__compounds_hyperref_page_link:nn #1#2 {#1}
+\cs_generate_variant:Nn \__compounds_hyperref_page_link:nn { VV }
+
+% -----------------------------------------------------------------------------
+% Runtime epoch counter & global per-canonical-ID UID counters
+% -----------------------------------------------------------------------------
+
+\int_new:N \g__compounds_rt_epoch_int
+
+\cs_new_protected:Npn \__compounds_next_occ_uid:nN #1#2
+  {
+    \str_set:Ne \l_tmpa_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cF { g__compounds_uid_occ_ \l_tmpa_str _int }
+      { \int_new:c { g__compounds_uid_occ_ \l_tmpa_str _int } }
+    \int_gincr:c { g__compounds_uid_occ_ \l_tmpa_str _int }
+    \int_set:Nn #2 { \int_use:c { g__compounds_uid_occ_ \l_tmpa_str _int } }
+  }
+
+\cs_new_protected:Npn \__compounds_next_init_uid:nN #1#2
+  {
+    \str_set:Ne \l_tmpa_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cF { g__compounds_uid_init_ \l_tmpa_str _int }
+      { \int_new:c { g__compounds_uid_init_ \l_tmpa_str _int } }
+    \int_gincr:c { g__compounds_uid_init_ \l_tmpa_str _int }
+    \int_set:Nn #2 { \int_use:c { g__compounds_uid_init_ \l_tmpa_str _int } }
+  }
+
+% -----------------------------------------------------------------------------
+% \cnrinit[<opts>]{<ref-list>}
+% -----------------------------------------------------------------------------
+
+\int_new:N \l__compounds_cur_uid_int
+
+\makeatletter
+\NewDocumentCommand \cnrinit { O{} m }
+  {
+    \group_begin:
+      \seq_clear:N \l__compounds_call_comps_seq
+      \seq_clear:N \l__compounds_call_anns_seq
+      \keys_set:nn { compounds/init } {#1}
+      \clist_map_inline:nn {#2}
+        {
+          \tl_if_blank:nF {##1}
+            {
+              \compounds_id_resolve_call:nN {##1} \l__compounds_id_canon_str
+              \__compounds_id_mark_declared:V \l__compounds_id_canon_str
+              \bool_if:NTF \g__compounds_in_document_bool
+                {
+                  \compounds_if_read_only:TF
+                    { }
+                    {
+                      \__compounds_next_init_uid:nN { \l__compounds_id_canon_str } \l__compounds_cur_uid_int
+                      \__compounds_provenance_hook:eee { init }
+                        { \l__compounds_id_canon_str } { \int_use:N \l__compounds_cur_uid_int }
+                      \mode_if_horizontal:TF
+                        {
+                          \@bsphack
+                          \__compounds_emit_init_deferred:eee
+                            { \l__compounds_id_canon_str }
+                            { \int_use:N \l__compounds_cur_uid_int }
+                            { \int_use:N \g__compounds_rt_epoch_int }
+                          \@esphack
+                        }
+                        {
+                          \tl_gput_right:Ne \g__compounds_vmode_pending_tl
+                            {
+                              \exp_not:N \__compounds_emit_init_deferred:nnn
+                                { \l__compounds_id_canon_str }
+                                { \int_use:N \l__compounds_cur_uid_int }
+                                { \int_use:N \g__compounds_rt_epoch_int }
+                            }
+                        }
+                    }
+                }
+                {
+                  \seq_gput_right:NV \g__compounds_preamble_init_seq \l__compounds_id_canon_str
+                  \__compounds_provenance_hook:eee { init } { \l__compounds_id_canon_str } { 0 }
+                }
+            }
+        }
+    \group_end:
+  }
+\makeatother
+\cs_generate_variant:Nn \__compounds_provenance_hook:nnn { eee }
+
+% -----------------------------------------------------------------------------
+% \cnrreset[<opts>][<start-int>]
+% -----------------------------------------------------------------------------
+
+\tl_new:N   \l__compounds_reset_prefix_tl
+\bool_new:N \l__compounds_reset_clearpage_bool
+
+\keys_define:nn { compounds/reset }
+  {
+    prefix    .tl_set:N   = \l__compounds_reset_prefix_tl ,
+    clearpage .bool_set:N = \l__compounds_reset_clearpage_bool ,
+  }
+
+\makeatletter
+\NewDocumentCommand \cnrreset { O{} O{1} }
+  {
+    \bool_if:NTF \g__compounds_in_document_bool
+      {
+        \group_begin:
+          \tl_clear:N \l__compounds_reset_prefix_tl
+          \bool_set_true:N \l__compounds_reset_clearpage_bool
+          \keys_set:nn { compounds/reset } {#1}
+          \int_gincr:N \g__compounds_rt_epoch_int
+          \bool_if:NTF \l__compounds_reset_clearpage_bool
+            {
+              \clearpage
+              \__compounds_emit_reset_immediate:eee
+                { \int_use:N \g__compounds_rt_epoch_int }
+                { \int_eval:n {#2} }
+                { \exp_not:V \l__compounds_reset_prefix_tl }
+            }
+            {
+              \mode_if_horizontal:TF
+                {
+                  \@bsphack
+                  \__compounds_emit_reset_deferred:eee
+                    { \int_use:N \g__compounds_rt_epoch_int }
+                    { \int_eval:n {#2} }
+                    { \exp_not:V \l__compounds_reset_prefix_tl }
+                  \@esphack
+                }
+                {
+                  \tl_gput_right:Ne \g__compounds_vmode_pending_tl
+                    {
+                      \exp_not:N \__compounds_emit_reset_deferred:nnn
+                        { \int_use:N \g__compounds_rt_epoch_int }
+                        { \int_eval:n {#2} }
+                        { \exp_not:V \l__compounds_reset_prefix_tl }
+                    }
+                }
+            }
+        \group_end:
+      }
+      { \msg_error:nnn { compounds } { body-only } { \cnrreset } }
+  }
+\makeatother
+
+% -----------------------------------------------------------------------------
+% Occurrence recording, anchor/link decision & range compression for \cnr
+% -----------------------------------------------------------------------------
+
+% Record one canonical occurrence (hoisted outside visual formatting)
+% Sets \l__compounds_item_is_anchor_bool to true if this UID owns the anchor.
+\bool_new:N \l__compounds_item_is_anchor_bool
+
+\cs_new_protected:Npn \__compounds_record_occ:n #1
+  {
+    \bool_set_false:N \l__compounds_item_is_anchor_bool
+    \compounds_if_read_only:F
+      {
+        \__compounds_next_occ_uid:nN {#1} \l__compounds_cur_uid_int
+        \__compounds_provenance_hook:eee { occ } {#1} { \int_use:N \l__compounds_cur_uid_int }
+        \__compounds_emit_occ_deferred:eee {#1}
+          { \int_use:N \l__compounds_cur_uid_int }
+          { \int_use:N \g__compounds_rt_epoch_int }
+        \str_set:Ne \l_tmpa_str { \str_mdfive_hash:n {#1} }
+        \cs_if_exist:cT { g__compounds_prev_c_ \l_tmpa_str _firstuid_int }
+          {
+            \int_compare:nNnT
+              { \l__compounds_cur_uid_int } =
+              { \int_use:c { g__compounds_prev_c_ \l_tmpa_str _firstuid_int } }
+              { \bool_set_true:N \l__compounds_item_is_anchor_bool }
+          }
+      }
+  }
+
+% Format main+sub tokens for an allocated canonical ID (#1 = canon)
+\str_new:N \l__compounds_rend_hash_str
+\tl_new:N  \l__compounds_rend_body_tl
+
+\cs_new_protected:Npn \__compounds_render_single:n #1
+  {
+    \__compounds_record_occ:n {#1}
+    \str_set:Ne \l__compounds_rend_hash_str { \str_mdfive_hash:n {#1} }
+    \bool_if:NT \l__compounds_item_is_anchor_bool
+      { \__compounds_hyperref_anchor:n {#1} }
+    \cs_if_exist:cTF { g__compounds_prev_c_ \l__compounds_rend_hash_str _bool }
+      {
+        \tl_set:Ne \l__compounds_rend_body_tl
+          {
+            \tl_use:c { g__compounds_prev_c_ \l__compounds_rend_hash_str _prefix_tl }
+            \__compounds_format_int:Ve \l__compounds_main_format_str
+              { \int_use:c { g__compounds_prev_c_ \l__compounds_rend_hash_str _main_int } }
+            \int_compare:nNnF { \int_use:c { g__compounds_prev_c_ \l__compounds_rend_hash_str _sub_int } } = { 0 }
+              {
+                \__compounds_format_int:Ve \l__compounds_sub_format_str
+                  { \int_use:c { g__compounds_prev_c_ \l__compounds_rend_hash_str _sub_int } }
+              }
+          }
+        % Fast path for unmodified compounds (ending in "||"): skip slot assembly
+        \str_if_eq:eeTF { \str_range:nnn {#1} { -2 } { -1 } } { || }
+          {
+            \bool_if:NTF \l__compounds_item_is_anchor_bool
+              {
+                \mode_if_math:TF
+                  { \__compounds_slots_assemble:nn { } { } \__compounds_slots_render:n { \l__compounds_rend_body_tl } }
+                  { { \l__compounds_label_font_tl \l__compounds_rend_body_tl } }
+              }
+              {
+                \__compounds_hyperref_link:nVn {#1} \l__compounds_call_link_str
+                  {
+                    \mode_if_math:TF
+                      { \__compounds_slots_assemble:nn { } { } \__compounds_slots_render:n { \l__compounds_rend_body_tl } }
+                      { { \l__compounds_label_font_tl \l__compounds_rend_body_tl } }
+                  }
+              }
+          }
+          {
+            \__compounds_canon_unpack:n {#1}
+            \__compounds_slots_assemble:VV \l__compounds_id_comps_str \l__compounds_id_anns_str
+            \bool_if:NTF \l__compounds_item_is_anchor_bool
+              { \__compounds_slots_render:n { \l__compounds_rend_body_tl } }
+              {
+                \__compounds_hyperref_link:nVn {#1} \l__compounds_call_link_str
+                  { \__compounds_slots_render:n { \l__compounds_rend_body_tl } }
+              }
+          }
+      }
+      { \l__compounds_placeholder_tl }
+  }
+\cs_generate_variant:Nn \__compounds_render_single:n { V , e }
+\cs_generate_variant:Nn \__compounds_hyperref_link:nnn { nVn }
+
+% Check whether two resolved canonical IDs (#1, #2) are consecutive ascending
+% sub-labels sharing identical (main-id, sorted-components, sorted-annotations)
+% in the prev snapshot.
+\bool_new:N \l__compounds_pair_consec_bool
+\str_new:N  \l__compounds_pa_key_str
+\str_new:N  \l__compounds_pb_key_str
+
+\cs_new_protected:Npn \__compounds_check_consecutive:nn #1#2
+  {
+    \bool_set_false:N \l__compounds_pair_consec_bool
+    \str_set:Ne \l_tmpa_str { \str_mdfive_hash:n {#1} }
+    \str_set:Ne \l_tmpb_str { \str_mdfive_hash:n {#2} }
+    \bool_lazy_and:nnT
+      { \cs_if_exist_p:c { g__compounds_prev_c_ \l_tmpa_str _bool } }
+      { \cs_if_exist_p:c { g__compounds_prev_c_ \l_tmpb_str _bool } }
+      {
+        \int_set:Nn \l_tmpa_int { \int_use:c { g__compounds_prev_c_ \l_tmpa_str _sub_int } }
+        \int_set:Nn \l_tmpb_int { \int_use:c { g__compounds_prev_c_ \l_tmpb_str _sub_int } }
+        \bool_lazy_and:nnT
+          { \int_compare_p:nNn { \l_tmpa_int } > { 0 } }
+          { \int_compare_p:nNn { \l_tmpb_int } = { \l_tmpa_int + 1 } }
+          {
+            \__compounds_canon_unpack:n {#1}
+            \str_set:Ne \l__compounds_pa_key_str
+              { \l__compounds_id_main_str | \l__compounds_id_comps_str | \l__compounds_id_anns_str }
+            \__compounds_canon_unpack:n {#2}
+            \str_set:Ne \l__compounds_pb_key_str
+              { \l__compounds_id_main_str | \l__compounds_id_comps_str | \l__compounds_id_anns_str }
+            \str_if_eq:NNT \l__compounds_pa_key_str \l__compounds_pb_key_str
+              { \bool_set_true:N \l__compounds_pair_consec_bool }
+          }
+      }
+  }
+
+% Render a consecutive run of >= 2 items stored in \l__compounds_run_seq
+\seq_new:N \l__compounds_run_seq
+\tl_new:N  \l__compounds_run_body_tl
+\int_new:N \l__compounds_run_len_int
+\int_new:N \l__compounds_run_idx_int
+
+\cs_new_protected:Npn \__compounds_render_run:
+  {
+    \int_set:Nn \l__compounds_run_len_int { \seq_count:N \l__compounds_run_seq }
+    \int_compare:nNnTF { \l__compounds_run_len_int } = { 1 }
+      { \__compounds_render_single:e { \seq_item:Nn \l__compounds_run_seq { 1 } } }
+      {
+        % Common main/prefix/slots come from first item
+        \str_set:Ne \l_tmpa_str { \seq_item:Nn \l__compounds_run_seq { 1 } }
+        \str_set:Ne \l__compounds_rend_hash_str { \str_mdfive_hash:V \l_tmpa_str }
+        \__compounds_canon_unpack:V \l_tmpa_str
+        \__compounds_slots_assemble:VV \l__compounds_id_comps_str \l__compounds_id_anns_str
+
+        \tl_set:Ne \l__compounds_run_body_tl
+          {
+            \tl_use:c { g__compounds_prev_c_ \l__compounds_rend_hash_str _prefix_tl }
+            \__compounds_format_int:Ve \l__compounds_main_format_str
+              { \int_use:c { g__compounds_prev_c_ \l__compounds_rend_hash_str _main_int } }
+          }
+
+        \int_compare:nTF { \l__compounds_run_len_int >= \l__compounds_min_range_int }
+          {
+            % Compressed range: start -- end, interior anchors emitted as hidden targets
+            \int_zero:N \l__compounds_run_idx_int
+            \seq_map_inline:Nn \l__compounds_run_seq
+              {
+                \int_incr:N \l__compounds_run_idx_int
+                \__compounds_record_occ:n {##1}
+                \str_set:Ne \l_tmpb_str { \str_mdfive_hash:n {##1} }
+                \tl_set:Ne \l_tmpa_tl
+                  {
+                    \__compounds_format_int:Ve \l__compounds_sub_format_str
+                      { \int_use:c { g__compounds_prev_c_ \l_tmpb_str _sub_int } }
+                  }
+                \bool_if:NT \l__compounds_item_is_anchor_bool
+                  { \__compounds_hyperref_anchor:n {##1} }
+                \int_compare:nNnTF { \l__compounds_run_idx_int } = { 1 }
+                  {
+                    \bool_if:NTF \l__compounds_item_is_anchor_bool
+                      { \tl_put_right:NV \l__compounds_run_body_tl \l_tmpa_tl }
+                      {
+                        \tl_put_right:Ne \l__compounds_run_body_tl
+                          {
+                            \exp_not:N \__compounds_hyperref_link:nnn
+                              {##1} { \l__compounds_call_link_str } { \exp_not:V \l_tmpa_tl }
+                          }
+                      }
+                  }
+                  {
+                    \int_compare:nNnT { \l__compounds_run_idx_int } = { \l__compounds_run_len_int }
+                      {
+                        \tl_put_right:NV \l__compounds_run_body_tl \l__compounds_range_sep_tl
+                        \bool_if:NTF \l__compounds_item_is_anchor_bool
+                          { \tl_put_right:NV \l__compounds_run_body_tl \l_tmpa_tl }
+                          {
+                            \tl_put_right:Ne \l__compounds_run_body_tl
+                              {
+                                \exp_not:N \__compounds_hyperref_link:nnn
+                                  {##1} { \l__compounds_call_link_str } { \exp_not:V \l_tmpa_tl }
+                              }
+                          }
+                      }
+                  }
+              }
+          }
+          {
+            % Sub-threshold consecutive run (e.g., 22a,b or 5a,b^{BArF4})
+            \int_zero:N \l__compounds_run_idx_int
+            \seq_map_inline:Nn \l__compounds_run_seq
+              {
+                \int_incr:N \l__compounds_run_idx_int
+                \__compounds_record_occ:n {##1}
+                \str_set:Ne \l_tmpb_str { \str_mdfive_hash:n {##1} }
+                \tl_set:Ne \l_tmpa_tl
+                  {
+                    \__compounds_format_int:Ve \l__compounds_sub_format_str
+                      { \int_use:c { g__compounds_prev_c_ \l_tmpb_str _sub_int } }
+                  }
+                \bool_if:NT \l__compounds_item_is_anchor_bool
+                  { \__compounds_hyperref_anchor:n {##1} }
+                \int_compare:nNnT { \l__compounds_run_idx_int } > { 1 }
+                  { \tl_put_right:NV \l__compounds_run_body_tl \l__compounds_sub_list_sep_tl }
+                \bool_if:NTF \l__compounds_item_is_anchor_bool
+                  { \tl_put_right:NV \l__compounds_run_body_tl \l_tmpa_tl }
+                  {
+                    \tl_put_right:Ne \l__compounds_run_body_tl
+                      {
+                        \exp_not:N \__compounds_hyperref_link:nnn
+                          {##1} { \l__compounds_call_link_str } { \exp_not:V \l_tmpa_tl }
+                      }
+                  }
+              }
+          }
+
+        \__compounds_slots_render:n { \l__compounds_run_body_tl }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_render_single:n { e }
+
+% Process a resolved sequence of canonical IDs with range compression
+\seq_new:N  \l__compounds_call_items_seq
+\bool_new:N \l__compounds_first_run_bool
+
+\cs_new_protected:Npn \__compounds_render_list:
+  {
+    \seq_clear:N \l__compounds_run_seq
+    \bool_set_true:N \l__compounds_first_run_bool
+    \seq_map_inline:Nn \l__compounds_call_items_seq
+      {
+        \seq_if_empty:NTF \l__compounds_run_seq
+          { \seq_put_right:Nn \l__compounds_run_seq {##1} }
+          {
+            \__compounds_check_consecutive:en
+              { \seq_item:Nn \l__compounds_run_seq { -1 } } {##1}
+            \bool_if:NTF \l__compounds_pair_consec_bool
+              { \seq_put_right:Nn \l__compounds_run_seq {##1} }
+              {
+                \bool_if:NTF \l__compounds_first_run_bool
+                  { \bool_set_false:N \l__compounds_first_run_bool }
+                  { \l__compounds_list_sep_tl }
+                \__compounds_render_run:
+                \seq_clear:N \l__compounds_run_seq
+                \seq_put_right:Nn \l__compounds_run_seq {##1}
+              }
+          }
+      }
+    \seq_if_empty:NF \l__compounds_run_seq
+      {
+        \bool_if:NF \l__compounds_first_run_bool
+          { \l__compounds_list_sep_tl }
+        \__compounds_render_run:
+      }
+  }
+\cs_generate_variant:Nn \__compounds_check_consecutive:nn { en }
+
+% -----------------------------------------------------------------------------
+% \cnr*[<opts>]{<ref-list>}
+% -----------------------------------------------------------------------------
+
+\bool_new:N \l__compounds_in_cnr_bool
+
+\cs_new_protected:Npn \__compounds_cnr_exec:nnn #1#2#3
+  {
+    \group_begin:
+      \bool_set_true:N \l__compounds_in_cnr_bool
+      \bool_set_false:N \l__compounds_call_refonly_bool
+      \str_set_eq:NN \l__compounds_call_link_str \l__compounds_link_mode_str
+      \seq_clear:N \l__compounds_call_comps_seq
+      \seq_clear:N \l__compounds_call_anns_seq
+      \tl_clear:N  \l_compounds_call_suffix_tl
+      \cs_if_exist:NT \l_compounds_call_lang_str
+        { \str_clear:N \l_compounds_call_lang_str }
+      \cs_if_exist:NT \l_compounds_call_siunitx_tl
+        { \tl_clear:N \l_compounds_call_siunitx_tl }
+
+      \int_compare:nNnT {#1} = { 1 }
+        {
+          \bool_set_true:N \l__compounds_local_nolink_bool
+          \bool_set_true:N \l__compounds_call_refonly_bool
+          \str_set:Nn \l__compounds_call_link_str { none }
+        }
+
+      \tl_if_blank:nF {#2}
+        { \keys_set:nn { compounds/call } {#2} }
+
+      \bool_if:NT \l__compounds_call_refonly_bool
+        { \bool_set_true:N \l__compounds_local_norecord_bool }
+
+      % Reject call-site suffixes (e.g. quantities) on multi-item ref-lists
+      \tl_if_empty:NF \l_compounds_call_suffix_tl
+        {
+          \int_compare:nNnT { \clist_count:n {#3} } > { 1 }
+            {
+              \msg_error:nnn { compounds } { suffix-multi-ref } {#3}
+              \tl_clear:N \l_compounds_call_suffix_tl
+            }
+        }
+
+      % Fast path for single-item ref-list (no comma)
+      \tl_if_in:nnTF {#3} { , }
+        {
+          \seq_clear:N \l__compounds_call_items_seq
+          \clist_map_inline:nn {#3}
+            {
+              \tl_if_blank:nF {##1}
+                {
+                  \compounds_id_resolve_call:nN {##1} \l__compounds_id_canon_str
+                  \__compounds_id_check_undeclared:V \l__compounds_id_canon_str
+                  \seq_put_right:NV \l__compounds_call_items_seq \l__compounds_id_canon_str
+                }
+            }
+          \__compounds_render_list:
+        }
+        {
+          \tl_if_blank:nF {#3}
+            {
+              \compounds_id_resolve_call:nN {#3} \l__compounds_id_canon_str
+              \__compounds_id_check_undeclared:V \l__compounds_id_canon_str
+              \__compounds_render_single:V \l__compounds_id_canon_str
+            }
+        }
+
+      % Generic post-render suffix slot (populated by opt-in modules such as quantities)
+      \tl_if_empty:NF \l_compounds_call_suffix_tl
+        {
+          \c_space_tl
+          \l_compounds_call_suffix_open_tl
+          \l_compounds_call_suffix_tl
+          \l_compounds_call_suffix_close_tl
+        }
+    \group_end:
+  }
+
+\NewDocumentCommand \cnr { s O{} m }
+  { \__compounds_cnr_exec:nnn { \IfBooleanTF {#1} { 1 } { 0 } } {#2} {#3} }
+
+\compounds_case_protect_cmd:NN \cnr \__compounds_cnr_exec:nnn
+
+\endinput

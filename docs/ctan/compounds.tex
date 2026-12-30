@@ -1,0 +1,263 @@
+\documentclass[a4paper,10pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+\emergencystretch=3em
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  frame=single,
+  breaklines=true,
+  columns=fullflexible,
+}
+
+\title{%
+  The \texttt{compounds} Package\\
+  \large Composable Chemical Compound Numbering, Metadata, Quantities, and Overviews
+}
+\author{compounds package authors}
+\date{2026-12-22 \quad v0.1.0}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\section{Overview}
+
+\texttt{compounds} is a modular \LaTeX3 (\texttt{expl3}) package for chemical compound numbering, cross-referencing, multilingual metadata, inline reagent quantities, and hierarchical compound overviews.
+It supports \texttt{pdfLaTeX}, \texttt{XeLaTeX}, and \texttt{LuaLaTeX} on \LaTeX2e{} \texttt{2023-11-01} or newer (TeX Live 2024+).
+
+Core numbering (\texttt{compounds.sty}) is always loaded and has zero external package dependencies.
+Optional capabilities are opt-in modules with no \texttt{all} shortcut:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Module & Purpose & Extra Dependencies \\
+\midrule
+\texttt{export-json} & Export \texttt{<jobname>.compounds.json} manifest & None \\
+\texttt{loader-bib} & Cross-engine non-regex \texttt{expl3} \texttt{.bib} loader & None \\
+\texttt{loader-toml} & \texttt{LuaLaTeX}-only TOML loader \& pruned \texttt{.bib} freeze & \texttt{LuaLaTeX} \\
+\texttt{names} & Localized inline \verb|\cmpd|, \verb|\Cmpd|, \verb|\cname|, \verb|\Cname| & None \\
+\texttt{quantities} & Inline reagent quantities via \texttt{siunitx} v3 & \texttt{siunitx} v3 \\
+\texttt{overview-list} & Hierarchical tree aggregator \& list/KOMA overview & None \\
+\texttt{overview-tabularray} & \texttt{longtblr} overview with multi-column fallback & \texttt{tabularray} 2024A+ \\
+\texttt{acronyms-acro} & Lazy database acronym bridge to \texttt{acro} v3 & \texttt{acro} v3 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Modules can be loaded either via package options or idempotently in the preamble using
+\texttt{\textbackslash usecompoundsmodule\{<clist>\}}:
+\begin{lstlisting}[language={[LaTeX]TeX}]
+\usepackage[loader-bib,names,quantities,overview-tabularray]{compounds}
+% or equivalently:
+\usepackage{compounds}
+\usecompoundsmodule{loader-bib,names,quantities,overview-tabularray}
+\end{lstlisting}
+
+\section{Core Numbering, Slots, and Hybrid Grammar}
+
+\subsection{Public Commands}
+\begin{itemize}
+  \item \verb|\cnr*[<opts>]{<ref-list>}|: Typesets bare compound labels (with range compression for consecutive ascending non-static sub-labels of length $\ge$ \texttt{core/min-range-length}, default 3).
+The starred form \verb|\cnr*| is shorthand for \verb|[ref-only, link=none]|.
+  \item \verb|\cnrinit[<opts>]{<ref-list>}|: Pre-allocates compound numbers in either the preamble or document body without typesetting output or claiming PDF anchors.
+  \item \verb|\cnrreset[<opts>][<start-int>]| (body-only): Starts a new numbering epoch, such as \texttt{\textbackslash cnrreset[prefix=S]} for Supporting Information \textbf{S1}, \textbf{S2}.
+Issues \verb|\clearpage| by default (\texttt{clearpage=true|false}) so floats do not cross epoch boundaries.
+Pass \verb|\cnrreset[][5]| to set \texttt{<start-int>} without options.
+  \item \verb|\cnrplain{<single-ref>}|: Expandable plain-text accessor reading from the in-memory PDF-string cache.
+  \item \verb|\cmpdsetup{<key=val>}|: Unified \texttt{l3keys} configuration command across core and loaded modules.
+\end{itemize}
+
+\subsection{Positional Slot Engine \& Declarations}
+Every compound label is composed from six positional slots: \texttt{pre-prefix}, \texttt{main}, \texttt{sub}, \texttt{post-sup}, \texttt{post-sub}, and \texttt{post-suffix}.
+Built-in default roles are \texttt{counterion} (\texttt{post-sup}, priority 10), \texttt{ligand} (\texttt{post-sup}, priority 20), \texttt{substituent} (\texttt{post-sub}, priority 10), and \texttt{annotation} (\texttt{pre-prefix}, priority 50, separator \texttt{-}).
+
+\begin{lstlisting}[language={[LaTeX]TeX}]
+\DeclareCompoundSlotRole{ox}{slot=post-sup, priority=5, unique=true}
+\DeclareCompoundComponent{BArF4}{
+  role = counterion,
+  display = {BAr\textsuperscript{F}\textsubscript{4}},
+  pdfstring = {BArF4},
+}
+\DeclareCompoundAnnotation{rac}{display=\textit{rac}, pdfstring=rac}
+\DeclareCompoundAlias{catrac}{cat.b+counterion:BArF4@rac}
+\end{lstlisting}
+
+\subsection{Hybrid Path/KV Reference Syntax}
+Each item in \verb|<ref-list>| follows \verb|<main>[.<sub>][+[role:]key...][@ann...]|, or a preamble alias.
+List-wide modifiers may also be passed in \verb|[<opts>]|, such as
+\texttt{\textbackslash cnr[counterion=BArF4]\{cat.a, cat.b, cat.c\}}.
+Unqualified \verb|+key| auto-resolves if unique across roles and raises an ambiguity error otherwise.
+
+\textbf{Headings and Moving Arguments:} \verb|\cnr|, \verb|\cmpd|, \verb|\Cmpd|, \verb|\cname|, and \verb|\Cname| are protected against \verb|\MakeUppercase| headers, TOC/LOF/LOT replays, and \texttt{hyperref} PDF bookmarks.
+When a heading reference contains \verb|+|, \verb|@|, or \verb|[<opts>]|, define a preamble alias via \verb|\DeclareCompoundAlias| and use the alias inside the heading for clean bookmark expansion.
+
+\subsection{Deferred \texttt{.aux} Shipout Model}
+All body occurrences emit deferred \verb|\protected@write\@auxout| records, so trial measuring passes in \texttt{tabularray}, \texttt{amsmath}, \texttt{tabularx}, and \texttt{caption} never double-count compounds or claim duplicate PDF targets.
+Floating figures and tables receive numbers in printed page order.
+Compile with \texttt{latexmk} (2--3 passes) until convergence.
+
+\section{Chemical Databases (\texttt{loader-bib} and \texttt{loader-toml})}
+
+Visual slot keys (\texttt{slot}, \texttt{priority}, \texttt{separator}, \texttt{display}, \texttt{label}, \texttt{position}) are forbidden inside chemical databases; keep all visual formatting in the \LaTeX{} preamble.
+Modified variant keys in data files must use explicit \texttt{role:key} syntax (never preamble aliases).
+
+\subsection{\texttt{.bib} Format (\texttt{loader-bib})}
+\begin{lstlisting}
+@compound{benz,
+  name = {benzene},
+  name-de = {Benzol},
+  name-cap = {Benzene},
+  acronym = {PhH},
+  formula = {C6H6},
+  mw = 78.11,
+  cas = {71-43-2},
+  smiles = {c1ccccc1},
+}
+\end{lstlisting}
+Queue files in the preamble with \verb|\LoadCompoundsBib{compounds.bib}|.
+Verbatim identifier fields (\texttt{smiles}, \texttt{inchi}, \texttt{inchikey}, \texttt{cas}, \texttt{ghs}) are never \TeX{}-tokenized, so characters such as \verb|#|, \verb|%| (e.g., \texttt{C\%10CCCCC\%10}), \verb|\|, \verb|@|, and \verb|$| load safely.
+Structural \verb|"..."|, \verb|@string|, and \verb|#| concatenation outside braces are rejected with file, line, entry, and field diagnostics.
+
+\subsection{TOML Subset \& Pruned \texttt{.bib} Freeze (\texttt{loader-toml})}
+Under \texttt{LuaLaTeX}, \verb|\LoadCompoundsToml{compounds.toml}| reads a \texttt{.bib}-equivalent TOML subset via a read-only \texttt{kpse}-checked Lua module:
+%
+\begin{lstlisting}
+[compounds."cat.b+counterion:BArF4@rac"]
+name = { default = "racemic BArF4 salt", de = "racemisches BArF4-Salz" }
+smiles = 'C%10CCCCC%10#N.[C@H]\(F)/$Cl'
+mw = 950.12
+\end{lstlisting}
+%
+To compile the same manuscript on a \texttt{pdfLaTeX} submission server:
+%
+\begin{enumerate}
+  \item Compile locally with \texttt{LuaLaTeX} and \verb|\cmpdsetup{loader-toml/freeze-data=true}| to export a pruned \texttt{<jobname>.compounds.bib}.
+  \item In the \texttt{pdfLaTeX} manuscript, replace \texttt{loader-toml} with \texttt{loader-bib} and call \texttt{\textbackslash LoadCompoundsBib\{\allowbreak<jobname>.compounds.bib\}}.
+\end{enumerate}
+
+\section{Inline Names (\texttt{names}) and Quantities (\texttt{quantities})}
+
+\subsection{Localized Naming}
+\begin{itemize}
+  \item \verb|\cmpd{benz}| $\to$ benzene (\textbf{1}); \verb|\Cmpd{tbu}| $\to$ \textit{tert}-Butyl chloride (\textbf{2}) using locked-bucket \texttt{name-cap} lookup or locale-aware titlecasing.
+  \item \verb|\cname{benz}| / \verb|\Cname{benz}|: read-only name (never assigns a compound number; wraps text in a clickable link when an anchor exists).
+  \item \verb+style = full | acronym | formula+ (valid on \verb|\cmpd|/\verb|\cname|; rejected on \verb|\cnr|).
+Configure formula rendering with \verb|\cmpdsetup{names/formula-cmd=\ch}| or \verb|\ce|.
+  \item Language resolution order: call-site \verb|[lang=<bcp>]| $\to$ \texttt{names/lang} $\to$ exact active \texttt{babel} or \texttt{polyglossia} BCP-47 tag $\to$ primary language $\to$ \verb|\languagename| (if \verb|\BCPdata| is empty/\texttt{und}) $\to$ bare default \texttt{name}.
+\end{itemize}
+
+\subsection{Reagent Quantities (\texttt{siunitx} v3)}
+Module \texttt{quantities} extends the option list of \verb|\cnr|, \verb|\cmpd|, and \verb|\cname| (independent of \texttt{names}, avoiding \verb|\qty| collisions with \texttt{physics}):
+\begin{itemize}
+  \item \textbf{Dimensioned keys} (\texttt{mass}, \texttt{volume}, \texttt{amount}, \texttt{concentration}): require strictly 2 braced groups \verb|{val}{unit}| or 3 braced groups \verb|{min}{max}{unit}|.
+  \item \textbf{Fixed-unit keys} (\texttt{equiv}, \texttt{yield}, \texttt{purity}, \texttt{fraction}): accept a scalar (brace comma decimals: \verb|equiv={1,5}|) or strictly 2 braced groups \verb|{min}{max}|.
+Switch fraction units locally via \verb|\cmpdsetup{quantities/fraction-unit=...}| (\texttt{mol\%}, \texttt{wt\%}, or \texttt{\%}).
+  \item \textbf{Scoped \texttt{siunitx} rounding:} Use \texttt{quantities/\allowbreak siunitx} for dimensioned keys (such as \texttt{round-mode=\allowbreak figures}, \texttt{round-precision=3}, \texttt{prefix-mode=\allowbreak combine-exponent}, \texttt{exponent-mode=\allowbreak engineering}), \texttt{quantities/\allowbreak fixed-siunitx} for fixed-unit keys, \texttt{quantities/\allowbreak <key>-siunitx} for per-key overrides, and call-site \verb|[siunitx={...}]| for local opt-outs.
+\end{itemize}
+
+\section{Compound Overviews (\texttt{overview-list} \& \texttt{overview-tabularray})}
+
+Call \verb|\printcompoundsoverview[<opts>]| anywhere in the document (including front matter; it executes inside the \texttt{no-record} gate).
+
+\begin{center}
+\small
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.5cm}@{}}
+\toprule
+Call-site Option & Values & Default & Behavior \\
+\midrule
+\texttt{backend} & \texttt{auto} \textbar{} \texttt{list} \textbar{} \texttt{tabularray} & \texttt{auto} & Uses \texttt{tabularray} if loaded (falling back to \texttt{list} in multi-column layouts); explicit \texttt{tabularray} errors if unavailable or multi-column. \\
+\texttt{phantom-parents} & \texttt{conditional} \textbar{} \texttt{omit} \textbar{} \texttt{always} & \texttt{conditional} & Controls unprinted parent wrapper rows: emit for 2+ children (\texttt{conditional}), never (\texttt{omit}), or always (\texttt{always}). \\
+\texttt{include-unprinted} & \texttt{true} \textbar{} \texttt{false} & \texttt{false} & Include compounds initialized via \verb|\cnrinit| that were never printed in the body. \\
+\texttt{columns} & subset of \texttt{label}, \texttt{name}, \texttt{formula}, \texttt{mw}, \texttt{cas}, \texttt{page} & \texttt{label,name,} \texttt{formula,page} & Column selection and order for \texttt{tabularray} (defaults to \texttt{label,page} without a registry; ignored with a warning by \texttt{list}). \\
+\texttt{title} & TeX token list (\texttt{\{\}} suppresses heading) & \texttt{List of Compounds} & Heading text emitted before the overview. \\
+\texttt{heading} & \texttt{auto} \textbar{} \texttt{none} \textbar{} \texttt{<cmd>} & \texttt{auto} & Heading command: automatic class/KOMA selection (\texttt{auto}), suppressed (\texttt{none}), or any 1-arg command including starred variants (e.g., \verb|\section|, \verb|\section*|, \verb|\subsection|, \verb|\addsec|). \\
+\texttt{label} & LaTeX label key & \textit{(none)} & Emits \verb|\label{<key>}| at the overview heading (inserting \verb|\phantomsection| for unnumbered/suppressed headings when \texttt{hyperref} is loaded) so \verb|\ref|, \verb|\pageref|, \verb|\nameref|, and \verb|\hyperref| target the start of the overview. \\
+\texttt{pages} & \texttt{all} \textbar{} \texttt{first} & \texttt{all} & Lists all unique pages where each compound appears (compressing 3+ consecutive numeric pages to \texttt{a--b}) or only its first printed page; every page number is hyperlinked when \texttt{hyperref} is active. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Document-wide defaults can be configured via \verb|\cmpdsetup|:
+\begin{itemize}
+  \item \texttt{overview/backend}, \texttt{overview/phantom-parents}, and \texttt{overview/include-unprinted};
+  \item \texttt{overview/heading} (default \texttt{auto}) and \texttt{overview/pages} (default \texttt{all});
+  \item \texttt{overview/columns} and \texttt{overview/row-warn-limit} (default \texttt{400}, \texttt{overview-tabularray} only).
+\end{itemize}
+
+\begin{lstlisting}[language={[LaTeX]TeX}]
+\printcompoundsoverview[
+  backend         = tabularray,
+  phantom-parents = conditional,
+  columns         = {label,name,formula,mw,cas,page},
+  heading         = \subsection*,
+  title           = {Overview of Compounds},
+  label           = sec:compounds,
+]
+\end{lstlisting}
+
+With \texttt{heading=auto} (the default), the heading level is selected automatically without generating a sidecar file: on KOMA-Script classes (\texttt{scrbook}, \texttt{scrreprt}, \texttt{scrartcl}), \texttt{listof=numbered} emits \verb|\chapter| or \verb|\section|, \texttt{listof=totoc} emits \verb|\addchap| or \verb|\addsec|, and the default emits \verb|\addchap*| or \verb|\addsec*|; on standard classes, \verb|\chapter*| (if defined) or \verb|\section*| is used.
+Passing any sectioning macro (such as \verb|\section|, \verb|\subsection*|, \verb|\addsec|, or a custom 1-argument macro) invokes \verb|<cmd>{<title>}|; pass \texttt{heading=none} (or \texttt{title=\{\}}) to suppress the heading completely when supplying a manual heading (e.g., with a short TOC entry).
+Always use the call-site \texttt{label} option (rather than placing \verb|\label| after \verb|\printcompoundsoverview|) because \verb|\printcompoundsoverview| runs in a local group and multi-page overviews would otherwise attach a trailing \verb|\label| to the last page.
+
+In \texttt{twocolumn} (\texttt{elsarticle}, \texttt{revtex4-2}) or \texttt{multicol} layouts, \texttt{backend=auto} falls back automatically to \texttt{overview-list} with a warning, while explicit \texttt{backend=tabularray} reports an error recommending \texttt{backend=list}, \verb|\onecolumn|, or \verb|\onecolumngrid|.
+
+\section{Database Acronym Bridge (\texttt{acronyms-acro})}
+
+The opt-in \texttt{acronyms-acro} module bridges database entries that define \texttt{acronym} (or \texttt{acronym-<lang>}) directly into \texttt{acro} v3 for a unified List of Abbreviations via \verb|\printacronyms|.
+Load \texttt{acro} (v3 or newer; \texttt{[=v2]} is rejected) explicitly in the preamble---in either order relative to \texttt{compounds}---because \texttt{compounds} never calls \verb|\RequirePackage{acro}| or \verb|\acsetup| on your behalf.
+Standalone use without \texttt{names} is supported; when \texttt{names} is also loaded, \verb|\cname[style=acronym]{<id>}| and \verb|\cmpd[style=acronym]{<id>}| always emit the short form while marking the acronym as used in \texttt{acro} (even under \texttt{use-only-first=true}), whereas full-name calls (\verb|\cname{<id>}|) leave it unused.
+
+\subsection{Configuration and Database Fields}
+All \texttt{acronyms/*} options (and \texttt{registry/parent-fallback} when combined with \texttt{acronyms-acro}) are preamble-only:
+\begin{itemize}
+  \item \texttt{acronyms/id-prefix} (default empty): Prefix prepended to bridged \texttt{acro} IDs (e.g., \texttt{chem-} yields \verb|\ac{chem-dcm}|).
+  \item \texttt{acronyms/foreign-lang} (default empty): Optional secondary BCP-47 language tag (e.g., \texttt{en}) appended to \verb|\printacronyms| entries as \texttt{<long-local>} \texttt{(<label> <long-foreign>[, <short-foreign>])} whenever the active language differs, the localized and foreign names differ case-insensitively, and a foreign name exists (omitting \texttt{<short-foreign>} when it matches the local short form).
+  \item \texttt{acronyms/foreign-label} (default auto-mapped: \texttt{en} $\to$ \texttt{engl.}, \texttt{de} $\to$ \texttt{dt.}, \texttt{fr} $\to$ \texttt{frz.}, \texttt{es} $\to$ \texttt{span.}, otherwise the tag): Custom label before \texttt{<long-foreign>}; pass \texttt{acronyms/foreign-label=\{\}} to omit the label.
+  \item \texttt{acronyms/tag} (default \texttt{chem}): Default \texttt{acro} tag applied to all bridged entries (empty disables).
+\end{itemize}
+
+Database entries accept four optional metadata fields alongside \texttt{acronym}/\texttt{acronym-<lang>}:
+\begin{itemize}
+  \item \texttt{acronym-id}: Explicit local \texttt{acro} ID (still prefixed by \texttt{acronyms/id-prefix}; restricted to ASCII \texttt{A--Z}, \texttt{a--z}, \texttt{0--9}, \texttt{-}, \texttt{\_}, \texttt{:}, \texttt{.}).
+Default IDs sanitize \texttt{+}, \texttt{@}, and \texttt{:} in composite keys to \texttt{-}.
+  \item \texttt{acronym-sort}: Plain-text sort key for \texttt{acro}'s \texttt{sort} and \texttt{index-sort} (recommended when \texttt{acronym} contains \verb|\ch{...}| or formatting macros).
+  \item \texttt{acronym-pdfstring}: Plain-text string for \texttt{hyperref} PDF bookmarks and \texttt{short-acc}.
+  \item \texttt{acronym-tag}: Comma-separated extra \texttt{acro} tags merged with \texttt{acronyms/tag} (such as \texttt{solvent,polar}).
+\end{itemize}
+
+\begin{lstlisting}[language={[LaTeX]TeX}]
+\usepackage[english,ngerman]{babel}
+\usepackage{acro}
+\usepackage[loader-bib,names,acronyms-acro]{compounds}
+\cmpdsetup{
+  acronyms/foreign-lang = en,
+  acronyms/tag          = chem,
+}
+\LoadCompoundsBib{compounds.bib}
+\end{lstlisting}
+
+\subsection{Bilingual Lists, Lazy Scaling, and Edge Cases}
+\begin{itemize}
+  \item \textbf{Dynamic language and \texttt{\textbackslash printacronyms}:} Bridged \texttt{short}, \texttt{long}, \texttt{sort}, \texttt{pdfstring}, and \texttt{list} properties resolve dynamically against the active \texttt{babel}/\texttt{polyglossia} language.
+Wrap \verb|\printacronyms| in \verb|\selectlanguage{<lang>}| (or an \texttt{otherlanguage} environment) to print the list in a specific language.
+  \item \textbf{Lazy $O(K)$ materialization:} Only database entries actually referenced in the document are declared in \texttt{acro}.
+Consequently, \texttt{acro}'s \texttt{display=all} and \texttt{add=<tag>} list options include only used/materialized bridged entries (plus any manual \verb|\DeclareAcronym| entries); to force a specific unused database entry into the list, call \verb|\acuse{<id>}|, and use \texttt{include=<tag>} / \texttt{exclude=<tag>} to filter used bridged entries.
+Unused database keys never collide with manual \verb|\DeclareAcronym| declarations.
+  \item \textbf{Context gating and \texttt{tabularray}:} Trial measuring passes in \texttt{amsmath} (\verb|\ifmeasuring@|) and \texttt{tabularray}, running headers, TOCs, \verb|\cname*|/\texttt{[ref-only]}, and \verb|\printcompoundsoverview| suppress usage recording and duplicate links for both \verb|\cname[style=acronym]| and bridged \verb|\ac| calls.
+For \texttt{tabularray} tables containing \verb|\ac| or \verb|\cname[style=acronym]|, load \texttt{\textbackslash UseTblrLibrary\{\allowbreak varwidth\}} with \texttt{measure=vstore} (or fixed-width \texttt{X} columns, or \texttt{\textbackslash UseTblrLibrary\{\allowbreak hook\}} with \texttt{before-measure}) so \texttt{tabularray} marks its trial pass.
+  \item \textbf{Bilingual abstracts, shorthands, and accessibility:} First-use tracking is global across languages; insert \verb|\acresetall| between separate German and English abstracts if you want first-use expansions in both.
+Note that \verb|\acuseall| affects only already-materialized entries; avoid active \texttt{babel} shorthands inside database \texttt{name}/\texttt{acronym} fields (use standard \LaTeX{} accents/macros); \texttt{accsupp} \texttt{list-acc} maps to the plain localized long form without the parenthesized foreign gloss; and inside \verb|\MakeUppercase| running headers, prefer \verb|\ac|/\verb|\acs| or \verb|\cname[style=acronym]| over manually uppercased arguments.
+\end{itemize}
+
+\section{Migration Notes (\texttt{chemnum} / \texttt{chemmacros})}
+
+Because \texttt{compounds} defines \verb|\cmpdsetup| in core (and \verb|\cmpd| in \texttt{names}), it installs a bidirectional load-time conflict guard against \texttt{chemnum}.
+Note that \texttt{chemmacros} v6 unconditionally loads \texttt{chemnum} internally, so it cannot be combined with \texttt{compounds}; standalone formula packages \texttt{chemformula} (\verb|\ch|) and \texttt{mhchem} (\verb|\ce|) coexist cleanly in any load order.
+
+\end{document}

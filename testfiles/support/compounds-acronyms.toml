@@ -1,0 +1,38 @@
+# TOML fixture for Milestone 5 (acronyms-acro + freeze-data=true)
+
+[compounds.dcm]
+name = { default = "dichloromethane", de = "Dichlormethan" }
+acronym = "DCM"
+acronym-tag = "solvent,polar"
+
+[compounds.dmf]
+name = { default = '\textit{N},\textit{N}-dimethylformamide', de = '\textit{N},\textit{N}-Dimethylformamid' }
+name-cap = '\textit{N},\textit{N}-Dimethylformamide'
+acronym = "DMF"
+
+[compounds.nabh4]
+name = { default = "sodium borohydride", de = "Natriumborhydrid" }
+acronym = '\ch{NaBH4}'
+acronym-sort = "NaBH4"
+acronym-pdfstring = "NaBH4"
+acronym-tag = "reagent"
+
+[compounds."tellurazole.Me+counterion:OTf"]
+name = { default = "methyl tellurazole triflate", de = "Methyltellurazoltriflat" }
+acronym = "Tel-Me-OTf"
+acronym-id = "tel-otf"
+
+[compounds.cat]
+name = { default = "palladium catalyst", de = "Palladiumkatalysator" }
+acronym = "PdCat"
+
+[compounds."cat.a"]
+acronym = "PdCat-a"
+
+[compounds.ms]
+name = { default = "molecular sieves", de = "Molsieb" }
+acronym = "MS"
+
+[compounds.unused_chem]
+name = { default = "unused reagent", de = "unbenutztes Reagenz" }
+acronym = "UNU"

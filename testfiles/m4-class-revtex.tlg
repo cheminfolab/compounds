@@ -1,0 +1,14 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== REVTEX4-2 TWOCOLUMN + PHYSICS ===
+Package compounds Warning: Multi-column layout detected; 'longtblr' is not supported in multi-column mode. Falling back automatically to 'overview-list' (backend=auto).
+! Package compounds Error: Overview 'backend=tabularray' cannot run in multi-column mode. Switch to 'backend=list', or wrap the overview in \onecolumn (or \onecolumngrid in revtex4-2).
+Type <return> to continue.
+ ...                                              
+l. ......undsoverview[backend=tabularray, title={}]
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+BENZ=1
+TBU=2
+PHYSICS-QTY=PRESENT

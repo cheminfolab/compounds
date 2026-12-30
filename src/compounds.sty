@@ -1,0 +1,315 @@
+% compounds.sty — Composable chemical compound numbering and cross-referencing
+\NeedsTeXFormat{LaTeX2e}[2023-11-01]
+\ProvidesExplPackage{compounds}{2026-12-22}{0.1.0}
+  {Composable chemical compound numbering and cross-referencing}
+
+% -----------------------------------------------------------------------------
+% Shared variants & lifecycle flags
+% -----------------------------------------------------------------------------
+
+\cs_generate_variant:Nn \str_set:Nn { Ne }
+\cs_generate_variant:Nn \str_gset:Nn { ce }
+\cs_generate_variant:Nn \str_if_eq:nnTF { VnTF , VVTF , eVTF , eeTF }
+\cs_generate_variant:Nn \str_compare:nNnTF { eNeTF }
+\cs_generate_variant:Nn \tl_set:Nn { Ne }
+\cs_generate_variant:Nn \tl_gset:Nn { ce }
+\cs_generate_variant:Nn \seq_set_split:Nnn { NnV , Nne }
+\cs_generate_variant:Nn \seq_put_right:Nn { Ne , NV }
+\cs_generate_variant:Nn \seq_gput_right:Nn { Ne , NV , ce , cV }
+\cs_generate_variant:Nn \seq_if_in:NnTF { NVTF , NeTF }
+\cs_generate_variant:Nn \clist_gput_right:Nn { ce }
+\cs_generate_variant:Nn \keys_if_exist:nnTF { nVTF , neTF }
+\cs_generate_variant:Nn \msg_error:nnn { nnV , nne }
+\cs_generate_variant:Nn \msg_error:nnnn { nnVV , nnee , nneV }
+\cs_generate_variant:Nn \msg_warning:nnn { nnV , nne }
+\cs_generate_variant:Nn \file_input:n { e }
+
+\bool_new:N \g__compounds_in_document_bool
+\AddToHook { begindocument / before } [ compounds/state ]
+  { \bool_gset_true:N \g__compounds_in_document_bool }
+
+% -----------------------------------------------------------------------------
+% Core messages
+% -----------------------------------------------------------------------------
+
+\msg_new:nnn { compounds } { chemnum-conflict }
+  {
+    Package~'compounds'~defines~\token_to_str:N \cmpdsetup\c_space_tl
+    (and~\token_to_str:N \cmpd\c_space_tl in~module~'names')~and~cannot~be~
+    loaded~together~with~the~'chemnum'~package.
+  }
+
+\IfPackageLoadedTF { chemnum }
+  { \msg_error:nn { compounds } { chemnum-conflict } }
+  {
+    \AddToHook { package / chemnum / before } [ compounds/core ]
+      { \msg_error:nn { compounds } { chemnum-conflict } }
+  }
+
+\msg_new:nnn { compounds } { unknown-module }
+  {
+    Unknown~compounds~module~'#1'.~
+    Valid~modules:~acronyms-acro,~export-json,~loader-bib,~loader-toml,~names,~
+    quantities,~overview-list,~overview-tabularray.
+  }
+
+\msg_new:nnn { compounds } { module-after-begindocument }
+  {
+    \token_to_str:N \usecompoundsmodule\c_space_tl may~only~be~used~in~the~preamble.
+  }
+
+\msg_new:nnn { compounds } { module-file-missing }
+  {
+    Module~'#1'~requires~file~'compounds-#1.def',~which~was~not~found.
+  }
+
+\msg_new:nnn { compounds } { preamble-only }
+  {
+    Command~'#1'~may~only~be~used~in~the~preamble.
+  }
+
+\msg_new:nnn { compounds } { body-only }
+  {
+    Command~'#1'~may~only~be~used~in~the~document~body.
+  }
+
+\msg_new:nnn { compounds } { invalid-identifier }
+  {
+    Invalid~#1~'#2':~only~ASCII~letters,~digits,~'_',~and~'-'~are~allowed.
+  }
+
+\msg_new:nnn { compounds } { invalid-ref }
+  {
+    Invalid~compound~reference~'#1':~#2.
+  }
+
+\msg_new:nnn { compounds } { alias-shadow }
+  {
+    Identifier~'#1'~cannot~be~used~as~both~an~alias~and~a~main~compound~ID.
+  }
+
+\msg_new:nnn { compounds } { alias-chain }
+  {
+    Alias~'#1'~cannot~target~another~alias~'#2'.
+  }
+
+\msg_new:nnn { compounds } { alias-duplicate }
+  {
+    Alias~'#1'~has~already~been~declared.
+  }
+
+\msg_new:nnn { compounds } { unknown-role }
+  {
+    Unknown~slot~role~'#1'.
+  }
+
+\msg_new:nnn { compounds } { unknown-component }
+  {
+    Unknown~component~'#1'~in~role~'#2'.
+  }
+
+\msg_new:nnn { compounds } { unknown-component-unqualified }
+  {
+    Unknown~component~key~'#1'.~Declare~it~with~\token_to_str:N \DeclareCompoundComponent.
+  }
+
+\msg_new:nnn { compounds } { ambiguous-component }
+  {
+    Component~key~'#1'~is~registered~in~multiple~roles~(#2).~
+    Disambiguate~with~'role:#1'.
+  }
+
+\msg_new:nnn { compounds } { unknown-annotation }
+  {
+    Unknown~annotation~key~'#1'.~Declare~it~with~\token_to_str:N \DeclareCompoundAnnotation.
+  }
+
+\msg_new:nnn { compounds } { unique-role-conflict }
+  {
+    Role~'#1'~is~declared~unique~and~cannot~accept~conflicting~values~('#2'~vs.~'#3').
+  }
+
+\msg_new:nnn { compounds } { call-key-collision }
+  {
+    Call-site~option~key~'#1'~is~already~registered~in~'compounds/call'.
+  }
+
+\msg_new:nnn { compounds } { invalid-role-slot }
+  {
+    Invalid~slot~'#1'~for~role~'#2'.~
+    Allowed~slots:~pre-prefix,~post-sup,~post-sub,~post-suffix.
+  }
+
+\msg_new:nnn { compounds } { undeclared-compound }
+  {
+    Compound~base~path~'#1'~was~not~declared~before~use~(core/undeclared=#2).
+  }
+
+\msg_new:nnn { compounds } { db-key-unqualified }
+  {
+    Database~key~'#1'~must~use~explicit~'role:key'~syntax~for~components~(found~'#2').
+  }
+
+\msg_new:nnn { compounds } { db-key-alias }
+  {
+    Database~key~'#1'~cannot~use~or~shadow~declared~alias~'#2'.
+  }
+
+\msg_new:nnn { compounds } { rerun }
+  {
+    Compound~labels~may~have~changed.~Rerun~to~get~cross-references~right.
+  }
+
+\msg_new:nnn { compounds } { suffix-multi-ref }
+  {
+    Call-site~quantities~or~suffixes~cannot~be~used~with~a~multi-item~
+    reference~list~('#1').
+  }
+
+% -----------------------------------------------------------------------------
+% Core configuration variables & \cmpdsetup
+% -----------------------------------------------------------------------------
+
+\str_new:N  \g__compounds_undeclared_str
+\str_gset:Nn \g__compounds_undeclared_str { auto }
+
+\int_new:N  \l__compounds_min_range_int
+\int_set:Nn \l__compounds_min_range_int { 3 }
+
+\str_new:N  \l__compounds_link_mode_str
+\str_set:Nn \l__compounds_link_mode_str { exact }
+
+\tl_new:N   \g__compounds_main_prefix_tl
+\str_new:N  \l__compounds_main_format_str
+\str_set:Nn \l__compounds_main_format_str { arabic }
+
+\str_new:N  \l__compounds_sub_format_str
+\str_set:Nn \l__compounds_sub_format_str { alph }
+
+\tl_new:N   \l__compounds_label_font_tl
+\tl_set:Nn  \l__compounds_label_font_tl { \bfseries }
+
+\str_new:N  \g__compounds_annotation_slot_str
+\str_gset:Nn \g__compounds_annotation_slot_str { pre-prefix }
+
+\tl_new:N   \l__compounds_list_sep_tl
+\tl_set:Nn  \l__compounds_list_sep_tl { ,~ }
+
+\tl_new:N   \l__compounds_sub_list_sep_tl
+\tl_set:Nn  \l__compounds_sub_list_sep_tl { , }
+
+\tl_new:N   \l__compounds_range_sep_tl
+\tl_set:Nn  \l__compounds_range_sep_tl { -- }
+
+\tl_new:N   \l__compounds_placeholder_tl
+\tl_set:Nn  \l__compounds_placeholder_tl { ?? }
+
+% Generic post-render suffix slot SPI (decoupled from downstream modules)
+\tl_new:N   \l_compounds_call_suffix_tl
+\tl_new:N   \l_compounds_call_suffix_sep_tl
+\tl_set:Nn  \l_compounds_call_suffix_sep_tl { ,~ }
+\tl_new:N   \l_compounds_call_suffix_open_tl
+\tl_set:Nn  \l_compounds_call_suffix_open_tl { ( }
+\tl_new:N   \l_compounds_call_suffix_close_tl
+\tl_set:Nn  \l_compounds_call_suffix_close_tl { ) }
+
+\cs_new_protected:Npn \compounds_call_suffix_set:n #1
+  { \tl_set:Nn \l_compounds_call_suffix_tl {#1} }
+
+\keys_define:nn { compounds }
+  {
+    core/undeclared .choices:nn = { auto , warn , strict }
+      { \str_gset:Ne \g__compounds_undeclared_str { \l_keys_choice_tl } } ,
+    core/min-range-length .code:n =
+      {
+        \int_compare:nNnTF {#1} < { 2 }
+          { \int_set:Nn \l__compounds_min_range_int { 2 } }
+          { \int_set:Nn \l__compounds_min_range_int {#1} }
+      } ,
+    core/link .choices:nn = { exact , sub , main , none }
+      { \str_set:Ne \l__compounds_link_mode_str { \l_keys_choice_tl } } ,
+    format/main-prefix .tl_gset:N = \g__compounds_main_prefix_tl ,
+    format/main-format .choices:nn = { arabic , roman , Roman , alph , Alph }
+      { \str_set:Ne \l__compounds_main_format_str { \l_keys_choice_tl } } ,
+    format/sub-format .choices:nn = { alph , Alph , arabic , roman }
+      { \str_set:Ne \l__compounds_sub_format_str { \l_keys_choice_tl } } ,
+    format/label-font .tl_set:N = \l__compounds_label_font_tl ,
+    format/annotation-slot .choices:nn = { pre-prefix , post-suffix }
+      { \str_gset:Ne \g__compounds_annotation_slot_str { \l_keys_choice_tl } } ,
+    format/list-sep .tl_set:N = \l__compounds_list_sep_tl ,
+    format/sub-list-sep .tl_set:N = \l__compounds_sub_list_sep_tl ,
+    format/range-sep .tl_set:N = \l__compounds_range_sep_tl ,
+    format/placeholder .tl_set:N = \l__compounds_placeholder_tl ,
+  }
+
+\DeclareDocumentCommand \cmpdsetup { m }
+  { \keys_set:nn { compounds } {#1} }
+
+% -----------------------------------------------------------------------------
+% Idempotent opt-in module loader (no `all` shortcut)
+% -----------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__compounds_load_module_file:n #1
+  {
+    \cs_if_exist:cF { g__compounds_mod_ #1 _loaded_bool }
+      {
+        \file_if_exist:nTF { compounds- #1 .def }
+          {
+            \bool_new:c { g__compounds_mod_ #1 _loaded_bool }
+            \bool_gset_true:c { g__compounds_mod_ #1 _loaded_bool }
+            \file_input:n { compounds- #1 .def }
+          }
+          { \msg_error:nnn { compounds } { module-file-missing } {#1} }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_load_optin_module:n #1
+  {
+    \str_set:Ne \l_tmpa_str { \tl_trim_spaces:e { \tl_to_str:n {#1} } }
+    \str_case:VnF \l_tmpa_str
+      {
+        { acronyms-acro }       { \__compounds_load_module_file:n { acronyms-acro } }
+        { export-json }         { \__compounds_load_module_file:n { export-json } }
+        { loader-bib }          { \__compounds_load_module_file:n { loader-bib } }
+        { loader-toml }         { \__compounds_load_module_file:n { loader-toml } }
+        { names }               { \__compounds_load_module_file:n { names } }
+        { quantities }          { \__compounds_load_module_file:n { quantities } }
+        { overview-list }       { \__compounds_load_module_file:n { overview-list } }
+        { overview-tabularray } { \__compounds_load_module_file:n { overview-tabularray } }
+      }
+      { \msg_error:nnV { compounds } { unknown-module } \l_tmpa_str }
+  }
+
+\NewDocumentCommand \usecompoundsmodule { m }
+  {
+    \bool_if:NTF \g__compounds_in_document_bool
+      { \msg_error:nn { compounds } { module-after-begindocument } }
+      {
+        \clist_map_inline:nn {#1}
+          {
+            \tl_if_blank:nF {##1}
+              { \__compounds_load_optin_module:n {##1} }
+          }
+      }
+  }
+
+% -----------------------------------------------------------------------------
+% Load core sub-units and hyperref adapter before processing package options
+% -----------------------------------------------------------------------------
+
+\file_input:n { compounds-core-id.def }
+\file_input:n { compounds-core-slots.def }
+\file_input:n { compounds-core-state.def }
+\file_input:n { compounds-compat-hyperref.def }
+
+\cs_generate_variant:Nn \__compounds_load_optin_module:n { V }
+
+% Delegate package options directly to \usecompoundsmodule
+\keys_define:nn { compounds/pkg-opts }
+  {
+    unknown .code:n =
+      { \__compounds_load_optin_module:V \l_keys_key_str }
+  }
+\ProcessKeyOptions [ compounds/pkg-opts ]
+
+\endinput

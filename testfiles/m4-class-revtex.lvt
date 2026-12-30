@@ -1,0 +1,36 @@
+\input{regression-test.tex}
+\documentclass[aps,prl,twocolumn]{revtex4-2}
+\usepackage{physics}
+\usepackage[loader-bib,names,quantities,overview-tabularray]{compounds}
+
+\LoadCompoundsBib{compounds-sample.bib}
+
+\begin{document}
+\START
+\OMIT
+\section{Experimental}
+Reaction of \cmpd[mass={150}{\milli\gram}, equiv=1.0]{benz} gave \cmpd[yield=90]{tbu}.
+\TIMO
+
+\TYPE{=== REVTEX4-2 TWOCOLUMN + PHYSICS ===}
+% In twocolumn: auto falls back with warning; explicit tabularray errors mentioning \onecolumngrid
+\printcompoundsoverview[backend=auto, title={Auto Fallback}]
+\printcompoundsoverview[backend=tabularray, title={}]
+
+\OMIT
+\onecolumngrid
+% In \onecolumngrid: tabularray succeeds cleanly!
+\printcompoundsoverview[backend=tabularray, title={One-Column Overview}]
+\twocolumngrid
+\TIMO
+
+\ExplSyntaxOn
+\typeout{BENZ=\cnrplain{benz}}
+\typeout{TBU=\cnrplain{tbu}}
+\cs_if_exist:NTF \qty
+  { \typeout{PHYSICS-QTY=PRESENT} }
+  { \typeout{PHYSICS-QTY=ABSENT} }
+\ExplSyntaxOff
+
+\OMIT
+\end{document}

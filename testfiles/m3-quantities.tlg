@@ -1,0 +1,90 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== M3 QUANTITIES ASSERTIONS ===
+SUFFIX(order-me)=\__compounds_qty_emit_dim_single:nnn {mass}{150}{mg}, \__compounds_qty_emit_equiv_single:n {1.0}
+SUFFIX(order-em)=\__compounds_qty_emit_equiv_single:n {1.0}, \__compounds_qty_emit_dim_single:nnn {mass}{150}{mg}
+SUFFIX(range-dim)=\__compounds_qty_emit_dim_range:nnnn {mass}{-10}{-5}{\degreeCelsius }
+SUFFIX(comma-dec)=\__compounds_qty_emit_equiv_single:n {1,5}
+SUFFIX(fixed-rng)=\__compounds_qty_emit_yield_range:nn {80}{85}
+SUFFIX(symbolic)=\__compounds_qty_emit_dim_single:nnn {mass}{150}{\milli \gram }, \__compounds_qty_emit_dim_single:nnn {amount}{1.23(4)}{\milli \mole }
+SUFFIX(call-siunitx)=\__compounds_qty_emit_dim_single:nnn {mass}{1500}{\milli \gram }
+QTY-LANG(en)=en
+QTY-LANG(de)=de
+QTY-LANG(de-AT)=de
+QTY-LANG(fr)=fr
+QTY-LANG(es)=en
+PHYSICS-QTY=PRESENT
+PDF-CMPD-QTY=benzene (1)
+PDF-CNR-QTY=2
+=== M3 ERROR DIAGNOSTICS ===
+! Package compounds Error: Invalid argument '150' for quantity key 'mass': expected braced groups '{value}{unit}' or '{min}{max}{unit}' with no ungrouped tokens.
+Type <return> to continue.
+ ...                                              
+l. ...\cnr[mass=150]{benz}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Invalid argument '150' for quantity key 'mass': expected braced groups '{value}{unit}' or '{min}{max}{unit}' with no ungrouped tokens.
+Type <return> to continue.
+ ...                                              
+l. ...\cnr[mass={150}]{benz}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Invalid argument '{1}{2}{3}{mg}' for quantity key 'mass': expected strictly 2 or 3 braced groups '{value}{unit}' or '{min}{max}{unit}'.
+Type <return> to continue.
+ ...                                              
+l. ...\cnr[mass={1}{2}{3}{mg}]{benz}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Invalid argument '{150}{mg}extra' for quantity key 'mass': expected braced groups '{value}{unit}' or '{min}{max}{unit}' with no ungrouped tokens.
+Type <return> to continue.
+ ...                                              
+l. ...\cnr[mass={150}{mg}extra]{benz}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Invalid argument '{1}{2}{3}' for quantity key 'equiv': braced fixed-unit range must have strictly 2 braced groups '{min}{max}'.
+Type <return> to continue.
+ ...                                              
+l. ...\cnr[equiv={1}{2}{3}]{benz}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Invalid argument '{1}' for quantity key 'equiv': braced fixed-unit range must have strictly 2 braced groups '{min}{max}'.
+Type <return> to continue.
+ ...                                              
+l. ...\cnr[equiv={{1}}]{benz}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Call-site quantities or suffixes cannot be used with a multi-item reference list ('benz, cat').
+Type <return> to continue.
+ ...                                              
+l. ...\cnr[mass={150}{mg}]{benz, cat}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Call-site quantities or suffixes cannot be used with a multi-item reference list ('benz, cat').
+Type <return> to continue.
+ ...                                              
+l. ...\cmpd[equiv=1.0]{benz, cat}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Call-site quantities or suffixes cannot be used with a multi-item reference list ('benz, cat').
+Type <return> to continue.
+ ...                                              
+l. ...\cname[yield=85]{benz, cat}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Module 'quantities' requires 'siunitx' v... (....-..-.. or newer). Please update your TeX distribution before loading 'quantities'.
+Type <return> to continue.
+ ...                                              
+l. ...    { \typeout{SIUNITX-V2-GUARD=TRIGGERED} }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+SIUNITX-V2-GUARD=TRIGGERED

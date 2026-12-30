@@ -1,0 +1,14 @@
+\documentclass{article}
+\ExplSyntaxOn
+\NewDocumentCommand \benchref { m } { \textbf{1} }
+\ExplSyntaxOff
+\begin{document}
+\ExplSyntaxOn
+\int_step_inline:nn { 500 }
+  {
+    \int_step_inline:nn { 10 }
+      { \benchref { c#1 }~ }
+    \par
+  }
+\ExplSyntaxOff
+\end{document}

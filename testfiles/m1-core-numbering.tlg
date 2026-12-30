@@ -1,0 +1,24 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== M1 CORE ASSERTIONS ===
+preinit=1
+cat.a=2a
+cat.b=2b
+cat.c=2c
+mycat=rac-2b^{BArF4}
+vinit=5
+si1=S1
+si2=S2
+vskip=10.0pt
+canon-inline=cat|b|counterion=BArF4,ligand=PPh3|rac
+canon-kv=cat|b|counterion=BArF4,ligand=PPh3|rac
+canon-syntactic=cat|b|counterion=UnusedIon,ligand=UnusedLig|rac
+merged-plain=rac-2b^{PPh3,BArF4}_{Me}
+post-suffix-plain=2b^{BArF4}-rac
+Package compounds Warning: Call-site option key 'link' is already registered in 'compounds/call'.
+Package compounds Warning: Invalid slot 'main' for role 'badrole'. Allowed slots: pre-prefix, post-sup, post-sub, post-suffix.
+Package compounds Warning: Component key 'Cl' is registered in multiple roles (counterion, substituent). Disambiguate with 'role:Cl'.
+Package compounds Warning: Role 'ox' is declared unique and cannot accept conflicting values ('II' vs. 'III').
+Package compounds Warning: Unknown component key 'BArf4'. Declare it with \DeclareCompoundComponent.
+Package compounds Warning: Compound base path 'neverdeclared' was not declared before use (core/undeclared=strict).
+Package compounds Warning: Package 'compounds' defines \cmpdsetup (and \cmpd in module 'names') and cannot be loaded together with the 'chemnum' package.

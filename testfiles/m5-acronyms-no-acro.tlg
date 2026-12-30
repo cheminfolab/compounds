@@ -1,0 +1,12 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+! Package compounds Error: Module 'acronyms-acro' requires package 'acro' (v3), which was not loaded. Add '\usepackage{acro}' in the preamble. Deactivating acronym bridge (falling back to plain compounds output).
+Type <return> to continue.
+ ...                                              
+l. ...\begin{document}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== NO ACRO DEACTIVATION FALLBACK ===
+AC-ACTIVE=FALSE
+FALLBACK-DMF=DMF

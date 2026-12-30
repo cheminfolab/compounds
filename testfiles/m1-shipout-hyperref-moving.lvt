@@ -1,0 +1,117 @@
+\input{regression-test.tex}
+\documentclass{book}
+\usepackage{amsmath}
+\usepackage{caption}
+\usepackage{tabularx}
+\usepackage{tabularray}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{compounds}
+
+\DeclareCompoundComponent{BArF4}{
+  role = counterion,
+  display = {BAr\textsuperscript{F}\textsubscript{4}},
+  pdfstring = {BArF4},
+}
+\DeclareCompoundAlias{hdrcomp}{cat.b+BArF4}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\MakeUppercase{\leftmark}}
+\fancyhead[R]{\MakeUppercase{\cnr[counterion=BArF4]{cat.b}}}
+
+\begin{document}
+\START
+\OMIT
+
+\tableofcontents
+
+\chapter{Synthesis of \cnr{chapcomp}}
+\label{chap:test}
+\makeatletter
+\edef\chapHref{\@currentHref}
+\makeatother
+
+\section{Section with \cnr{seccomp} and \cnr{hdrcomp}}
+\label{sec:test}
+\makeatletter
+\edef\secHref{\@currentHref}
+\makeatother
+
+First body mention of \cnr{cat.b+BArF4} and range \cnr[counterion=BArF4]{rng.a, rng.b, rng.c}.
+Repeat mention of interior element \cnr{rng.b+BArF4}.
+
+% Trial measuring passes: tabularray, amsmath align, tabularx, caption
+\begin{tblr}{colspec={ll}}
+  Cell 1 & \cnr{tblrcomp} \\
+  Cell 2 & \cnr{tblrcomp} \\
+\end{tblr}
+
+\begin{align}
+  A &\to \cnr{aligncomp} \\
+  B &\to \cnr{aligncomp}
+\end{align}
+
+\begin{tabularx}{0.8\linewidth}{lX}
+  Row & \cnr{tabxcomp} \\
+\end{tabularx}
+
+\begin{figure}[htbp]
+  \centering
+  Figure body
+  \caption{Caption mentioning \cnr{capcomp}}
+  \label{fig:test}
+  \makeatletter
+  \xdef\capHref{\@currentHref}
+  \makeatother
+\end{figure}
+
+% Test \MakeUppercase with optional args and nested braces directly
+Upper test: \MakeUppercase{test \cnr[counterion={BArF4}]{cat.b} end}.
+
+% Phantom-parent upward link cascade test:
+% bare `phan` is never printed; `phan.a` IS printed; `phan.a+BArF4` is cited with link=sub and link=main
+\cnr{phan.a}, \cnr[link=sub]{phan.a+BArF4}, \cnr[link=main]{phan.a+BArF4}.
+
+\clearpage
+\TIMO
+
+\ExplSyntaxOn
+\TYPE { ===~M1~SHIPOUT~HYPERREF~MOVING~ASSERTIONS~=== }
+\TYPE { chapHref=\chapHref }
+\TYPE { secHref=\secHref }
+\TYPE { capHref=\capHref }
+\TYPE { chapcomp=\cnrplain{chapcomp} }
+\TYPE { seccomp=\cnrplain{seccomp} }
+\TYPE { hdrcomp=\cnrplain{hdrcomp} }
+\TYPE { tblrcomp=\cnrplain{tblrcomp} }
+\TYPE { aligncomp=\cnrplain{aligncomp} }
+\TYPE { tabxcomp=\cnrplain{tabxcomp} }
+\TYPE { capcomp=\cnrplain{capcomp} }
+
+% Verify trial boxes & TOC/headers did not double-count occurrences
+\clist_map_inline:nn
+  {
+    chapcomp||| ,
+    seccomp||| ,
+    cat|b|counterion=BArF4| ,
+    tblrcomp||| ,
+    aligncomp||| ,
+    tabxcomp||| ,
+    capcomp|||
+  }
+  {
+    \compounds_core_get_prop:nnNTF {#1} { used_count } \l_tmpa_tl
+      { \TYPE { count(#1)=\l_tmpa_tl } }
+      { \TYPE { count(#1)=MISSING } }
+  }
+
+% Verify phantom-parent upward link target resolution
+\__compounds_resolve_link_target:nnN { phan|a|counterion=BArF4| } { sub } \l_tmpa_str
+\TYPE { link-sub(phan.a+BArF4)=\l_tmpa_str }
+\__compounds_resolve_link_target:nnN { phan|a|counterion=BArF4| } { main } \l_tmpa_str
+\TYPE { link-main(phan.a+BArF4)=\l_tmpa_str }
+\ExplSyntaxOff
+
+\END
+\end{document}

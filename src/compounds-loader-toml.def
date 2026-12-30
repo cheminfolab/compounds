@@ -1,0 +1,267 @@
+% compounds-loader-toml.def — LuaLaTeX-only TOML loader & pruned .bib freeze export
+\ProvidesExplFile{compounds-loader-toml.def}{2026-12-22}{0.1.0}
+  {LuaLaTeX-only TOML loader and frozen .bib exporter for compounds}
+
+\__compounds_load_module_file:n { registry }
+
+% -----------------------------------------------------------------------------
+% Configuration & Messages
+% -----------------------------------------------------------------------------
+
+\bool_new:N \g__compounds_toml_freeze_bool
+
+\keys_define:nn { compounds }
+  {
+    loader-toml/freeze-data .bool_gset:N = \g__compounds_toml_freeze_bool ,
+  }
+
+\msg_new:nnn { compounds } { toml-requires-luatex }
+  {
+    Module~'loader-toml'~requires~LuaLaTeX.~
+    To~compile~with~pdfLaTeX~or~XeLaTeX,~first~run~LuaLaTeX~with~
+    '\token_to_str:N \cmpdsetup{loader-toml/freeze-data=true}'~to~export~
+    '<jobname>.compounds.bib',~then~load~that~frozen~file~explicitly~via~
+    module~'loader-bib'~and~'\token_to_str:N \LoadCompoundsBib'.
+  }
+
+\msg_new:nnn { compounds } { toml-file-error }
+  {
+    TOML~database~file~'#1'~could~not~be~loaded:~#2.
+  }
+
+\msg_new:nnn { compounds } { toml-parse-error }
+  {
+    TOML~parse~error~in~'#1'~(line~#2,~#3):~#4.
+  }
+
+\msg_new:nnn { compounds } { freeze-unbalanced-braces }
+  {
+    Cannot~freeze~TOML~entry~'#1'~(field~'#2'):~value~contains~unbalanced~braces.
+  }
+
+\msg_new:nnn { compounds } { freeze-unescaped-percent }
+  {
+    Cannot~freeze~TOML~entry~'#1'~(field~'#2'):~display~field~contains~an~unescaped~'\%'.
+  }
+
+% -----------------------------------------------------------------------------
+% Preamble queue & engine guard
+% -----------------------------------------------------------------------------
+
+\seq_new:N \g__compounds_toml_files_seq
+
+\NewDocumentCommand \LoadCompoundsToml { m }
+  {
+    \bool_if:NTF \g__compounds_in_document_bool
+      { \msg_error:nnn { compounds } { preamble-only } { \LoadCompoundsToml } }
+      {
+        \sys_if_engine_luatex:T
+          {
+            \str_set:Ne \l_tmpa_str { \tl_trim_spaces:e { \tl_to_str:n {#1} } }
+            \seq_gput_right:NV \g__compounds_toml_files_seq \l_tmpa_str
+          }
+      }
+  }
+
+\sys_if_engine_luatex:F
+  {
+    \msg_error:nn { compounds } { toml-requires-luatex }
+    \file_input_stop:
+  }
+
+% -----------------------------------------------------------------------------
+% LuaLaTeX ingestion bridge (letter-only macros invoked from compounds-toml.lua)
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_toml_canon_str
+\str_new:N \l__compounds_toml_hash_str
+\str_new:N \l__compounds_toml_val_str
+\bool_new:N \l__compounds_toml_entry_ok_bool
+
+\cs_new_protected:Npn \compoundsTomlFileErr #1#2
+  { \msg_error:nnnn { compounds } { toml-file-error } {#1} {#2} }
+
+\cs_new_protected:Npn \__compounds_toml_err_msg:nnnn #1#2#3#4
+  { \msg_error:nnnnnn { compounds } { toml-parse-error } {#1} {#2} {#3} {#4} }
+\cs_generate_variant:Nn \__compounds_toml_err_msg:nnnn { nnen }
+
+\cs_new_protected:Npn \compoundsTomlErr #1#2#3#4#5
+  { \__compounds_toml_err_msg:nnen {#1} {#2} { entry~'#3',~field~'#4' } {#5} }
+
+\cs_new_protected:Npn \compoundsTomlBegin #1#2#3
+  {
+    \bool_set_true:N \l__compounds_toml_entry_ok_bool
+    \compounds_id_normalize_syntactic:nN {#1} \l__compounds_toml_canon_str
+    \__compounds_reg_begin_entry:Vnn \l__compounds_toml_canon_str {#2} {#3}
+    \str_set:Ne \l__compounds_toml_hash_str { \str_mdfive_hash:V \l__compounds_toml_canon_str }
+    \cs_if_exist:cF { g__compounds_toml_loaded_ \l__compounds_toml_hash_str _bool }
+      {
+        \bool_new:c { g__compounds_toml_loaded_ \l__compounds_toml_hash_str _bool }
+        \bool_gset_true:c { g__compounds_toml_loaded_ \l__compounds_toml_hash_str _bool }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_begin_entry:nnn { Vnn }
+
+\cs_new_protected:Npn \compoundsTomlPut #1#2
+  {
+    \bool_if:NT \l__compounds_toml_entry_ok_bool
+      {
+        \str_set:Nn \l__compounds_toml_val_str {#2}
+        \compounds_registry_put_compound:VnV
+          \l__compounds_toml_canon_str {#1} \l__compounds_toml_val_str
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_toml_load_file:n #1
+  {
+    \group_begin:
+      \ExplSyntaxOn
+      \lua_now:e { require("compounds-toml").load_file("\lua_escape:n {#1}") }
+    \group_end:
+  }
+
+\AddToHook { begindocument / before } [ compounds/loader-toml ]
+  {
+    \seq_map_inline:Nn \g__compounds_toml_files_seq
+      { \__compounds_toml_load_file:n {#1} }
+  }
+\DeclareHookRule { begindocument / before } { compounds/loader-toml } { after } { compounds/state }
+
+% -----------------------------------------------------------------------------
+% Pruned .compounds.bib freeze exporter (TeX \iow_open:Nn at enddocument/afteraux)
+% -----------------------------------------------------------------------------
+
+\iow_new:N  \l__compounds_freeze_iow
+\seq_new:N  \l__compounds_freeze_canons_seq
+\str_new:N  \l__compounds_freeze_dbkey_str
+\str_new:N  \l__compounds_freeze_val_str
+\str_new:N  \l__compounds_freeze_hash_str
+\bool_new:N \l__compounds_freeze_ok_bool
+\int_new:N  \l__compounds_freeze_depth_int
+\bool_new:N \l__compounds_freeze_esc_bool
+
+% Validate balanced braces on ALL fields, and no unescaped '%' on display fields
+\cs_new_protected:Npn \__compounds_freeze_validate_field:nnn #1#2#3
+  {
+    % #1 = db-key, #2 = field, #3 = raw-value
+    \bool_set_true:N \l__compounds_freeze_ok_bool
+    \int_zero:N \l__compounds_freeze_depth_int
+    \bool_set_false:N \l__compounds_freeze_esc_bool
+    \__compounds_reg_classify_field:n {#2}
+
+    \str_map_inline:nn {#3}
+      {
+        \str_if_eq:eeTF {##1} { \c_backslash_str }
+          {
+            \bool_if:NTF \l__compounds_freeze_esc_bool
+              { \bool_set_false:N \l__compounds_freeze_esc_bool }
+              { \bool_set_true:N \l__compounds_freeze_esc_bool }
+          }
+          {
+            \str_if_eq:eeTF {##1} { \c_left_brace_str }
+              {
+                \int_incr:N \l__compounds_freeze_depth_int
+                \bool_set_false:N \l__compounds_freeze_esc_bool
+              }
+              {
+                \str_if_eq:eeTF {##1} { \c_right_brace_str }
+                  {
+                    \int_decr:N \l__compounds_freeze_depth_int
+                    \bool_set_false:N \l__compounds_freeze_esc_bool
+                    \int_compare:nNnT { \l__compounds_freeze_depth_int } < { 0 }
+                      {
+                        \bool_set_false:N \l__compounds_freeze_ok_bool
+                        \msg_error:nnnn { compounds } { freeze-unbalanced-braces } {#1} {#2}
+                        \str_map_break:
+                      }
+                  }
+                  {
+                    \bool_lazy_and:nnT
+                      { \str_if_eq_p:ee {##1} { \c_percent_str } }
+                      {
+                        \bool_lazy_and_p:nn
+                          { ! \l__compounds_freeze_esc_bool }
+                          { \str_if_eq_p:Vn \l__compounds_reg_domain_str { display } }
+                      }
+                      {
+                        \bool_set_false:N \l__compounds_freeze_ok_bool
+                        \msg_error:nnnn { compounds } { freeze-unescaped-percent } {#1} {#2}
+                        \str_map_break:
+                      }
+                    \bool_set_false:N \l__compounds_freeze_esc_bool
+                  }
+              }
+          }
+      }
+
+    \bool_if:NT \l__compounds_freeze_ok_bool
+      {
+        \int_compare:nNnF { \l__compounds_freeze_depth_int } = { 0 }
+          {
+            \bool_set_false:N \l__compounds_freeze_ok_bool
+            \msg_error:nnnn { compounds } { freeze-unbalanced-braces } {#1} {#2}
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_freeze_validate_field:nnn { VnV }
+
+\cs_new_protected:Npn \__compounds_freeze_collect_if_toml:n #1
+  {
+    \str_set:Ne \l__compounds_freeze_hash_str { \str_mdfive_hash:n {#1} }
+    \cs_if_exist:cT { g__compounds_toml_loaded_ \l__compounds_freeze_hash_str _bool }
+      {
+        \cs_if_exist:cF { g__compounds_frz_seen_ \l__compounds_freeze_hash_str _bool }
+          {
+            \bool_new:c { g__compounds_frz_seen_ \l__compounds_freeze_hash_str _bool }
+            \bool_gset_true:c { g__compounds_frz_seen_ \l__compounds_freeze_hash_str _bool }
+            \seq_put_right:Nn \l__compounds_freeze_canons_seq {#1}
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_freeze_write_bib:
+  {
+    \group_begin:
+      \seq_clear:N \l__compounds_freeze_canons_seq
+      % Collect union of core-shipped and registry-accessed keys intersected with TOML-loaded keys
+      \compounds_core_map_shipped:n { \__compounds_freeze_collect_if_toml:n {##1} }
+      \compounds_registry_map_accessed:n { \__compounds_freeze_collect_if_toml:n {##1} }
+
+      \iow_open:Ne \l__compounds_freeze_iow { \c_sys_jobname_str .compounds.bib }
+      \iow_now:Ne \l__compounds_freeze_iow
+        { \c_percent_str \c_space_tl Generated~by~compounds~(loader-toml~freeze-data=true) }
+      \seq_map_inline:Nn \l__compounds_freeze_canons_seq
+        {
+          \compounds_id_canon_to_db_key:nN {##1} \l__compounds_freeze_dbkey_str
+          \iow_now:Ne \l__compounds_freeze_iow
+            { @compound \c_left_brace_str \l__compounds_freeze_dbkey_str , }
+          \compounds_registry_map_raw_fields:nn {##1}
+            {
+              \str_set:Nn \l__compounds_freeze_val_str {####2}
+              \__compounds_freeze_validate_field:VnV
+                \l__compounds_freeze_dbkey_str {####1} \l__compounds_freeze_val_str
+              \bool_if:NT \l__compounds_freeze_ok_bool
+                {
+                  \iow_now:Ne \l__compounds_freeze_iow
+                    {
+                      \c_space_tl \c_space_tl ####1 \c_space_tl = \c_space_tl
+                      \c_left_brace_str \l__compounds_freeze_val_str \c_right_brace_str ,
+                    }
+                }
+            }
+          \iow_now:Ne \l__compounds_freeze_iow { \c_right_brace_str }
+        }
+      \iow_close:N \l__compounds_freeze_iow
+    \group_end:
+  }
+\cs_generate_variant:Nn \iow_open:Nn { Ne }
+\cs_generate_variant:Nn \iow_now:Nn { Ne }
+
+\AddToHook { enddocument / afteraux } [ compounds/loader-toml-freeze ]
+  {
+    \bool_if:NT \g__compounds_toml_freeze_bool
+      { \__compounds_freeze_write_bib: }
+  }
+\DeclareHookRule { enddocument / afteraux } { compounds/loader-toml-freeze } { after } { compounds/core }
+
+\endinput

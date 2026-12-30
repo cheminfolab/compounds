@@ -1,0 +1,38 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[english,ngerman]{babel}
+\usepackage{acro}
+\usepackage[loader-bib,names,acronyms-acro]{compounds}
+
+\NewDocumentCommand{\ch}{o m}{#2}
+\DeclareCompoundComponent{BArF4}{role=counterion, display={BAr\textsuperscript{F}\textsubscript{4}}, pdfstring={BArF4}}
+\DeclareCompoundComponent{OTf}{role=counterion, display={OTf}, pdfstring={OTf}}
+
+\LoadCompoundsBib{compounds-acronyms.bib}
+
+% Test empty reset followed by non-empty prefix
+\cmpdsetup{
+  acronyms/id-prefix = {},
+  acronyms/id-prefix = {chem-},
+}
+
+\begin{document}
+\START
+
+\OMIT
+\ac{chem-dcm}; \cname[style=acronym]{dmf};
+\ac{chem-tellurazole.Ph-counterion-BArF4}; \ac{chem-tel-otf}.
+\printacronyms
+\TIMO
+
+\TYPE{=== PREFIX VERIFICATION ===}
+\ExplSyntaxOn
+\typeout{CHEM-DCM-USED=\acroifusedTF {chem-dcm} {YES} {NO}}
+\typeout{CHEM-DMF-USED=\acroifusedTF {chem-dmf} {YES} {NO}}
+\typeout{CHEM-TELPH-USED=\acroifusedTF {chem-tellurazole.Ph-counterion-BArF4} {YES} {NO}}
+\typeout{CHEM-TELOTF-USED=\acroifusedTF {chem-tel-otf} {YES} {NO}}
+\typeout{UNPREFIXED-DCM-DEF=\acro_if_defined:nTF {dcm} {YES} {NO}}
+\ExplSyntaxOff
+
+\OMIT
+\end{document}

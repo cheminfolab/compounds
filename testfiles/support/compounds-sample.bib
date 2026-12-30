@@ -1,0 +1,86 @@
+% Sample compound database for Milestone 2 tests
+% Comments outside entries must be ignored
+
+@article{smith2025,
+  author = "Smith, J. # ignored",
+  title = "Unrelated bibliography entry with \"quotes\" and #",
+  year = 2025,
+}
+
+@comment(Ignored parenthesized comment entry)
+
+@compound{benz,
+  name = {benzene},
+  name-de = {Benzol},
+  name-de-at = {Austro-Benzol},
+  name-fr = {benz\`ene},
+  acronym = {PhH},
+  acronym-de = {PhH-DE},
+  formula = {C6H6},
+  mw = 78.11,
+  cas = {71-43-2},
+  smiles = {c1ccccc1},
+  inchi = {InChI=1S/C6H6/c1-2-4-6-5-3-1/h1-6H},
+  supplier = {Sigma-Aldrich},
+}
+
+@compound{tbu,
+  name = {\textit{tert}-butyl chloride},
+  name-cap = {\textit{tert}-Butyl chloride},
+  name-de = {\textit{tert}-Butylchlorid},
+  pdfstring = {tert-butyl chloride},
+  smiles = {CC(C)(C)Cl},
+  mw = 92.57,
+}
+
+@compound{dnp,
+  name = {2,4-dinitrophenol},
+  name-cap = {2,4-Dinitrophenol},
+  name-de = {2,4-Dinitrophenol},
+  formula = {C6H4N2O5},
+  smiles = {O=[N+]([O-])c1ccc(O)c([N+]([O-])=O)c1},
+}
+
+@compound{tricky,
+  name = {multi-line
+    compound name},
+  smiles = {C%10CCCCC%10#N.[C@H]\(F)/$Cl},
+  inchi = {InChI=1S/C7H10ClFN/c8-1-2/h1H},
+  mw = {123.45},
+}
+
+@compound{cat,
+  name = {palladium catalyst},
+  name-de = {Palladiumkatalysator},
+  acronym = {Pd-cat},
+  formula = {Pd(PPh3)4},
+  mw = 1155.56,
+}
+
+@compound{cat.b+counterion:BArF4@rac,
+  name = {racemic BArF4 salt},
+  name-de = {racemisches BArF4-Salz},
+  pdfstring = {racemic BArF4 salt},
+  smiles = {FB(F)F},
+  mw = 950.12,
+}
+
+@compound{unused_shared+ligand:UndeclaredLig,
+  name = {shared database entry with undeclared component},
+  mw = 400.00,
+}
+
+@compound{cname_only,
+  name = {diethyl ether},
+  name-de = {Diethylether},
+  acronym = {Et2O},
+  smiles = {CCOCC},
+}
+
+@compound{no_acr_form,
+  name = {plain ligand},
+}
+
+@compound{en_only,
+  name-en = {english-only substrate},
+}

@@ -1,0 +1,26 @@
+\input{regression-test.tex}
+\documentclass[5p,twocolumn]{elsarticle}
+\usepackage[loader-bib,names,overview-tabularray]{compounds}
+
+\LoadCompoundsBib{compounds-sample.bib}
+
+\begin{document}
+\START
+\OMIT
+\section{Results}
+Synthesis of \cmpd{benz} and \cmpd{tbu}.
+\TIMO
+
+\TYPE{=== ELSARTICLE TWOCOLUMN OVERVIEW ===}
+% backend=auto MUST warn and fall back cleanly to overview-list in twocolumn
+\printcompoundsoverview[backend=auto, title={Auto Fallback}]
+% explicit backend=tabularray MUST raise diagnostic error in twocolumn
+\printcompoundsoverview[backend=tabularray, title={}]
+
+\ExplSyntaxOn
+\typeout{BENZ=\cnrplain{benz}}
+\typeout{TBU=\cnrplain{tbu}}
+\ExplSyntaxOff
+
+\OMIT
+\end{document}

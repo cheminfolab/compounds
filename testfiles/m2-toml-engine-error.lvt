@@ -1,0 +1,33 @@
+\input{regression-test.tex}
+\documentclass{article}
+% No babel loaded: verifies \BCPdata package-loaded gating AND loader-toml engine guard
+\usepackage[loader-bib,names]{compounds}
+\LoadCompoundsBib{compounds-sample.bib}
+\LoadCompoundsBib{compounds-frozen-sample.bib}
+
+\START
+\TYPE{=== LOADER-TOML ENGINE GUARD ===}
+\usecompoundsmodule{loader-toml}
+\OMIT
+
+\begin{document}
+\TIMO
+
+\TYPE{=== NO-BABEL BCPDATA GATING ===}
+\ExplSyntaxOn
+% Without babel/polyglossia: bare `name` MUST win over kernel en-US;
+% `en_only` (no bare `name`) falls back to `name-en`.
+\compounds_lang_resolve_field:nnnNTF { benz||| } { name } { } \l_tmpa_tl
+  { \typeout{NOBABEL-BENZ=[\l_compounds_lang_resolved_suffix_str]\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{NOBABEL-BENZ=MISSING} }
+\compounds_lang_resolve_field:nnnNTF { en_only||| } { name } { } \l_tmpa_tl
+  { \typeout{NOBABEL-ENONLY=[\l_compounds_lang_resolved_suffix_str]\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{NOBABEL-ENONLY=MISSING} }
+\compounds_registry_get:nnNTF { frozen_x||| } { smiles } \l_tmpa_tl
+  { \typeout{FROZEN-SMILES=\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{FROZEN-SMILES=MISSING} }
+\ExplSyntaxOff
+
+\OMIT
+\cmpd{benz}; \cmpd{en_only}; \cmpd{frozen_x}.
+\end{document}

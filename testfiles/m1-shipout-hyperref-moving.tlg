@@ -1,0 +1,22 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== M1 SHIPOUT HYPERREF MOVING ASSERTIONS ===
+chapHref=chapter.1
+secHref=section.1.1
+capHref=figure.caption.2
+chapcomp=1
+seccomp=2
+hdrcomp=3a^{BArF4}
+tblrcomp=5
+aligncomp=6
+tabxcomp=7
+capcomp=8
+count(chapcomp|||)=1
+count(seccomp|||)=1
+count(cat|b|counterion=BArF4|)=3
+count(tblrcomp|||)=2
+count(aligncomp|||)=2
+count(tabxcomp|||)=1
+count(capcomp|||)=1
+link-sub(phan.a+BArF4)=phan|a||
+link-main(phan.a+BArF4)=

@@ -1,0 +1,357 @@
+% compounds-overview-tabularray.def — Opt-in tabularray longtblr overview renderer
+\ProvidesExplFile{compounds-overview-tabularray.def}{2026-12-22}{0.1.0}
+  {Tabularray longtblr compound overview renderer for compounds}
+
+\__compounds_load_module_file:n { overview-list }
+
+% -----------------------------------------------------------------------------
+% tabularray 2024A+ (2024-02-16) version guard
+% -----------------------------------------------------------------------------
+
+\msg_new:nnn { compounds } { tabularray-version-mismatch }
+  {
+    Module~'overview-tabularray'~requires~'tabularray'~2024A~(2024-02-16~or~newer).~
+    Please~update~'tabularray'~or~use~module~'overview-list'.
+  }
+
+\msg_new:nnn { compounds } { overview-multicolumn-fallback }
+  {
+    Multi-column~layout~detected;~'longtblr'~is~not~supported~in~multi-column~mode.~
+    Falling~back~automatically~to~'overview-list'~(backend=auto).
+  }
+
+\msg_new:nnn { compounds } { overview-multicolumn-error }
+  {
+    Overview~'backend=tabularray'~cannot~run~in~multi-column~mode.~
+    Switch~to~'backend=list',~or~wrap~the~overview~in~\token_to_str:N \onecolumn\c_space_tl
+    (or~\token_to_str:N \onecolumngrid\c_space_tl in~revtex4-2).
+  }
+
+\msg_new:nnn { compounds } { overview-row-limit }
+  {
+    Compound~overview~contains~#1~rows~(exceeds~overview/row-warn-limit=#2).~
+    Consider~using~'backend=list'~for~faster~compilation~on~large~tables.
+  }
+
+\msg_new:nnn { compounds } { overview-unknown-column }
+  {
+    Unknown~overview~column~'#1'.~
+    Valid~columns:~label,~name,~formula,~mw,~cas,~page.
+  }
+
+\RequirePackage { tabularray }
+
+\IfPackageAtLeastTF { tabularray } { 2024-02-16 }
+  { }
+  {
+    \msg_error:nn { compounds } { tabularray-version-mismatch }
+    \file_input_stop:
+  }
+
+\bool_gset_true:N \g__compounds_ov_has_tabularray_bool
+
+% Clean head/foot theme for longtblr (no unwanted "Table N:" caption block)
+\DefTblrTemplate { firsthead , middlehead , lasthead } { compoundsov } { }
+\DefTblrTemplate { contfoot-text } { compoundsov } { }
+\NewTblrTheme { compoundsov }
+  {
+    \SetTblrTemplate { firsthead , middlehead , lasthead } { compoundsov }
+    \SetTblrTemplate { contfoot-text } { compoundsov }
+  }
+
+% -----------------------------------------------------------------------------
+% Configuration keys
+% -----------------------------------------------------------------------------
+
+\clist_new:N \l__compounds_ov_columns_clist
+\int_new:N   \g__compounds_ov_row_warn_int
+\int_gset:Nn \g__compounds_ov_row_warn_int { 400 }
+
+\keys_define:nn { compounds }
+  {
+    overview/columns        .clist_set:N = \l__compounds_ov_columns_clist ,
+    overview/row-warn-limit .int_gset:N  = \g__compounds_ov_row_warn_int ,
+  }
+
+% -----------------------------------------------------------------------------
+% Multi-column detection:
+%   - standard LaTeX / elsarticle / KOMA \if@twocolumn
+%   - multicol package \col@number > 1
+%   - revtex4-2 ltxgrid \pagegrid@col > 1
+% -----------------------------------------------------------------------------
+
+\makeatletter
+\prg_new_conditional:Npnn \__compounds_ov_is_multicolumn: { p , T , F , TF }
+  {
+    \bool_lazy_any:nTF
+      {
+        { \legacy_if_p:n { @twocolumn } }
+        {
+          \bool_lazy_and_p:nn
+            { \cs_if_exist_p:N \col@number }
+            { \int_compare_p:nNn { \col@number } > { 1 } }
+        }
+        {
+          \bool_lazy_and_p:nn
+            { \cs_if_exist_p:N \pagegrid@col }
+            { \int_compare_p:nNn { \pagegrid@col } > { 1 } }
+        }
+      }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+\makeatother
+
+% -----------------------------------------------------------------------------
+% Unexpanded per-cell wrapper macros (prevents \\[...]-hijacking on leading `[`)
+% -----------------------------------------------------------------------------
+
+\tl_new:N \l__compounds_ov_cell_val_tl
+
+\cs_new_protected:Npn \__compounds_ov_cell_label:nnn #1#2#3
+  {
+    % #1 = depth, #2 = is-phantom, #3 = canon
+    \int_compare:nNnT {#1} > { 0 }
+      { \hspace* { \dim_eval:n { 1.2em * #1 } } }
+    \__compounds_ov_render_label:nn {#2} {#3}
+  }
+
+\cs_new_protected:Npn \__compounds_ov_cell_name:n #1
+  {
+    \__compounds_ov_get_name:nN {#1} \l__compounds_ov_cell_val_tl
+    \l__compounds_ov_cell_val_tl
+  }
+
+\cs_new_protected:Npn \__compounds_ov_cell_formula:n #1
+  {
+    \__compounds_ov_get_formula:nN {#1} \l__compounds_ov_cell_val_tl
+    \l__compounds_ov_cell_val_tl
+  }
+
+\cs_new_protected:Npn \__compounds_ov_cell_mw:n #1
+  {
+    \cs_if_exist:NT \compounds_registry_get:nnNTF
+      {
+        \compounds_registry_get:nnNTF {#1} { mw } \l__compounds_ov_cell_val_tl
+          {
+            \cs_if_exist:NTF \siunitx_quantity:nn
+              {
+                \mode_leave_vertical:
+                \group_begin:
+                  \siunitx_unit_options_apply:n { \gram \per \mole }
+                  \exp_args:NV \siunitx_quantity:nn \l__compounds_ov_cell_val_tl { \gram \per \mole }
+                \group_end:
+              }
+              { \l__compounds_ov_cell_val_tl \c_space_tl g/mol }
+          }
+          { }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_cell_cas:n #1
+  {
+    \cs_if_exist:NT \compounds_registry_get:nnNTF
+      {
+        \compounds_registry_get:nnNTF {#1} { cas } \l__compounds_ov_cell_val_tl
+          { \tl_to_str:N \l__compounds_ov_cell_val_tl }
+          { }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_cell_page:nn #1#2
+  {
+    \int_compare:nNnF {#1} = { 1 }
+      { \__compounds_ov_render_pages:n {#2} }
+  }
+
+% -----------------------------------------------------------------------------
+% Pre-assembled longtblr body builder (structural & and \\ + wrapper macros)
+% -----------------------------------------------------------------------------
+
+\clist_new:N \l__compounds_ov_eff_cols_clist
+\tl_new:N    \l__compounds_ov_colspec_tl
+\tl_new:N    \l__compounds_ov_tbl_body_tl
+\int_new:N   \l__compounds_ov_col_idx_int
+\int_new:N   \l__compounds_ov_col_cnt_int
+\int_new:N   \l__compounds_ov_row_cnt_int
+
+\cs_new_protected:Npn \__compounds_ov_resolve_columns:
+  {
+    \clist_if_empty:NTF \l_compounds_ov_call_columns_clist
+      {
+        \clist_if_empty:NTF \l__compounds_ov_columns_clist
+          {
+            \cs_if_exist:NTF \compounds_registry_get:nnNTF
+              { \clist_set:Nn \l__compounds_ov_eff_cols_clist { label , name , formula , page } }
+              { \clist_set:Nn \l__compounds_ov_eff_cols_clist { label , page } }
+          }
+          { \clist_set_eq:NN \l__compounds_ov_eff_cols_clist \l__compounds_ov_columns_clist }
+      }
+      { \clist_set_eq:NN \l__compounds_ov_eff_cols_clist \l_compounds_ov_call_columns_clist }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_tbl_add_row:nnnn #1#2#3#4
+  {
+    % #1 = depth, #2 = is-phantom, #3 = canon, #4 = page
+    \int_zero:N \l__compounds_ov_col_idx_int
+    \clist_map_inline:Nn \l__compounds_ov_eff_cols_clist
+      {
+        \int_incr:N \l__compounds_ov_col_idx_int
+        \int_compare:nNnT { \l__compounds_ov_col_idx_int } > { 1 }
+          { \tl_put_right:Nn \l__compounds_ov_tbl_body_tl { & } }
+        \str_case:nn {##1}
+          {
+            { label }
+              {
+                \tl_put_right:Ne \l__compounds_ov_tbl_body_tl
+                  { \exp_not:N \__compounds_ov_cell_label:nnn {#1} {#2} {#3} }
+              }
+            { name }
+              {
+                \tl_put_right:Ne \l__compounds_ov_tbl_body_tl
+                  { \exp_not:N \__compounds_ov_cell_name:n {#3} }
+              }
+            { formula }
+              {
+                \tl_put_right:Ne \l__compounds_ov_tbl_body_tl
+                  { \exp_not:N \__compounds_ov_cell_formula:n {#3} }
+              }
+            { mw }
+              {
+                \tl_put_right:Ne \l__compounds_ov_tbl_body_tl
+                  { \exp_not:N \__compounds_ov_cell_mw:n {#3} }
+              }
+            { cas }
+              {
+                \tl_put_right:Ne \l__compounds_ov_tbl_body_tl
+                  { \exp_not:N \__compounds_ov_cell_cas:n {#3} }
+              }
+            { page }
+              {
+                \tl_put_right:Ne \l__compounds_ov_tbl_body_tl
+                  { \exp_not:N \__compounds_ov_cell_page:nn {#2} {#3} }
+              }
+          }
+      }
+    \tl_put_right:Nn \l__compounds_ov_tbl_body_tl { \\ }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_render_tabularray:
+  {
+    \__compounds_ov_is_multicolumn:TF
+      {
+        \str_if_eq:VnTF \l__compounds_ov_call_backend_str { auto }
+          {
+            \msg_warning:nn { compounds } { overview-multicolumn-fallback }
+            \clist_clear:N \l_compounds_ov_call_columns_clist
+            \__compounds_ov_render_list:
+          }
+          { \msg_error:nn { compounds } { overview-multicolumn-error } }
+      }
+      {
+        \__compounds_ov_resolve_columns:
+        \int_set:Nn \l__compounds_ov_row_cnt_int { \seq_count:N \l__compounds_ov_rows_seq }
+        \int_compare:nNnT { \l__compounds_ov_row_cnt_int } > { \g__compounds_ov_row_warn_int }
+          {
+            \msg_warning:nnee { compounds } { overview-row-limit }
+              { \int_use:N \l__compounds_ov_row_cnt_int }
+              { \int_use:N \g__compounds_ov_row_warn_int }
+          }
+
+        % Build colspec & header row
+        \tl_clear:N \l__compounds_ov_colspec_tl
+        \tl_clear:N \l__compounds_ov_tbl_body_tl
+        \int_zero:N \l__compounds_ov_col_idx_int
+        \clist_map_inline:Nn \l__compounds_ov_eff_cols_clist
+          {
+            \int_incr:N \l__compounds_ov_col_idx_int
+            \int_compare:nNnT { \l__compounds_ov_col_idx_int } > { 1 }
+              { \tl_put_right:Nn \l__compounds_ov_tbl_body_tl { & } }
+            \str_case:nnF {##1}
+              {
+                { label }
+                  {
+                    \tl_put_right:Nn \l__compounds_ov_colspec_tl { l }
+                    \tl_put_right:Nn \l__compounds_ov_tbl_body_tl { Label }
+                  }
+                { name }
+                  {
+                    \tl_put_right:Nn \l__compounds_ov_colspec_tl { X[l] }
+                    \tl_put_right:Nn \l__compounds_ov_tbl_body_tl { Name }
+                  }
+                { formula }
+                  {
+                    \tl_put_right:Nn \l__compounds_ov_colspec_tl { l }
+                    \tl_put_right:Nn \l__compounds_ov_tbl_body_tl { Formula }
+                  }
+                { mw }
+                  {
+                    \tl_put_right:Nn \l__compounds_ov_colspec_tl { l }
+                    \tl_put_right:Nn \l__compounds_ov_tbl_body_tl { MW }
+                  }
+                { cas }
+                  {
+                    \tl_put_right:Nn \l__compounds_ov_colspec_tl { l }
+                    \tl_put_right:Nn \l__compounds_ov_tbl_body_tl { CAS }
+                  }
+                { page }
+                  {
+                    \tl_put_right:Nn \l__compounds_ov_colspec_tl { r }
+                    \str_if_eq:VnTF \l__compounds_ov_call_pages_str { first }
+                      { \tl_put_right:Nn \l__compounds_ov_tbl_body_tl { Page } }
+                      { \tl_put_right:Nn \l__compounds_ov_tbl_body_tl { Pages } }
+                  }
+              }
+              {
+                \msg_error:nnn { compounds } { overview-unknown-column } {##1}
+                \tl_put_right:Nn \l__compounds_ov_colspec_tl { l }
+                \tl_put_right:Nn \l__compounds_ov_tbl_body_tl { ##1 }
+              }
+          }
+        \int_set_eq:NN \l__compounds_ov_col_cnt_int \l__compounds_ov_col_idx_int
+        \tl_put_right:Nn \l__compounds_ov_tbl_body_tl { \\ \hline }
+
+        % Append rows or empty Pass-1 notice row
+        \int_compare:nNnTF { \l__compounds_ov_row_cnt_int } = { 0 }
+          {
+            \tl_put_right:Ne \l__compounds_ov_tbl_body_tl
+              {
+                \exp_not:N \SetCell [ c = \int_use:N \l__compounds_ov_col_cnt_int ] { l }
+                No~compounds~recorded~yet;~rerun~LaTeX.
+                \exp_not:N \\
+              }
+          }
+          {
+            \__compounds_overview_map_tree:N \__compounds_ov_tbl_add_row:nnnn
+          }
+
+        \__compounds_ov_emit_heading:V \l__compounds_ov_call_title_tl
+
+        \exp_args:NV \__compounds_ov_emit_longtblr:n \l__compounds_ov_colspec_tl
+      }
+  }
+\cs_generate_variant:Nn \msg_warning:nnnn { nnee }
+
+% Helper invoking longtblr with expanded colspec and outer [expand=\l__compounds_ov_tbl_body_tl]
+\cs_new_protected:Npn \__compounds_ov_emit_longtblr:n #1
+  {
+    \begin{longtblr}[
+      theme = compoundsov,
+      entry = none,
+      label = none,
+      expand = \l__compounds_ov_tbl_body_tl,
+    ]{
+      colspec = {#1},
+      width = \linewidth,
+      rowhead = 1,
+      row{1} = {font=\bfseries},
+      hline{1,Z} = {0.8pt},
+    }
+      \l__compounds_ov_tbl_body_tl
+    \end{longtblr}
+  }
+
+% Wire tabularray renderer into overview-list dispatcher
+\cs_gset_eq:NN \__compounds_ov_dispatch_tabularray: \__compounds_ov_render_tabularray:
+
+\endinput

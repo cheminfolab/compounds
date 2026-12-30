@@ -1,0 +1,44 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{polyglossia}
+\setmainlanguage{german}
+\setotherlanguage{english}
+\usepackage{acro}
+\usepackage[loader-bib,names,acronyms-acro]{compounds}
+
+\NewDocumentCommand{\ch}{o m}{#2}
+\LoadCompoundsBib{compounds-acronyms.bib}
+
+\cmpdsetup{
+  acronyms/foreign-lang = en,
+}
+
+\begin{document}
+\START
+
+\OMIT
+\ac{dcm}; \ac{etoac}; \ac{nabh4}.\par
+\begin{english}
+  \ac{dcm}; \Ac{etoh}; \ac{etoac}.\par
+\end{english}
+\printacronyms
+\TIMO
+
+\TYPE{=== POLYGLOSSIA ACRONYMS ===}
+\ExplSyntaxOn
+\str_set:Ne \l_tmpa_str { \str_mdfive_hash:n { etoac||| } }
+\typeout{POLY-DE-SHORT=\compounds_acronyms_short_exp:n { \l_tmpa_str }}
+\typeout{POLY-DE-SORT=\compounds_acronyms_sort_exp:n { \l_tmpa_str }}
+\typeout{POLY-DE-LIST=\compounds_acronyms_list_exp:n { \l_tmpa_str }}
+\ExplSyntaxOff
+
+\begin{english}
+\ExplSyntaxOn
+\str_set:Ne \l_tmpa_str { \str_mdfive_hash:n { etoac||| } }
+\typeout{POLY-EN-SHORT=\compounds_acronyms_short_exp:n { \l_tmpa_str }}
+\typeout{POLY-EN-SORT=\compounds_acronyms_sort_exp:n { \l_tmpa_str }}
+\ExplSyntaxOff
+\end{english}
+
+\OMIT
+\end{document}

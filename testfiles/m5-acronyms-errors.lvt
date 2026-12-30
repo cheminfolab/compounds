@@ -1,0 +1,41 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{acro}
+% Standalone without `names`
+\usepackage[loader-bib,acronyms-acro]{compounds}
+
+\LoadCompoundsBib{compounds-acronyms-errors.bib}
+
+\START
+\OMIT
+\AddToHook{begindocument/before}[test-log-on]{\TIMO}
+\DeclareHookRule{begindocument/before}{test-log-on}{before}{compounds/acronyms-sync}
+\AddToHook{begindocument/before}[test-log-off]{\OMIT}
+\DeclareHookRule{begindocument/before}{test-log-off}{after}{compounds/acronyms-sync}
+
+\begin{document}
+\TIMO
+
+\TYPE{=== STANDALONE VALID ENTRY ===}
+\OMIT
+\ac{oksolv}.\par
+\printacronyms
+\TIMO
+\ExplSyntaxOn
+\typeout{OKSOLV-USED=\acroifusedTF {oksolv} {YES} {NO}}
+\typeout{NAMES-LOADED=\cs_if_exist:NTF \cname {YES} {NO}}
+\ExplSyntaxOff
+
+\TYPE{=== DIAGNOSTIC ERRORS ===}
+% 1. Deferred intra-DB collision (dup1 vs dup2 both map to same-id)
+\ac{same-id}
+% 2. Materialized nameless acronym
+\ac{nameless}
+% 3. Invalid acronym-tag via materialization
+\ac{badtag}
+% 4. Preamble-only keys set in body
+\cmpdsetup{acronyms/id-prefix=late-}
+\cmpdsetup{acronyms/tag=late}
+
+\OMIT
+\end{document}

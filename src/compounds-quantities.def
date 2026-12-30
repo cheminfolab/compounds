@@ -1,0 +1,512 @@
+% compounds-quantities.def — Opt-in siunitx v3 inline reagent quantities module
+\ProvidesExplFile{compounds-quantities.def}{2026-12-22}{0.1.0}
+  {Opt-in siunitx v3 inline reagent quantities module for compounds}
+
+\__compounds_load_module_file:n { compat-babel }
+
+% -----------------------------------------------------------------------------
+% siunitx v3 requirement & version guard
+% -----------------------------------------------------------------------------
+
+\msg_new:nnn { compounds } { siunitx-v3-required }
+  {
+    Module~'quantities'~requires~'siunitx'~v3~(2021-05-17~or~newer).~
+    Please~update~your~TeX~distribution~before~loading~'quantities'.
+  }
+
+\msg_new:nnn { compounds } { invalid-quantity-arity }
+  {
+    Invalid~argument~'#2'~for~quantity~key~'#1':~#3.
+  }
+
+\RequirePackage { siunitx }
+
+\cs_new_protected:Npn \__compounds_qty_check_siunitx_version:TF #1#2
+  {
+    \IfPackageAtLeastTF { siunitx } { 2021-05-17 }
+      {#1}
+      {
+        \msg_error:nn { compounds } { siunitx-v3-required }
+        #2
+      }
+  }
+
+\__compounds_qty_check_siunitx_version:TF { } { \file_input_stop: }
+
+% -----------------------------------------------------------------------------
+% Public \cmpdsetup configuration keys (local scope)
+% -----------------------------------------------------------------------------
+
+\tl_new:N   \l__compounds_qty_sep_tl
+\tl_set:Nn  \l__compounds_qty_sep_tl { ,~ }
+
+\tl_new:N   \l__compounds_qty_equiv_label_tl
+\tl_new:N   \l__compounds_qty_yield_label_tl
+
+\tl_new:N   \l__compounds_qty_dim_siunitx_tl
+\tl_new:N   \l__compounds_qty_fixed_siunitx_tl
+\tl_new:N   \l_compounds_call_siunitx_tl
+
+\clist_map_inline:nn
+  { mass , volume , amount , concentration , equiv , yield , purity , fraction }
+  { \tl_new:c { l__compounds_qty_key_ #1 _siunitx_tl } }
+
+\str_new:N  \l__compounds_qty_frac_unit_str
+\str_set:Ne \l__compounds_qty_frac_unit_str { mol \c_percent_str }
+
+\keys_define:nn { compounds }
+  {
+    quantities/sep .code:n =
+      {
+        \tl_set:Nn \l__compounds_qty_sep_tl {#1}
+        \tl_set:Nn \l_compounds_call_suffix_sep_tl {#1}
+      } ,
+    quantities/open          .tl_set:N = \l_compounds_call_suffix_open_tl ,
+    quantities/close         .tl_set:N = \l_compounds_call_suffix_close_tl ,
+    quantities/equiv-label   .tl_set:N = \l__compounds_qty_equiv_label_tl ,
+    quantities/yield-label   .tl_set:N = \l__compounds_qty_yield_label_tl ,
+    quantities/siunitx       .tl_set:N = \l__compounds_qty_dim_siunitx_tl ,
+    quantities/fixed-siunitx .tl_set:N = \l__compounds_qty_fixed_siunitx_tl ,
+    quantities/mass-siunitx          .tl_set:N = \l__compounds_qty_key_mass_siunitx_tl ,
+    quantities/volume-siunitx        .tl_set:N = \l__compounds_qty_key_volume_siunitx_tl ,
+    quantities/amount-siunitx        .tl_set:N = \l__compounds_qty_key_amount_siunitx_tl ,
+    quantities/concentration-siunitx .tl_set:N = \l__compounds_qty_key_concentration_siunitx_tl ,
+    quantities/equiv-siunitx         .tl_set:N = \l__compounds_qty_key_equiv_siunitx_tl ,
+    quantities/yield-siunitx         .tl_set:N = \l__compounds_qty_key_yield_siunitx_tl ,
+    quantities/purity-siunitx        .tl_set:N = \l__compounds_qty_key_purity_siunitx_tl ,
+    quantities/fraction-siunitx      .tl_set:N = \l__compounds_qty_key_fraction_siunitx_tl ,
+    quantities/fraction-unit .code:n =
+      {
+        \str_set:Ne \l_tmpa_str { \tl_trim_spaces:e { \tl_to_str:n {#1} } }
+        \bool_lazy_or:nnTF
+          { \str_if_eq_p:ee { \l_tmpa_str } { mol \c_percent_str } }
+          { \str_if_eq_p:ee { \l_tmpa_str } { mol \c_backslash_str \c_percent_str } }
+          { \str_set:Ne \l__compounds_qty_frac_unit_str { mol \c_percent_str } }
+          {
+            \bool_lazy_or:nnTF
+              { \str_if_eq_p:ee { \l_tmpa_str } { wt \c_percent_str } }
+              { \str_if_eq_p:ee { \l_tmpa_str } { wt \c_backslash_str \c_percent_str } }
+              { \str_set:Ne \l__compounds_qty_frac_unit_str { wt \c_percent_str } }
+              {
+                \bool_lazy_or:nnTF
+                  { \str_if_eq_p:ee { \l_tmpa_str } { \c_percent_str } }
+                  { \str_if_eq_p:ee { \l_tmpa_str } { \c_backslash_str \c_percent_str } }
+                  { \str_set:Ne \l__compounds_qty_frac_unit_str { \c_percent_str } }
+                  {
+                    \msg_error:nnnnn { compounds } { invalid-quantity-arity }
+                      { quantities/fraction-unit } {#1}
+                      { expected~'mol\c_percent_str',~'wt\c_percent_str',~or~'\c_percent_str' }
+                  }
+              }
+          }
+      } ,
+  }
+
+% -----------------------------------------------------------------------------
+% Internal package-prefixed siunitx unit macros (declared once at load time;
+% guarantees compatibility with \sisetup{forbid-literal-units = true})
+% -----------------------------------------------------------------------------
+
+\siunitx_declare_unit:Nn \compoundsUnitEquivEn     { equiv }
+\siunitx_declare_unit:Nn \compoundsUnitEquivDe     { \text { \"Aq. } }
+\siunitx_declare_unit:Nn \compoundsUnitEquivFr     { \text { \'eq. } }
+\siunitx_declare_unit:Nn \compoundsUnitEquivCustom { \text { \l__compounds_qty_equiv_label_tl } }
+
+\cs_generate_variant:Nn \siunitx_declare_unit:Nnn { Nen }
+\siunitx_declare_unit:Nen \compoundsUnitPctTight  { \cs_to_str:N \% } { quantity-product = }
+\siunitx_declare_unit:Nen \compoundsUnitPctSpaced { \cs_to_str:N \% } { quantity-product = \, }
+\siunitx_declare_unit:Ne  \compoundsUnitMolPct    { mol \cs_to_str:N \% }
+\siunitx_declare_unit:Ne  \compoundsUnitWtPct     { wt \cs_to_str:N \% }
+
+% -----------------------------------------------------------------------------
+% Localized decimal marker & siunitx v3 expl3 API wrappers (no \qty collision)
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_qty_lang_str
+
+\cs_new_protected:Npn \__compounds_qty_resolve_lang:
+  {
+    \compounds_lang_current_primary:N \l__compounds_qty_lang_str
+    \str_case:VnF \l__compounds_qty_lang_str
+      {
+        { en } { }
+        { de } { }
+        { fr } { }
+      }
+      { \str_set:Nn \l__compounds_qty_lang_str { en } }
+  }
+
+\cs_new_protected:Npn \__compounds_qty_apply_locale:
+  {
+    \str_case:Vn \l__compounds_qty_lang_str
+      {
+        { de } { \keys_set:nn { siunitx } { output-decimal-marker = { , } } }
+        { fr } { \keys_set:nn { siunitx } { output-decimal-marker = { , } } }
+        { en } { \keys_set:nn { siunitx } { output-decimal-marker = { . } } }
+      }
+  }
+
+% Apply scoped siunitx options inside local group:
+%   locale -> category (siunitx | fixed-siunitx) -> per-key (<key>-siunitx) -> call-site [siunitx=...]
+\cs_new_protected:Npn \__compounds_qty_apply_siunitx_opts:nn #1#2
+  {
+    \str_if_eq:nnTF {#1} { dim }
+      {
+        \tl_if_empty:NF \l__compounds_qty_dim_siunitx_tl
+          { \keys_set:nV { siunitx } \l__compounds_qty_dim_siunitx_tl }
+      }
+      {
+        \tl_if_empty:NF \l__compounds_qty_fixed_siunitx_tl
+          { \keys_set:nV { siunitx } \l__compounds_qty_fixed_siunitx_tl }
+      }
+    \tl_if_empty:cF { l__compounds_qty_key_ #2 _siunitx_tl }
+      { \keys_set:nv { siunitx } { l__compounds_qty_key_ #2 _siunitx_tl } }
+    \tl_if_empty:NF \l_compounds_call_siunitx_tl
+      { \keys_set:nV { siunitx } \l_compounds_call_siunitx_tl }
+  }
+\cs_generate_variant:Nn \keys_set:nn { nV , nv }
+
+\cs_new_protected:Npn \__compounds_qty_si_single:nnnn #1#2#3#4
+  {
+    \mode_leave_vertical:
+    \group_begin:
+      \__compounds_qty_apply_locale:
+      \__compounds_qty_apply_siunitx_opts:nn {#1} {#2}
+      \siunitx_unit_options_apply:n {#4}
+      \siunitx_quantity:nn {#3} {#4}
+    \group_end:
+  }
+
+\cs_new_protected:Npn \__compounds_qty_si_range:nnnnn #1#2#3#4#5
+  {
+    \mode_leave_vertical:
+    \group_begin:
+      \__compounds_qty_apply_locale:
+      \__compounds_qty_apply_siunitx_opts:nn {#1} {#2}
+      \siunitx_unit_options_apply:n {#5}
+      \siunitx_quantity_range:nnn {#3} {#4} {#5}
+    \group_end:
+  }
+
+% -----------------------------------------------------------------------------
+% Deferred per-item renderers (appended to \l_compounds_call_suffix_tl in
+% call-site input order; resolved against active language at render time)
+% -----------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__compounds_qty_append_suffix:n #1
+  {
+    \tl_if_empty:NTF \l_compounds_call_suffix_tl
+      { \compounds_call_suffix_set:n {#1} }
+      {
+        \tl_put_right:NV \l_compounds_call_suffix_tl \l__compounds_qty_sep_tl
+        \tl_put_right:Nn \l_compounds_call_suffix_tl {#1}
+      }
+  }
+
+% Dimensioned single & range (#1 = key name)
+\cs_new_protected:Npn \__compounds_qty_emit_dim_single:nnn #1#2#3
+  {
+    \__compounds_qty_resolve_lang:
+    \__compounds_qty_si_single:nnnn { dim } {#1} {#2} {#3}
+  }
+
+\cs_new_protected:Npn \__compounds_qty_emit_dim_range:nnnn #1#2#3#4
+  {
+    \__compounds_qty_resolve_lang:
+    \__compounds_qty_si_range:nnnnn { dim } {#1} {#2} {#3} {#4}
+  }
+
+% Fixed-unit: equiv
+\cs_new_protected:Npn \__compounds_qty_emit_equiv_single:n #1
+  {
+    \__compounds_qty_resolve_lang:
+    \tl_if_empty:NTF \l__compounds_qty_equiv_label_tl
+      {
+        \str_case:Vn \l__compounds_qty_lang_str
+          {
+            { de } { \__compounds_qty_si_single:nnnn { fixed } { equiv } {#1} { \compoundsUnitEquivDe } }
+            { fr } { \__compounds_qty_si_single:nnnn { fixed } { equiv } {#1} { \compoundsUnitEquivFr } }
+            { en } { \__compounds_qty_si_single:nnnn { fixed } { equiv } {#1} { \compoundsUnitEquivEn } }
+          }
+      }
+      { \__compounds_qty_si_single:nnnn { fixed } { equiv } {#1} { \compoundsUnitEquivCustom } }
+  }
+
+\cs_new_protected:Npn \__compounds_qty_emit_equiv_range:nn #1#2
+  {
+    \__compounds_qty_resolve_lang:
+    \tl_if_empty:NTF \l__compounds_qty_equiv_label_tl
+      {
+        \str_case:Vn \l__compounds_qty_lang_str
+          {
+            { de } { \__compounds_qty_si_range:nnnnn { fixed } { equiv } {#1} {#2} { \compoundsUnitEquivDe } }
+            { fr } { \__compounds_qty_si_range:nnnnn { fixed } { equiv } {#1} {#2} { \compoundsUnitEquivFr } }
+            { en } { \__compounds_qty_si_range:nnnnn { fixed } { equiv } {#1} {#2} { \compoundsUnitEquivEn } }
+          }
+      }
+      { \__compounds_qty_si_range:nnnnn { fixed } { equiv } {#1} {#2} { \compoundsUnitEquivCustom } }
+  }
+
+% Fixed-unit: yield
+\cs_new_protected:Npn \__compounds_qty_yield_word:
+  {
+    \tl_if_empty:NTF \l__compounds_qty_yield_label_tl
+      {
+        \str_case:Vn \l__compounds_qty_lang_str
+          {
+            { de } { Ausbeute }
+            { fr } { rendement }
+            { en } { yield }
+          }
+      }
+      { \l__compounds_qty_yield_label_tl }
+  }
+
+\cs_new_protected:Npn \__compounds_qty_emit_yield_single:n #1
+  {
+    \__compounds_qty_resolve_lang:
+    \str_if_eq:VnTF \l__compounds_qty_lang_str { fr }
+      { \__compounds_qty_si_single:nnnn { fixed } { yield } {#1} { \compoundsUnitPctSpaced } }
+      { \__compounds_qty_si_single:nnnn { fixed } { yield } {#1} { \compoundsUnitPctTight } }
+    \c_space_tl \__compounds_qty_yield_word:
+  }
+
+\cs_new_protected:Npn \__compounds_qty_emit_yield_range:nn #1#2
+  {
+    \__compounds_qty_resolve_lang:
+    \str_if_eq:VnTF \l__compounds_qty_lang_str { fr }
+      { \__compounds_qty_si_range:nnnnn { fixed } { yield } {#1} {#2} { \compoundsUnitPctSpaced } }
+      { \__compounds_qty_si_range:nnnnn { fixed } { yield } {#1} {#2} { \compoundsUnitPctTight } }
+    \c_space_tl \__compounds_qty_yield_word:
+  }
+
+% Fixed-unit: purity
+\cs_new_protected:Npn \__compounds_qty_emit_purity_single:n #1
+  {
+    \__compounds_qty_resolve_lang:
+    \str_if_eq:VnTF \l__compounds_qty_lang_str { fr }
+      { \__compounds_qty_si_single:nnnn { fixed } { purity } {#1} { \compoundsUnitPctSpaced } }
+      { \__compounds_qty_si_single:nnnn { fixed } { purity } {#1} { \compoundsUnitPctTight } }
+  }
+
+\cs_new_protected:Npn \__compounds_qty_emit_purity_range:nn #1#2
+  {
+    \__compounds_qty_resolve_lang:
+    \str_if_eq:VnTF \l__compounds_qty_lang_str { fr }
+      { \__compounds_qty_si_range:nnnnn { fixed } { purity } {#1} {#2} { \compoundsUnitPctSpaced } }
+      { \__compounds_qty_si_range:nnnnn { fixed } { purity } {#1} {#2} { \compoundsUnitPctTight } }
+  }
+
+% Fixed-unit: fraction (mol% | wt% | %)
+\cs_new_protected:Npn \__compounds_qty_emit_fraction_single:n #1
+  {
+    \__compounds_qty_resolve_lang:
+    \str_if_eq:eeTF { \l__compounds_qty_frac_unit_str } { mol \c_percent_str }
+      { \__compounds_qty_si_single:nnnn { fixed } { fraction } {#1} { \compoundsUnitMolPct } }
+      {
+        \str_if_eq:eeTF { \l__compounds_qty_frac_unit_str } { wt \c_percent_str }
+          { \__compounds_qty_si_single:nnnn { fixed } { fraction } {#1} { \compoundsUnitWtPct } }
+          {
+            \str_if_eq:VnTF \l__compounds_qty_lang_str { fr }
+              { \__compounds_qty_si_single:nnnn { fixed } { fraction } {#1} { \compoundsUnitPctSpaced } }
+              { \__compounds_qty_si_single:nnnn { fixed } { fraction } {#1} { \compoundsUnitPctTight } }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_qty_emit_fraction_range:nn #1#2
+  {
+    \__compounds_qty_resolve_lang:
+    \str_if_eq:eeTF { \l__compounds_qty_frac_unit_str } { mol \c_percent_str }
+      { \__compounds_qty_si_range:nnnnn { fixed } { fraction } {#1} {#2} { \compoundsUnitMolPct } }
+      {
+        \str_if_eq:eeTF { \l__compounds_qty_frac_unit_str } { wt \c_percent_str }
+          { \__compounds_qty_si_range:nnnnn { fixed } { fraction } {#1} {#2} { \compoundsUnitWtPct } }
+          {
+            \str_if_eq:VnTF \l__compounds_qty_lang_str { fr }
+              { \__compounds_qty_si_range:nnnnn { fixed } { fraction } {#1} {#2} { \compoundsUnitPctSpaced } }
+              { \__compounds_qty_si_range:nnnnn { fixed } { fraction } {#1} {#2} { \compoundsUnitPctTight } }
+          }
+      }
+  }
+
+% -----------------------------------------------------------------------------
+% Iterative \tl_if_head_is_group:nTF braced-group argument scanner
+% Preserves all unit macros (\milli\gram, \degree, ...) completely unexpanded.
+% -----------------------------------------------------------------------------
+
+\seq_new:N  \l__compounds_qty_groups_seq
+\bool_new:N \l__compounds_qty_scan_ok_bool
+\tl_new:N   \l__compounds_qty_trim_tl
+\tl_new:N   \l__compounds_qty_ga_tl
+\tl_new:N   \l__compounds_qty_gb_tl
+\tl_new:N   \l__compounds_qty_gc_tl
+
+\cs_new_protected:Npn \__compounds_qty_scan_groups:n #1
+  {
+    \seq_clear:N \l__compounds_qty_groups_seq
+    \bool_set_true:N \l__compounds_qty_scan_ok_bool
+    \tl_set:Nn \l__compounds_qty_trim_tl {#1}
+    \tl_trim_spaces:N \l__compounds_qty_trim_tl
+    \bool_while_do:nn
+      {
+        \bool_lazy_and_p:nn
+          { \l__compounds_qty_scan_ok_bool }
+          { ! \tl_if_blank_p:V \l__compounds_qty_trim_tl }
+      }
+      {
+        \tl_if_head_is_group:VTF \l__compounds_qty_trim_tl
+          {
+            \tl_set:Ne \l__compounds_qty_ga_tl { \tl_head:N \l__compounds_qty_trim_tl }
+            \seq_put_right:NV \l__compounds_qty_groups_seq \l__compounds_qty_ga_tl
+            \tl_set:Ne \l__compounds_qty_trim_tl { \tl_tail:N \l__compounds_qty_trim_tl }
+            \tl_trim_spaces:N \l__compounds_qty_trim_tl
+          }
+          { \bool_set_false:N \l__compounds_qty_scan_ok_bool }
+      }
+  }
+\cs_generate_variant:Nn \tl_if_blank_p:n { V }
+
+% Parse dimensioned key (mass, volume, amount, concentration):
+% strictly 2 braced groups {val}{unit} or 3 braced groups {min}{max}{unit}
+\cs_new_protected:Npn \__compounds_qty_parse_dim:nn #1#2
+  {
+    \tl_if_blank:nTF {#2}
+      {
+        \msg_error:nnnnn { compounds } { invalid-quantity-arity } {#1} {#2}
+          { expected~'{value}{unit}'~or~'{min}{max}{unit}' }
+      }
+      {
+        \__compounds_qty_scan_groups:n {#2}
+        \bool_if:NTF \l__compounds_qty_scan_ok_bool
+          {
+            \int_case:nnF { \seq_count:N \l__compounds_qty_groups_seq }
+              {
+                { 2 }
+                  {
+                    \seq_pop_left:NN \l__compounds_qty_groups_seq \l__compounds_qty_ga_tl
+                    \seq_pop_left:NN \l__compounds_qty_groups_seq \l__compounds_qty_gb_tl
+                    \__compounds_qty_append_suffix:e
+                      {
+                        \exp_not:N \__compounds_qty_emit_dim_single:nnn
+                          {#1}
+                          { \exp_not:V \l__compounds_qty_ga_tl }
+                          { \exp_not:V \l__compounds_qty_gb_tl }
+                      }
+                  }
+                { 3 }
+                  {
+                    \seq_pop_left:NN \l__compounds_qty_groups_seq \l__compounds_qty_ga_tl
+                    \seq_pop_left:NN \l__compounds_qty_groups_seq \l__compounds_qty_gb_tl
+                    \seq_pop_left:NN \l__compounds_qty_groups_seq \l__compounds_qty_gc_tl
+                    \__compounds_qty_append_suffix:e
+                      {
+                        \exp_not:N \__compounds_qty_emit_dim_range:nnnn
+                          {#1}
+                          { \exp_not:V \l__compounds_qty_ga_tl }
+                          { \exp_not:V \l__compounds_qty_gb_tl }
+                          { \exp_not:V \l__compounds_qty_gc_tl }
+                      }
+                  }
+              }
+              {
+                \msg_error:nnnnn { compounds } { invalid-quantity-arity } {#1} {#2}
+                  { expected~strictly~2~or~3~braced~groups~'{value}{unit}'~or~'{min}{max}{unit}' }
+              }
+          }
+          {
+            \msg_error:nnnnn { compounds } { invalid-quantity-arity } {#1} {#2}
+              { expected~braced~groups~'{value}{unit}'~or~'{min}{max}{unit}'~with~no~ungrouped~tokens }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_qty_append_suffix:n { e }
+
+% Parse fixed-unit key (equiv, yield, purity, fraction):
+% #1 = key name, #2 = single-emit cs, #3 = range-emit cs, #4 = raw arg
+\cs_new_protected:Npn \__compounds_qty_parse_fixed:nNNn #1#2#3#4
+  {
+    \tl_set:Nn \l__compounds_qty_trim_tl {#4}
+    \tl_trim_spaces:N \l__compounds_qty_trim_tl
+    \tl_if_blank:VTF \l__compounds_qty_trim_tl
+      {
+        \msg_error:nnnnn { compounds } { invalid-quantity-arity } {#1} {#4}
+          { expected~a~scalar~value~or~2~braced~groups~'{min}{max}' }
+      }
+      {
+        \tl_if_head_is_group:VTF \l__compounds_qty_trim_tl
+          {
+            \__compounds_qty_scan_groups:n {#4}
+            \bool_lazy_and:nnTF
+              { \l__compounds_qty_scan_ok_bool }
+              { \int_compare_p:nNn { \seq_count:N \l__compounds_qty_groups_seq } = { 2 } }
+              {
+                \seq_pop_left:NN \l__compounds_qty_groups_seq \l__compounds_qty_ga_tl
+                \seq_pop_left:NN \l__compounds_qty_groups_seq \l__compounds_qty_gb_tl
+                \__compounds_qty_append_suffix:e
+                  {
+                    \exp_not:N #3
+                      { \exp_not:V \l__compounds_qty_ga_tl }
+                      { \exp_not:V \l__compounds_qty_gb_tl }
+                  }
+              }
+              {
+                \msg_error:nnnnn { compounds } { invalid-quantity-arity } {#1} {#4}
+                  { braced~fixed-unit~range~must~have~strictly~2~braced~groups~'{min}{max}' }
+              }
+          }
+          {
+            \__compounds_qty_append_suffix:e
+              { \exp_not:N #2 { \exp_not:V \l__compounds_qty_trim_tl } }
+          }
+      }
+  }
+\cs_generate_variant:Nn \tl_if_head_is_group:nTF { VTF }
+\cs_generate_variant:Nn \tl_if_blank:nTF { VTF }
+
+% -----------------------------------------------------------------------------
+% Register call-site keys into `compounds/call` with dynamic collision check
+% -----------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__compounds_qty_register_dim_key:n #1
+  {
+    \keys_if_exist:nnTF { compounds/call } {#1}
+      { \msg_error:nnn { compounds } { call-key-collision } {#1} }
+      {
+        \keys_define:nn { compounds/call }
+          { #1 .code:n = { \__compounds_qty_parse_dim:nn {#1} {##1} } }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_qty_register_fixed_key:nNN #1#2#3
+  {
+    \keys_if_exist:nnTF { compounds/call } {#1}
+      { \msg_error:nnn { compounds } { call-key-collision } {#1} }
+      {
+        \keys_define:nn { compounds/call }
+          { #1 .code:n = { \__compounds_qty_parse_fixed:nNNn {#1} #2 #3 {##1} } }
+      }
+  }
+
+\__compounds_qty_register_dim_key:n { mass }
+\__compounds_qty_register_dim_key:n { volume }
+\__compounds_qty_register_dim_key:n { amount }
+\__compounds_qty_register_dim_key:n { concentration }
+
+\__compounds_qty_register_fixed_key:nNN { equiv }
+  \__compounds_qty_emit_equiv_single:n \__compounds_qty_emit_equiv_range:nn
+\__compounds_qty_register_fixed_key:nNN { yield }
+  \__compounds_qty_emit_yield_single:n \__compounds_qty_emit_yield_range:nn
+\__compounds_qty_register_fixed_key:nNN { purity }
+  \__compounds_qty_emit_purity_single:n \__compounds_qty_emit_purity_range:nn
+\__compounds_qty_register_fixed_key:nNN { fraction }
+  \__compounds_qty_emit_fraction_single:n \__compounds_qty_emit_fraction_range:nn
+
+\keys_if_exist:nnTF { compounds/call } { siunitx }
+  { \msg_error:nnn { compounds } { call-key-collision } { siunitx } }
+  {
+    \keys_define:nn { compounds/call }
+      { siunitx .tl_set:N = \l_compounds_call_siunitx_tl }
+  }
+
+\endinput

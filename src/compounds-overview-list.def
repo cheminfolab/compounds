@@ -1,0 +1,797 @@
+% compounds-overview-list.def — Zero-dependency tree aggregator & list/KOMA overview
+\ProvidesExplFile{compounds-overview-list.def}{2026-12-22}{0.1.0}
+  {Hierarchical compound tree aggregator and list overview renderer for compounds}
+
+% -----------------------------------------------------------------------------
+% Configuration keys & Messages
+% -----------------------------------------------------------------------------
+
+\str_new:N  \l__compounds_ov_backend_str
+\str_set:Nn \l__compounds_ov_backend_str { auto }
+
+\str_new:N  \l__compounds_ov_phantom_str
+\str_set:Nn \l__compounds_ov_phantom_str { conditional }
+
+\bool_new:N \l__compounds_ov_include_unprinted_bool
+
+\tl_new:N   \l__compounds_ov_title_tl
+\tl_set:Nn  \l__compounds_ov_title_tl { List~of~Compounds }
+
+\tl_new:N   \l__compounds_ov_heading_tl
+\tl_set:Nn  \l__compounds_ov_heading_tl { auto }
+
+\str_new:N  \l__compounds_ov_pages_str
+\str_set:Nn \l__compounds_ov_pages_str { all }
+
+\bool_new:N \g__compounds_ov_has_tabularray_bool
+
+\keys_define:nn { compounds }
+  {
+    overview/backend .choices:nn = { auto , list , tabularray }
+      { \str_set:Ne \l__compounds_ov_backend_str { \l_keys_choice_tl } } ,
+    overview/phantom-parents .choices:nn = { conditional , omit , always }
+      { \str_set:Ne \l__compounds_ov_phantom_str { \l_keys_choice_tl } } ,
+    overview/include-unprinted .bool_set:N = \l__compounds_ov_include_unprinted_bool ,
+    overview/heading           .tl_set:N   = \l__compounds_ov_heading_tl ,
+    overview/pages .choices:nn = { all , first }
+      { \str_set:Ne \l__compounds_ov_pages_str { \l_keys_choice_tl } } ,
+  }
+
+\msg_new:nnn { compounds } { overview-tabularray-not-loaded }
+  {
+    Overview~backend~'tabularray'~was~requested,~but~module~'overview-tabularray'~
+    is~not~loaded.~Load~'overview-tabularray'~in~the~preamble~or~use~'backend=list'.
+  }
+
+\msg_new:nnn { compounds } { overview-columns-ignored }
+  {
+    Option~'columns=#1'~applies~only~to~the~'tabularray'~overview~backend~
+    and~is~ignored~by~'backend=list'.
+  }
+
+% Call-site keys for \printcompoundsoverview[<opts>]
+\str_new:N   \l__compounds_ov_call_backend_str
+\str_new:N   \l__compounds_ov_call_phantom_str
+\bool_new:N  \l__compounds_ov_call_unprinted_bool
+\clist_new:N \l_compounds_ov_call_columns_clist
+\tl_new:N    \l__compounds_ov_call_title_tl
+\tl_new:N    \l__compounds_ov_call_heading_tl
+\tl_new:N    \l__compounds_ov_call_label_tl
+\str_new:N   \l__compounds_ov_call_pages_str
+\str_set:Nn  \l__compounds_ov_call_pages_str { all }
+
+\keys_define:nn { compounds/overview-call }
+  {
+    backend .choices:nn = { auto , list , tabularray }
+      { \str_set:Ne \l__compounds_ov_call_backend_str { \l_keys_choice_tl } } ,
+    phantom-parents .choices:nn = { conditional , omit , always }
+      { \str_set:Ne \l__compounds_ov_call_phantom_str { \l_keys_choice_tl } } ,
+    include-unprinted .bool_set:N = \l__compounds_ov_call_unprinted_bool ,
+    columns           .clist_set:N = \l_compounds_ov_call_columns_clist ,
+    title             .tl_set:N    = \l__compounds_ov_call_title_tl ,
+    heading           .tl_set:N    = \l__compounds_ov_call_heading_tl ,
+    label             .tl_set:N    = \l__compounds_ov_call_label_tl ,
+    pages .choices:nn = { all , first }
+      { \str_set:Ne \l__compounds_ov_call_pages_str { \l_keys_choice_tl } } ,
+  }
+
+% -----------------------------------------------------------------------------
+% Heading & label emission
+%   auto = KOMA-Script listof-aware / standard \chapter*|\section*
+%   none = suppress heading (still honors label= via \phantomsection)
+%   <cmd> = arbitrary 1-arg command including starred variants
+% Never writes a tocbasic sidecar file.
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_ov_koma_listof_str
+\str_new:N \l__compounds_ov_heading_mode_str
+
+\cs_new_protected:Npn \__compounds_ov_apply_heading:nn #1#2 { #1 {#2} }
+\cs_generate_variant:Nn \__compounds_ov_apply_heading:nn { VV }
+
+\cs_new_protected:Npn \__compounds_ov_phantom_if_label:
+  {
+    \tl_if_blank:VF \l__compounds_ov_call_label_tl
+      { \cs_if_exist:NT \phantomsection { \phantomsection } }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_emit_label:
+  {
+    \tl_if_blank:VF \l__compounds_ov_call_label_tl
+      { \exp_args:NV \label \l__compounds_ov_call_label_tl }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_emit_heading_auto:N #1
+  {
+    \cs_if_exist:NTF \KOMAClassName
+      {
+        \str_clear:N \l__compounds_ov_koma_listof_str
+        \cs_if_exist:NT \KOMAoptionOf
+          {
+            \KOMAoptionOf
+              [ \str_set:Ne \l__compounds_ov_koma_listof_str ]
+              { \KOMAClassFileName } { listof }
+          }
+        \str_if_in:NnTF \l__compounds_ov_koma_listof_str { numbered }
+          {
+            \cs_if_exist:NTF \chapter
+              { \exp_args:NV \chapter #1 }
+              { \exp_args:NV \section #1 }
+          }
+          {
+            \str_if_in:NnTF \l__compounds_ov_koma_listof_str { totoc }
+              {
+                \cs_if_exist:NTF \addchap
+                  { \exp_args:NV \addchap #1 }
+                  { \exp_args:NV \addsec #1 }
+              }
+              {
+                \cs_if_exist:NTF \addchap
+                  {
+                    \exp_args:NV \__compounds_ov_addchap_star:n #1
+                    \__compounds_ov_phantom_if_label:
+                  }
+                  {
+                    \__compounds_ov_phantom_if_label:
+                    \exp_args:NV \__compounds_ov_addsec_star:n #1
+                  }
+              }
+          }
+      }
+      {
+        \cs_if_exist:NTF \chapter
+          {
+            \exp_args:NV \__compounds_ov_chap_star:n #1
+            \__compounds_ov_phantom_if_label:
+          }
+          {
+            \__compounds_ov_phantom_if_label:
+            \exp_args:NV \__compounds_ov_sec_star:n #1
+          }
+      }
+    \__compounds_ov_emit_label:
+  }
+
+\cs_new_protected:Npn \__compounds_ov_emit_heading:V #1
+  {
+    \tl_if_blank:VTF #1
+      {
+        \__compounds_ov_phantom_if_label:
+        \__compounds_ov_emit_label:
+      }
+      {
+        \str_set:Ne \l__compounds_ov_heading_mode_str
+          { \tl_trim_spaces:e { \tl_to_str:V \l__compounds_ov_call_heading_tl } }
+        \str_case:VnF \l__compounds_ov_heading_mode_str
+          {
+            { }
+              {
+                \__compounds_ov_phantom_if_label:
+                \__compounds_ov_emit_label:
+              }
+            { none }
+              {
+                \__compounds_ov_phantom_if_label:
+                \__compounds_ov_emit_label:
+              }
+            { auto } { \__compounds_ov_emit_heading_auto:N #1 }
+          }
+          {
+            \str_if_eq:eeTF { \str_item:Nn \l__compounds_ov_heading_mode_str { -1 } } { * }
+              {
+                \str_if_in:NnTF \l__compounds_ov_heading_mode_str { chap }
+                  {
+                    \__compounds_ov_apply_heading:VV \l__compounds_ov_call_heading_tl #1
+                    \__compounds_ov_phantom_if_label:
+                  }
+                  {
+                    \__compounds_ov_phantom_if_label:
+                    \__compounds_ov_apply_heading:VV \l__compounds_ov_call_heading_tl #1
+                  }
+              }
+              { \__compounds_ov_apply_heading:VV \l__compounds_ov_call_heading_tl #1 }
+            \__compounds_ov_emit_label:
+          }
+      }
+  }
+\cs_new_protected:Npn \__compounds_ov_addchap_star:n #1 { \addchap*{#1} }
+\cs_new_protected:Npn \__compounds_ov_addsec_star:n  #1 { \addsec*{#1} }
+\cs_new_protected:Npn \__compounds_ov_chap_star:n    #1 { \chapter*{#1} }
+\cs_new_protected:Npn \__compounds_ov_sec_star:n     #1 { \section*{#1} }
+\cs_generate_variant:Nn \tl_if_blank:nF { VF }
+\cs_generate_variant:Nn \tl_if_blank:nTF { VTF }
+
+% -----------------------------------------------------------------------------
+% Metadata & Label Rendering Helpers (safe with or without registry/names/babel)
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_ov_hash_str
+\str_new:N \l__compounds_ov_mhash_str
+\str_new:N \l__compounds_ov_shash_str
+\tl_new:N  \l__compounds_ov_tmp_tl
+
+% Non-mutating check whether canon #1 exists in registry (if registry loaded)
+\prg_new_conditional:Npnn \__compounds_ov_has_db_entry:n #1 { p , T , F , TF }
+  {
+    \cs_if_exist:cTF { g__compounds_reg_ \str_mdfive_hash:n {#1} _exists_bool }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+\cs_generate_variant:Nn \__compounds_ov_has_db_entry:nTF { VTF , eTF }
+
+% Retrieve localized display name for canon #1 -> tl #2 (empty if absent)
+\cs_new_protected:Npn \__compounds_ov_get_name:nN #1#2
+  {
+    \tl_clear:N #2
+    \cs_if_exist:NT \compounds_registry_get:nnNTF
+      {
+        \cs_if_exist:NTF \compounds_lang_resolve_field:nnnNTF
+          {
+            \compounds_lang_resolve_field:nnnNTF {#1} { name } { } #2
+              { } { \tl_clear:N #2 }
+          }
+          {
+            \compounds_registry_get:nnNTF {#1} { name } #2
+              { } { \tl_clear:N #2 }
+          }
+      }
+  }
+
+% Retrieve formatted formula for canon #1 -> tl #2 (empty if absent)
+\cs_new_protected:Npn \__compounds_ov_get_formula:nN #1#2
+  {
+    \tl_clear:N #2
+    \cs_if_exist:NT \compounds_registry_get:nnNTF
+      {
+        \compounds_registry_get:nnNTF {#1} { formula } #2
+          {
+            \cs_if_exist:NT \__compounds_apply_formula_cmd:n
+              {
+                \tl_set:Ne #2
+                  { \exp_not:N \__compounds_apply_formula_cmd:n { \exp_not:V #2 } }
+              }
+          }
+          { \tl_clear:N #2 }
+      }
+  }
+
+% Render a compound label for overview row:
+% #1 = is-phantom (0|1), #2 = canon
+\cs_new_protected:Npn \__compounds_ov_render_label:nn #1#2
+  {
+    \int_compare:nNnTF {#1} = { 1 }
+      {
+        % Phantom parent header: unlinked, formatted main[.sub] from prev snapshot
+        \__compounds_canon_unpack:n {#2}
+        \str_set:Ne \l__compounds_ov_mhash_str { \str_mdfive_hash:V \l__compounds_id_main_str }
+        \tl_set:Ne \l__compounds_ov_tmp_tl
+          {
+            \tl_use:c { g__compounds_prev_mprefix_ \l__compounds_ov_mhash_str _tl }
+            \__compounds_format_int:Ve \l__compounds_main_format_str
+              { \int_use:c { g__compounds_prev_m_ \l__compounds_ov_mhash_str _int } }
+            \str_if_empty:NF \l__compounds_id_sub_str
+              {
+                \__compounds_format_int:Ve \l__compounds_sub_format_str
+                  {
+                    \int_use:c
+                      {
+                        g__compounds_prev_s_
+                        \str_mdfive_hash:e { \l__compounds_id_main_str | \l__compounds_id_sub_str }
+                        _int
+                      }
+                  }
+              }
+          }
+        { \l__compounds_label_font_tl \l__compounds_ov_tmp_tl }
+      }
+      {
+        % Real compound row: render via core (inside no-record gate; clickable link preserved)
+        \group_begin:
+          \str_set_eq:NN \l__compounds_call_link_str \l__compounds_link_mode_str
+          \__compounds_render_single:n {#2}
+        \group_end:
+      }
+  }
+
+% -----------------------------------------------------------------------------
+% Hierarchical Tree Aggregator with Bottom-Up Phantom-Parent Pruning
+% Populates \l__compounds_ov_rows_seq with tuples:
+%   {<depth>}{<is-phantom>}{<canon>}{<page>}
+% -----------------------------------------------------------------------------
+
+\seq_new:N \l__compounds_ov_rows_seq
+\seq_new:N \l__compounds_ov_mains_seq
+\seq_new:N \l__compounds_ov_cur_subs_seq
+\seq_new:N \l__compounds_ov_sub_emitted_seq
+\seq_new:N \l__compounds_ov_main_direct_seq
+
+\int_new:N  \l__compounds_ov_direct_cnt_int
+\bool_new:N \l__compounds_ov_emit_main_bool
+\bool_new:N \l__compounds_ov_emit_sub_bool
+\int_new:N  \l__compounds_ov_base_depth_int
+
+\str_new:N \l__compounds_ov_fmain_str
+\str_new:N \l__compounds_ov_fsub_str
+\str_new:N \l__compounds_ov_fcanon_str
+\str_new:N \l__compounds_ov_fpage_str
+\int_new:N \l__compounds_ov_build_id_int
+
+% Emit one row tuple {depth}{is-phantom}{canon}{page}
+\cs_new_protected:Npn \__compounds_ov_push_row:nnnn #1#2#3#4
+  {
+    \seq_put_right:Ne \l__compounds_ov_rows_seq
+      { {#1} {#2} {#3} {#4} }
+  }
+\cs_generate_variant:Nn \__compounds_ov_push_row:nnnn { eeee }
+
+\cs_new_protected:Npn \__compounds_ov_build_tree:
+  {
+    \seq_clear:N \l__compounds_ov_rows_seq
+    \seq_clear:N \l__compounds_ov_mains_seq
+    \int_incr:N \l__compounds_ov_build_id_int
+
+    % Step 1: Partition filtered shipped entries by main-id and sub-id (preserving sorted order)
+    \compounds_core_map_shipped:n
+      {
+        \compounds_core_get_prop:nnNTF {##1} { used_count } \l__compounds_ov_tmp_tl
+          {
+            \bool_lazy_or:nnT
+              { \int_compare_p:nNn { \l__compounds_ov_tmp_tl } > { 0 } }
+              { \l__compounds_ov_call_unprinted_bool }
+              { \__compounds_ov_ingest_entry:n {##1} }
+          }
+          { }
+      }
+
+    % Step 2: For each main-id family, apply bottom-up phantom-parent pruning
+    \seq_map_inline:Nn \l__compounds_ov_mains_seq
+      { \__compounds_ov_finalize_main:n {##1} }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_ingest_entry:n #1
+  {
+    \__compounds_canon_unpack:n {#1}
+    \str_set_eq:NN \l__compounds_ov_fmain_str \l__compounds_id_main_str
+    \str_set_eq:NN \l__compounds_ov_fsub_str  \l__compounds_id_sub_str
+    \str_set:Ne \l__compounds_ov_mhash_str
+      { \int_use:N \l__compounds_ov_build_id_int _ \str_mdfive_hash:V \l__compounds_ov_fmain_str }
+
+    % Initialize main bucket if first seen in this build
+    \cs_if_exist:cF { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _seen_bool }
+      {
+        \cs_set_eq:cN { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _seen_bool } \c_true_bool
+        \cs_set_eq:cN { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _bare_bool } \c_false_bool
+        \seq_clear_new:c { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _mods_seq }
+        \seq_clear_new:c { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _subs_seq }
+        \seq_put_right:NV \l__compounds_ov_mains_seq \l__compounds_ov_fmain_str
+      }
+
+    \str_if_empty:NTF \l__compounds_ov_fsub_str
+      {
+        \bool_lazy_and:nnTF
+          { \str_if_empty_p:N \l__compounds_id_comps_str }
+          { \str_if_empty_p:N \l__compounds_id_anns_str }
+          { \cs_set_eq:cN { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _bare_bool } \c_true_bool }
+          { \seq_put_right:cn { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _mods_seq } {#1} }
+      }
+      {
+        \str_set:Ne \l__compounds_ov_shash_str
+          {
+            \int_use:N \l__compounds_ov_build_id_int _
+            \str_mdfive_hash:e { \l__compounds_ov_fmain_str | \l__compounds_ov_fsub_str }
+          }
+        \cs_if_exist:cF { l__compounds_ovb_s_ \l__compounds_ov_shash_str _seen_bool }
+          {
+            \cs_set_eq:cN { l__compounds_ovb_s_ \l__compounds_ov_shash_str _seen_bool } \c_true_bool
+            \cs_set_eq:cN { l__compounds_ovb_s_ \l__compounds_ov_shash_str _bare_bool } \c_false_bool
+            \seq_clear_new:c { l__compounds_ovb_s_ \l__compounds_ov_shash_str _mods_seq }
+            \seq_put_right:cV { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _subs_seq }
+              \l__compounds_ov_fsub_str
+          }
+        \bool_lazy_and:nnTF
+          { \str_if_empty_p:N \l__compounds_id_comps_str }
+          { \str_if_empty_p:N \l__compounds_id_anns_str }
+          { \cs_set_eq:cN { l__compounds_ovb_s_ \l__compounds_ov_shash_str _bare_bool } \c_true_bool }
+          { \seq_put_right:cn { l__compounds_ovb_s_ \l__compounds_ov_shash_str _mods_seq } {#1} }
+      }
+  }
+\cs_generate_variant:Nn \seq_put_right:Nn { cn , cV }
+
+% -----------------------------------------------------------------------------
+% Multi-page formatting, range compression (len >= 3), and page hyperlinking
+% -----------------------------------------------------------------------------
+
+\bool_new:N \l__compounds_ov_pg_is_uint_bool
+\bool_new:N \l__compounds_ov_pg_link_mode_bool
+\bool_new:N \l__compounds_ov_pg_has_out_bool
+\bool_new:N \l__compounds_ov_pg_rs_uint_bool
+\bool_new:N \l__compounds_ov_pg_re_uint_bool
+\bool_new:N \l__compounds_ov_pg_cur_uint_bool
+\str_new:N  \l__compounds_ov_pg_rs_p_str
+\str_new:N  \l__compounds_ov_pg_rs_abs_str
+\str_new:N  \l__compounds_ov_pg_re_p_str
+\str_new:N  \l__compounds_ov_pg_re_abs_str
+\int_new:N  \l__compounds_ov_pg_run_len_int
+\int_new:N  \l__compounds_ov_pg_total_int
+
+% Zero-l3regex pure ASCII unsigned integer check
+\cs_new_protected:Npn \__compounds_ov_check_uint:nN #1#2
+  {
+    \str_if_empty:nTF {#1}
+      { \bool_set_false:N #2 }
+      {
+        \bool_set_true:N #2
+        \str_map_inline:nn {#1}
+          {
+            \bool_lazy_or:nnT
+              { \int_compare_p:n { `##1 < `0 } }
+              { \int_compare_p:n { `##1 > `9 } }
+              {
+                \bool_set_false:N #2
+                \str_map_break:
+              }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_pg_emit_one:NN #1#2
+  {
+    \bool_if:NTF \l__compounds_ov_pg_link_mode_bool
+      { \__compounds_hyperref_page_link:VV #1 #2 }
+      { \str_put_right:NV \l__compounds_ov_fpage_str #1 }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_pg_emit_sep:n #1
+  {
+    \bool_if:NTF \l__compounds_ov_pg_link_mode_bool
+      { #1 }
+      { \str_put_right:Nn \l__compounds_ov_fpage_str {#1} }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_pg_flush_run:
+  {
+    \int_compare:nNnT { \l__compounds_ov_pg_run_len_int } > { 0 }
+      {
+        \bool_if:NTF \l__compounds_ov_pg_has_out_bool
+          { \__compounds_ov_pg_emit_sep:n { ,~ } }
+          { \bool_set_true:N \l__compounds_ov_pg_has_out_bool }
+        \int_case:nnF { \l__compounds_ov_pg_run_len_int }
+          {
+            { 1 }
+              { \__compounds_ov_pg_emit_one:NN \l__compounds_ov_pg_rs_p_str \l__compounds_ov_pg_rs_abs_str }
+            { 2 }
+              {
+                \__compounds_ov_pg_emit_one:NN \l__compounds_ov_pg_rs_p_str \l__compounds_ov_pg_rs_abs_str
+                \__compounds_ov_pg_emit_sep:n { ,~ }
+                \__compounds_ov_pg_emit_one:NN \l__compounds_ov_pg_re_p_str \l__compounds_ov_pg_re_abs_str
+              }
+          }
+          {
+            \__compounds_ov_pg_emit_one:NN \l__compounds_ov_pg_rs_p_str \l__compounds_ov_pg_rs_abs_str
+            \__compounds_ov_pg_emit_sep:n { -- }
+            \__compounds_ov_pg_emit_one:NN \l__compounds_ov_pg_re_p_str \l__compounds_ov_pg_re_abs_str
+          }
+        \int_zero:N \l__compounds_ov_pg_run_len_int
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_pg_step:nn #1#2
+  {
+    \bool_lazy_and:nnF
+      { \str_if_eq_p:Vn \l__compounds_ov_call_pages_str { first } }
+      { \int_compare_p:nNn { \l__compounds_ov_pg_total_int } > { 0 } }
+      {
+        \int_incr:N \l__compounds_ov_pg_total_int
+        \__compounds_ov_check_uint:nN {#1} \l__compounds_ov_pg_cur_uint_bool
+        \int_compare:nNnTF { \l__compounds_ov_pg_run_len_int } = { 0 }
+          {
+            \str_set:Nn \l__compounds_ov_pg_rs_p_str {#1}
+            \str_set:Nn \l__compounds_ov_pg_rs_abs_str {#2}
+            \str_set:Nn \l__compounds_ov_pg_re_p_str {#1}
+            \str_set:Nn \l__compounds_ov_pg_re_abs_str {#2}
+            \bool_set_eq:NN \l__compounds_ov_pg_re_uint_bool \l__compounds_ov_pg_cur_uint_bool
+            \int_set:Nn \l__compounds_ov_pg_run_len_int { 1 }
+          }
+          {
+            \bool_lazy_all:nTF
+              {
+                { \l__compounds_ov_pg_re_uint_bool }
+                { \l__compounds_ov_pg_cur_uint_bool }
+                { \int_compare_p:nNn {#2} = { \l__compounds_ov_pg_re_abs_str + 1 } }
+                { \int_compare_p:nNn {#1} = { \l__compounds_ov_pg_re_p_str + 1 } }
+              }
+              {
+                \str_set:Nn \l__compounds_ov_pg_re_p_str {#1}
+                \str_set:Nn \l__compounds_ov_pg_re_abs_str {#2}
+                \int_incr:N \l__compounds_ov_pg_run_len_int
+              }
+              {
+                \__compounds_ov_pg_flush_run:
+                \str_set:Nn \l__compounds_ov_pg_rs_p_str {#1}
+                \str_set:Nn \l__compounds_ov_pg_rs_abs_str {#2}
+                \str_set:Nn \l__compounds_ov_pg_re_p_str {#1}
+                \str_set:Nn \l__compounds_ov_pg_re_abs_str {#2}
+                \bool_set_eq:NN \l__compounds_ov_pg_re_uint_bool \l__compounds_ov_pg_cur_uint_bool
+                \int_set:Nn \l__compounds_ov_pg_run_len_int { 1 }
+              }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_format_pages:nn #1#2
+  {
+    % #1 = canon, #2 = 0 (plain string into \l__compounds_ov_fpage_str) | 1 (emit hyperlinked)
+    \int_compare:nNnTF {#2} = { 1 }
+      { \bool_set_true:N \l__compounds_ov_pg_link_mode_bool }
+      {
+        \bool_set_false:N \l__compounds_ov_pg_link_mode_bool
+        \str_clear:N \l__compounds_ov_fpage_str
+      }
+    \bool_set_false:N \l__compounds_ov_pg_has_out_bool
+    \int_zero:N \l__compounds_ov_pg_run_len_int
+    \int_zero:N \l__compounds_ov_pg_total_int
+    \compounds_core_get_prop:nnNTF {#1} { used_count } \l__compounds_ov_tmp_tl
+      {
+        \int_compare:nNnT { \l__compounds_ov_tmp_tl } > { 0 }
+          {
+            \compounds_core_map_pages:nN {#1} \__compounds_ov_pg_step:nn
+            \__compounds_ov_pg_flush_run:
+          }
+      }
+      { }
+  }
+
+% Helper: get plain page string for canon #1 (empty if unprinted) -> \l__compounds_ov_fpage_str
+\cs_new_protected:Npn \__compounds_ov_fetch_page:n #1
+  { \__compounds_ov_format_pages:nn {#1} { 0 } }
+\cs_generate_variant:Nn \__compounds_ov_fetch_page:n { V }
+
+% Helper: render hyperlinked page list for canon #1 (empty if unprinted)
+\cs_new_protected:Npn \__compounds_ov_render_pages:n #1
+  { \__compounds_ov_format_pages:nn {#1} { 1 } }
+
+% Bottom-up pruning and row emission for one main-id family #1
+\cs_new_protected:Npn \__compounds_ov_finalize_main:n #1
+  {
+    \str_set:Nn \l__compounds_ov_fmain_str {#1}
+    \str_set:Ne \l__compounds_ov_mhash_str
+      { \int_use:N \l__compounds_ov_build_id_int _ \str_mdfive_hash:n {#1} }
+
+    % Bottom-up pass over sub-groups: decide whether each phantom sub is kept or pruned,
+    % and compute direct rendered child count of `main`
+    \int_set:Nn \l__compounds_ov_direct_cnt_int
+      { \seq_count:c { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _mods_seq } }
+
+    \seq_map_inline:cn { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _subs_seq }
+      {
+        \str_set:Ne \l__compounds_ov_shash_str
+          {
+            \int_use:N \l__compounds_ov_build_id_int _
+            \str_mdfive_hash:e { \l__compounds_ov_fmain_str | ##1 }
+          }
+        \bool_if:cTF { l__compounds_ovb_s_ \l__compounds_ov_shash_str _bare_bool }
+          {
+            \cs_set_eq:cN { l__compounds_ovb_s_ \l__compounds_ov_shash_str _keep_bool } \c_true_bool
+            \int_incr:N \l__compounds_ov_direct_cnt_int
+          }
+          {
+            \bool_set_false:N \l__compounds_ov_emit_sub_bool
+            \str_case:Vn \l__compounds_ov_call_phantom_str
+              {
+                { always } { \bool_set_true:N \l__compounds_ov_emit_sub_bool }
+                { omit }   { \bool_set_false:N \l__compounds_ov_emit_sub_bool }
+                { conditional }
+                  {
+                    \bool_lazy_or:nnT
+                      {
+                        \int_compare_p:n
+                          { \seq_count:c { l__compounds_ovb_s_ \l__compounds_ov_shash_str _mods_seq } >= 2 }
+                      }
+                      { \__compounds_ov_has_db_entry_p:e { \l__compounds_ov_fmain_str | ##1 || } }
+                      { \bool_set_true:N \l__compounds_ov_emit_sub_bool }
+                  }
+              }
+            \bool_if:NTF \l__compounds_ov_emit_sub_bool
+              {
+                \cs_set_eq:cN { l__compounds_ovb_s_ \l__compounds_ov_shash_str _keep_bool } \c_true_bool
+                \int_incr:N \l__compounds_ov_direct_cnt_int
+              }
+              {
+                \cs_set_eq:cN { l__compounds_ovb_s_ \l__compounds_ov_shash_str _keep_bool } \c_false_bool
+                \int_add:Nn \l__compounds_ov_direct_cnt_int
+                  { \seq_count:c { l__compounds_ovb_s_ \l__compounds_ov_shash_str _mods_seq } }
+              }
+          }
+      }
+
+    % Decide whether `main` header row is emitted (real or phantom)
+    \bool_if:cTF { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _bare_bool }
+      {
+        \str_set:Ne \l__compounds_ov_fcanon_str { \l__compounds_ov_fmain_str ||| }
+        \__compounds_ov_fetch_page:V \l__compounds_ov_fcanon_str
+        \__compounds_ov_push_row:eeee { 0 } { 0 }
+          { \l__compounds_ov_fcanon_str } { \l__compounds_ov_fpage_str }
+        \int_set:Nn \l__compounds_ov_base_depth_int { 1 }
+      }
+      {
+        \bool_set_false:N \l__compounds_ov_emit_main_bool
+        \str_case:Vn \l__compounds_ov_call_phantom_str
+          {
+            { always } { \bool_set_true:N \l__compounds_ov_emit_main_bool }
+            { omit }   { \bool_set_false:N \l__compounds_ov_emit_main_bool }
+            { conditional }
+              {
+                \bool_lazy_or:nnT
+                  { \int_compare_p:n { \l__compounds_ov_direct_cnt_int >= 2 } }
+                  { \__compounds_ov_has_db_entry_p:e { \l__compounds_ov_fmain_str ||| } }
+                  { \bool_set_true:N \l__compounds_ov_emit_main_bool }
+              }
+          }
+        \bool_if:NTF \l__compounds_ov_emit_main_bool
+          {
+            \__compounds_ov_push_row:eeee { 0 } { 1 }
+              { \l__compounds_ov_fmain_str ||| } { }
+            \int_set:Nn \l__compounds_ov_base_depth_int { 1 }
+          }
+          { \int_set:Nn \l__compounds_ov_base_depth_int { 0 } }
+      }
+
+    % Emit modified variants directly under `main` (e.g. 5^{BArF4})
+    \seq_map_inline:cn { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _mods_seq }
+      {
+        \__compounds_ov_fetch_page:n {##1}
+        \__compounds_ov_push_row:eeee
+          { \int_use:N \l__compounds_ov_base_depth_int } { 0 }
+          {##1} { \l__compounds_ov_fpage_str }
+      }
+
+    % Emit each sub-group in sorted sub-rank order
+    \seq_map_inline:cn { l__compounds_ovb_m_ \l__compounds_ov_mhash_str _subs_seq }
+      {
+        \str_set:Ne \l__compounds_ov_shash_str
+          {
+            \int_use:N \l__compounds_ov_build_id_int _
+            \str_mdfive_hash:e { \l__compounds_ov_fmain_str | ##1 }
+          }
+        \bool_if:cTF { l__compounds_ovb_s_ \l__compounds_ov_shash_str _keep_bool }
+          {
+            \bool_if:cTF { l__compounds_ovb_s_ \l__compounds_ov_shash_str _bare_bool }
+              {
+                \str_set:Ne \l__compounds_ov_fcanon_str { \l__compounds_ov_fmain_str | ##1 || }
+                \__compounds_ov_fetch_page:V \l__compounds_ov_fcanon_str
+                \__compounds_ov_push_row:eeee
+                  { \int_use:N \l__compounds_ov_base_depth_int } { 0 }
+                  { \l__compounds_ov_fcanon_str } { \l__compounds_ov_fpage_str }
+              }
+              {
+                \__compounds_ov_push_row:eeee
+                  { \int_use:N \l__compounds_ov_base_depth_int } { 1 }
+                  { \l__compounds_ov_fmain_str | ##1 || } { }
+              }
+            \seq_map_inline:cn { l__compounds_ovb_s_ \l__compounds_ov_shash_str _mods_seq }
+              {
+                \__compounds_ov_fetch_page:n {####1}
+                \__compounds_ov_push_row:eeee
+                  { \int_eval:n { \l__compounds_ov_base_depth_int + 1 } } { 0 }
+                  {####1} { \l__compounds_ov_fpage_str }
+              }
+          }
+          {
+            % Phantom sub was pruned: promote its modified children to base_depth
+            \seq_map_inline:cn { l__compounds_ovb_s_ \l__compounds_ov_shash_str _mods_seq }
+              {
+                \__compounds_ov_fetch_page:n {####1}
+                \__compounds_ov_push_row:eeee
+                  { \int_use:N \l__compounds_ov_base_depth_int } { 0 }
+                  {####1} { \l__compounds_ov_fpage_str }
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ov_has_db_entry_p:n { e }
+\cs_generate_variant:Nn \seq_map_inline:Nn { cn }
+
+% Internal SPI for overview-tabularray: iterate tree rows calling #1 with 4 args
+%   #1 = function taking {depth}{is-phantom}{canon}{page}
+\cs_new_protected:Npn \__compounds_overview_map_tree:N #1
+  {
+    \seq_map_inline:Nn \l__compounds_ov_rows_seq
+      { #1 ##1 }
+  }
+
+% -----------------------------------------------------------------------------
+% Plain Nested-List Renderer (zero external dependencies)
+% -----------------------------------------------------------------------------
+
+\tl_new:N \l__compounds_ov_list_name_tl
+\tl_new:N \l__compounds_ov_list_form_tl
+
+\cs_new_protected:Npn \__compounds_ov_list_item:nnnn #1#2#3#4
+  {
+    \item
+    \hspace* { \dim_eval:n { 1.5em * #1 } }
+    \__compounds_ov_render_label:nn {#2} {#3}
+    \__compounds_ov_get_name:nN {#3} \l__compounds_ov_list_name_tl
+    \__compounds_ov_get_formula:nN {#3} \l__compounds_ov_list_form_tl
+    \tl_if_empty:NF \l__compounds_ov_list_name_tl
+      { \c_space_tl --- \c_space_tl \l__compounds_ov_list_name_tl }
+    \tl_if_empty:NF \l__compounds_ov_list_form_tl
+      { \c_space_tl ( \l__compounds_ov_list_form_tl ) }
+    \tl_if_blank:nF {#4}
+      {
+        \hfill
+        \compounds_core_get_prop:nnNTF {#3} { pages_count } \l__compounds_ov_tmp_tl
+          {
+            \bool_lazy_and:nnTF
+              { \str_if_eq_p:Vn \l__compounds_ov_call_pages_str { all } }
+              { \int_compare_p:nNn { \l__compounds_ov_tmp_tl } > { 1 } }
+              { pp.\nobreakspace }
+              { p.\nobreakspace }
+          }
+          { p.\nobreakspace }
+        \__compounds_ov_render_pages:n {#3}
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_ov_render_list:
+  {
+    \clist_if_empty:NF \l_compounds_ov_call_columns_clist
+      {
+        \msg_info:nnV { compounds } { overview-columns-ignored }
+          \l_compounds_ov_call_columns_clist
+      }
+    \__compounds_ov_emit_heading:V \l__compounds_ov_call_title_tl
+    \seq_if_empty:NTF \l__compounds_ov_rows_seq
+      { \par \noindent No~compounds~recorded~yet;~rerun~LaTeX. \par }
+      {
+        \begin{list}{}{\setlength{\leftmargin}{0pt}\setlength{\itemsep}{2pt}}
+          \__compounds_overview_map_tree:N \__compounds_ov_list_item:nnnn
+        \end{list}
+      }
+  }
+\cs_generate_variant:Nn \msg_info:nnn { nnV }
+
+% Overridden by compounds-overview-tabularray.def when loaded
+\cs_new_protected:Npn \__compounds_ov_dispatch_tabularray:
+  { \msg_error:nn { compounds } { overview-tabularray-not-loaded } }
+
+% -----------------------------------------------------------------------------
+% Public \printcompoundsoverview[<opts>]
+% -----------------------------------------------------------------------------
+
+\NewDocumentCommand \printcompoundsoverview { O{} }
+  {
+    \group_begin:
+      % Execute inside core's depth-counted no-record gate (front-matter safe,
+      % links active, cleanly distinct from normal \cname calls)
+      \__compounds_norecord_enter:
+      \str_set_eq:NN  \l__compounds_ov_call_backend_str   \l__compounds_ov_backend_str
+      \str_set_eq:NN  \l__compounds_ov_call_phantom_str   \l__compounds_ov_phantom_str
+      \bool_set_eq:NN \l__compounds_ov_call_unprinted_bool \l__compounds_ov_include_unprinted_bool
+      \tl_set_eq:NN   \l__compounds_ov_call_title_tl      \l__compounds_ov_title_tl
+      \tl_set_eq:NN   \l__compounds_ov_call_heading_tl    \l__compounds_ov_heading_tl
+      \str_set_eq:NN  \l__compounds_ov_call_pages_str     \l__compounds_ov_pages_str
+      \tl_clear:N     \l__compounds_ov_call_label_tl
+      \clist_clear:N  \l_compounds_ov_call_columns_clist
+
+      \tl_if_blank:nF {#1}
+        { \keys_set:nn { compounds/overview-call } {#1} }
+
+      \__compounds_ov_build_tree:
+
+      \str_case:Vn \l__compounds_ov_call_backend_str
+        {
+          { list }       { \__compounds_ov_render_list: }
+          { tabularray } { \__compounds_ov_dispatch_tabularray: }
+          { auto }
+            {
+              \bool_if:NTF \g__compounds_ov_has_tabularray_bool
+                { \__compounds_ov_dispatch_tabularray: }
+                { \__compounds_ov_render_list: }
+            }
+        }
+      \__compounds_norecord_leave:
+    \group_end:
+  }
+
+\endinput

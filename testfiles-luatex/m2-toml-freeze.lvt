@@ -1,0 +1,55 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[loader-bib,loader-toml,names]{compounds}
+
+\DeclareCompoundComponent{BArF4}{role=counterion, display={BAr\textsuperscript{F}\textsubscript{4}}, pdfstring={BArF4}}
+\DeclareCompoundAnnotation{rac}{display=\textit{rac}, pdfstring=rac}
+\DeclareCompoundAlias{catrac}{cat.b+counterion:BArF4@rac}
+
+% Load TOML database AND separate .bib database (tests freeze isolation)
+\LoadCompoundsToml{compounds-sample.toml}
+\LoadCompoundsBib{compounds-bib-extra.bib}
+
+\cmpdsetup{
+  loader-toml/freeze-data = true,
+  registry/parent-fallback = true,
+}
+
+\AddToHook{enddocument/end}[test-show-freeze]{%
+  \TIMO
+  \TYPE{=== FROZEN BIB ===}%
+  \SHOWFILE{\jobname.compounds.bib}%
+}
+
+\begin{document}
+\START
+
+\TYPE{=== TOML PARITY CHECK ===}
+\ExplSyntaxOn
+\compounds_registry_get:nnNTF { benz||| } { name } \l_tmpa_tl
+  { \typeout{TOML-BENZ-NAME=\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{TOML-BENZ-NAME=MISSING} }
+\compounds_registry_get:nnNTF { benz||| } { name-de-at } \l_tmpa_tl
+  { \typeout{TOML-BENZ-DEAT=\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{TOML-BENZ-DEAT=MISSING} }
+\compounds_registry_get:nnNTF { tricky||| } { smiles } \l_tmpa_tl
+  { \typeout{TOML-TRICKY-SMILES=\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{TOML-TRICKY-SMILES=MISSING} }
+\compounds_registry_get:nnNTF { cat|b|counterion=BArF4|rac } { name-de } \l_tmpa_tl
+  { \typeout{TOML-CATRAC-DE=\tl_to_str:N \l_tmpa_tl} }
+  { \typeout{TOML-CATRAC-DE=MISSING} }
+\ExplSyntaxOff
+
+% Reference:
+% - benz, tricky, catrac (shipped TOML entries)
+% - cat.c+counterion:BArF4 (triggers parent-fallback access on `cat` ancestor!)
+% - cname_only (read-only \cname access, never shipped)
+% - bib_only_entry (loaded via .bib, MUST NOT be frozen into .compounds.bib!)
+% - unused_shared+ligand:UndeclaredLig, dnp, tbu, no_acr_form, en_only (UNACCESSED -> MUST NOT be frozen!)
+\OMIT
+\cmpd{benz}; \cmpd{tricky}; \cmpd{catrac};
+\cmpd{cat.c+counterion:BArF4};
+\cname{cname_only};
+\cmpd{bib_only_entry}.
+
+\end{document}

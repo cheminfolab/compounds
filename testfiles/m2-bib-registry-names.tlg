@@ -1,0 +1,80 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== ENGLISH ===
+TRICKY-SMILES=C%10CCCCC%10#N.[C@H]\(F)/$Cl
+TRICKY-INCHI=InChI=1S/C7H10ClFN/c8-1-2/h1H
+SUPPLIER=IGNORED
+SHARED-UNDECLARED-MW=400.00
+TPL-NOSUF=\l__compounds_tpl_name_tl  (\l__compounds_tpl_number_tl )
+TPL-SUF=\l__compounds_tpl_name_tl  (\l__compounds_tpl_number_tl , 15 mg)
+=== CNAME READ-ONLY ===
+CNAME-ONLY-USED=NONE
+=== STYLES ===
+Package compounds Warning: Field 'acronym' not found in registry for 'no_acr_form'; falling back to 'name'.
+\g__compounds_uid_occ_53CC2CE0F301A9D77A902239CA901F1A_int=\count...
+Package compounds Warning: Field 'formula' not found in registry for 'no_acr_form'; falling back to 'name'.
+=== PARENT FALLBACK ===
+FB-NAME=palladium catalyst
+FB-MW=NO-INHERIT
+FB-FORMULA=NO-INHERIT
+=== BABEL LOCALIZATION ===
+RES(benz|||,)=[-de]Benzol
+RES(benz|||,de-AT)=[-de-at]Austro-Benzol
+RES(benz|||,en)=[]benzene
+RES(tbu|||,)=[-de]\textit {tert}-Butylchlorid
+CAP-DE-TBU=\text_titlecase_first:nn {de}{\textit {tert}-Butylchlorid}
+RES(benz|||,)=[-fr]benz\`ene
+RES(benz|||,)=[]benzene
+CAP-EN-TBU=\textit {tert}-Butyl chloride
+CAP-EN-DNP=2,4-Dinitrophenol
+RES(benz|||,)=[]benzene
+=== UND FALLBACK ===
+RES(benz|||,)=[-de]Benzol
+=== MAKEUPPERCASE ===
+=== DIAGNOSTICS ===
+! Package compounds Error: Option 'style=acronym' is only valid on naming commands (\cmpd, \Cmpd, \cname, \Cname), not on \cnr.
+Type <return> to continue.
+ ...                                              
+l. ...\cnr[style=acronym]{benz}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bad.bib' (line 2, entry '@string', field ''): @string macros are not supported.
+Type <return> to continue.
+ ...                                              
+l. ......nds_bib_load_file:n { compounds-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bad.bib' (line 5, entry 'bad_quote', field 'name'): double-quoted values are not supported; use braces.
+Type <return> to continue.
+ ...                                              
+l. ......nds_bib_load_file:n { compounds-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bad.bib' (line 9, entry 'bad_concat', field 'name'): '#' string concatenation is not supported.
+Type <return> to continue.
+ ...                                              
+l. ......nds_bib_load_file:n { compounds-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Visual slot key 'slot' is not allowed in chemical data files (entry 'bad_visual|||'). Configure formatting and slots in the LaTeX preamble.
+Type <return> to continue.
+ ...                                              
+l. ......nds_bib_load_file:n { compounds-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Package 'compounds' defines \cmpdsetup (and \cmpd in module 'names') and cannot be loaded together with the 'chemnum' package.
+Type <return> to continue.
+ ...                                              
+l. ...\UseHook { package / chemnum / before }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== PDF BOOKMARKS ===
+PDF-CMPD-TBU=tert-butyl chloride (1)
+PDF-CMPD-FORMULA=C6H6 (2)
+PDF-CNAME-ALIAS=racemic BArF4 salt

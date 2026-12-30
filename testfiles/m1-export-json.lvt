@@ -1,0 +1,39 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[export-json]{compounds}
+
+\DeclareCompoundComponent{BArF4}{
+  role = counterion,
+  display = {BAr\textsuperscript{F}\textsubscript{4}},
+  pdfstring = {BArF4},
+}
+\DeclareCompoundComponent{Quot}{
+  role = ligand,
+  display = {L"1\textbackslash 2},
+  pdfstring = {L"1\textbackslash 2},
+}
+
+\cnrinit{precomp}
+
+\begin{document}
+\START
+\OMIT
+
+Preamble init printed: \cnr{precomp}.
+Body init: \cnrinit{bodyinit}.
+Auto compound: \cnr{auto1}, \cnr{auto1+BArF4}, \cnr{auto1+Quot}.
+Repeat auto: \cnr{auto1}, read-only: \cnr*{auto1}.
+Print bodyinit: \cnr{bodyinit}.
+
+\input{m1-subfile.tex}
+
+\newpage
+Page two compound: \cnr{p2comp}.
+
+\AddToHook{enddocument/end}[test/json-dump]{%
+  \TIMO
+  \TYPE{=== JSON MANIFEST ===}%
+  \SHOWFILE{\jobname.compounds.json}%
+}
+
+\end{document}

@@ -1,0 +1,12 @@
+\documentclass{article}
+\usepackage{compounds}
+\begin{document}
+\ExplSyntaxOn
+\int_step_inline:nn { 500 }
+  {
+    \int_step_inline:nn { 10 }
+      { \cnr { c#1 }~ }
+    \par
+  }
+\ExplSyntaxOff
+\end{document}

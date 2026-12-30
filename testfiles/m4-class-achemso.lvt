@@ -1,0 +1,30 @@
+\input{regression-test.tex}
+\documentclass[journal=jacsat,manuscript=article]{achemso}
+\usepackage[loader-bib,names,quantities,overview-list]{compounds}
+
+\LoadCompoundsBib{compounds-sample.bib}
+
+\author{A. Chemist}
+\affiliation{Department of Chemistry}
+\title{Compounds Package Test with achemso}
+
+\begin{document}
+\START
+\OMIT
+\section{Experimental}
+Treatment of \cmpd[mass={150}{\milli\gram}, equiv=1.0]{benz} with
+\cmpd[fraction=2.5]{cat} afforded \cmpd[yield=85]{tbu}.
+
+\printcompoundsoverview[title={Compounds Summary}]
+\clearpage
+\TIMO
+
+\TYPE{=== ACHEMSO ASSERTIONS ===}
+\ExplSyntaxOn
+\typeout{BENZ=\cnrplain{benz}}
+\typeout{CAT=\cnrplain{cat}}
+\typeout{TBU=\cnrplain{tbu}}
+\ExplSyntaxOff
+
+\OMIT
+\end{document}
