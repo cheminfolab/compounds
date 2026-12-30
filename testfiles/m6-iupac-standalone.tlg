@@ -1,0 +1,215 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== STANDALONE: NO REGISTRY, NO NAMES ===
+REGISTRY=NO
+NAMES=NO
+=== ITALIC PREFIXES AND ELEMENT LOCANTS ===
+IN tert-butyl chloride
+ DIS \textit {tert}-butyl chloride
+ CAP \textit {tert}-Butyl chloride
+ PDF tert-butyl chloride
+IN potassium tert-butoxide
+ DIS potassium \textit {tert}-butoxide
+ CAP Potassium \textit {tert}-butoxide
+ PDF potassium tert-butoxide
+IN cis-but-2-ene
+ DIS \textit {cis}-but-2-ene
+ CAP \textit {cis}-But-2-ene
+ PDF cis-but-2-ene
+IN N,N'-dimethylformamide
+ DIS \textit {N},\textit {N}'-dimethylformamide
+ CAP \textit {N},\textit {N}'-Dimethylformamide
+ PDF N,N'-dimethylformamide
+IN N1-Se-Te-x
+ DIS \textit {N}1-\textit {Se}-\textit {Te}-x
+ CAP \textit {N}1-\textit {Se}-\textit {Te}-X
+ PDF N1-Se-Te-x
+IN 1H,3H-quinazoline-2,4-dione
+ DIS 1\textit {H},3\textit {H}-quinazoline-2,4-dione
+ CAP 1\textit {H},3\textit {H}-Quinazoline-2,4-dione
+ PDF 1H,3H-quinazoline-2,4-dione
+IN isopropyl iso-octane
+ DIS isopropyl iso-octane
+ CAP Isopropyl iso-octane
+ PDF isopropyl iso-octane
+=== STEREODESCRIPTORS ===
+IN (Z)-N-(2-bromophenyl)benzimidoyl chloride
+ DIS (\textit {Z})-\textit {N}-(2-bromophenyl)benzimidoyl chloride
+ CAP (\textit {Z})-\textit {N}-(2-Bromophenyl)benzimidoyl chloride
+ PDF (Z)-N-(2-bromophenyl)benzimidoyl chloride
+IN (1R,2S)-cyclohexane-1,2-diol
+ DIS (1\textit {R},2\textit {S})-cyclohexane-1,2-diol
+ CAP (1\textit {R},2\textit {S})-Cyclohexane-1,2-diol
+ PDF (1R,2S)-cyclohexane-1,2-diol
+IN (1R*,2S*)-diol
+ DIS (1\textit {R}*,2\textit {S}*)-diol
+ CAP (1\textit {R}*,2\textit {S}*)-Diol
+ PDF (1R*,2S*)-diol
+IN (aR)-binol
+ DIS (\textit {aR})-binol
+ CAP (\textit {aR})-Binol
+ PDF (aR)-binol
+IN (3aR,7aS)-indene
+ DIS (3a\textit {R},7a\textit {S})-indene
+ CAP (3a\textit {R},7a\textit {S})-Indene
+ PDF (3aR,7aS)-indene
+IN (+)-(R)-limonene
+ DIS (+)-(\textit {R})-limonene
+ CAP (+)-(\textit {R})-Limonene
+ PDF (+)-(R)-limonene
+IN (-)-menthol
+ DIS (-)-menthol
+ CAP (-)-Menthol
+ PDF (-)-menthol
+IN (+/-)-ibuprofen
+ DIS (\textpm )-ibuprofen
+ CAP (\textpm )-Ibuprofen
+ PDF (\textpm )-ibuprofen
+=== FUSION LOCANTS AND BRACKETS ===
+IN 2-arylbenzo[d][1,3]tellurazole
+ DIS 2-arylbenzo[\textit {d}][1,3]tellurazole
+ CAP 2-Arylbenzo[\textit {d}][1,3]tellurazole
+ PDF 2-arylbenzo[d][1,3]tellurazole
+IN pyrrolo[1,2-a]pyrazine
+ DIS pyrrolo[1,2-\textit {a}]pyrazine
+ CAP Pyrrolo[1,2-\textit {a}]pyrazine
+ PDF pyrrolo[1,2-a]pyrazine
+IN dibenzo[b,d]furan
+ DIS dibenzo[\textit {b},\textit {d}]furan
+ CAP Dibenzo[\textit {b},\textit {d}]furan
+ PDF dibenzo[b,d]furan
+IN bicyclo[2.2.1]heptane
+ DIS bicyclo[2.2.1]heptane
+ CAP Bicyclo[2.2.1]heptane
+ PDF bicyclo[2.2.1]heptane
+IN [d6]-DMSO
+ DIS [d6]-DMSO
+ CAP [d6]-DMSO
+ PDF [d6]-DMSO
+IN [Rh(cod)Cl]2
+ DIS [Rh(cod)Cl]2
+ CAP [Rh(cod)Cl]2
+ PDF [Rh(cod)Cl]2
+=== SMALL CAPS ===
+IN D-glucose
+ DIS \textsc {d}-glucose
+ CAP \textsc {d}-Glucose
+ PDF D-glucose
+IN N-acetyl-L-alanine
+ DIS \textit {N}-acetyl-\textsc {l}-alanine
+ CAP \textit {N}-Acetyl-\textsc {l}-alanine
+ PDF N-acetyl-L-alanine
+IN DL-lactide
+ DIS \textsc {dl}-lactide
+ CAP \textsc {dl}-Lactide
+ PDF DL-lactide
+IN D,L-lactide
+ DIS \textsc {d},\textsc {l}-lactide
+ CAP \textsc {d},\textsc {l}-Lactide
+ PDF D,L-lactide
+=== GREEK ===
+IN (eta5-cyclopentadienyl)iron
+ DIS (\ensuremath {\eta ^{5}}-cyclopentadienyl)iron
+ CAP (\ensuremath {\eta ^{5}}-Cyclopentadienyl)iron
+ PDF (<eta>5-cyclopentadienyl)iron
+IN (kappa2-bipyridine)nickel
+ DIS (\ensuremath {\kappa ^{2}}-bipyridine)nickel
+ CAP (\ensuremath {\kappa ^{2}}-Bipyridine)nickel
+ PDF (<kappa>2-bipyridine)nickel
+IN (mu2-chloro)dirhodium
+ DIS (\ensuremath {\mu _{2}}-chloro)dirhodium
+ CAP (\ensuremath {\mu _{2}}-Chloro)dirhodium
+ PDF (<mu>2-chloro)dirhodium
+IN mu-oxo
+ DIS \ensuremath {\mu }-oxo
+ CAP \ensuremath {\mu }-Oxo
+ PDF <mu>-oxo
+IN alpha-pinene
+ DIS \ensuremath {\alpha }-pinene
+ CAP \ensuremath {\alpha }-Pinene
+ PDF <alpha>-pinene
+IN Delta-tris(ethylenediamine)cobalt
+ DIS \ensuremath {\mathrm {\Delta }}-tris(ethylenediamine)cobalt
+ CAP \ensuremath {\mathrm {\Delta }}-Tris(ethylenediamine)cobalt
+ PDF <Delta>-tris(ethylenediamine)cobalt
+=== UNCHANGED ORDINARY WORDS AND LOCANTS ===
+IN bromo-chloro-oxo-acetate metal betaine muriatic
+ DIS bromo-chloro-oxo-acetate metal betaine muriatic
+ CAP Bromo-chloro-oxo-acetate metal betaine muriatic
+ PDF bromo-chloro-oxo-acetate metal betaine muriatic
+IN B-ring C-terminal H-bond 2D-nmr
+ DIS B-ring C-terminal H-bond 2D-nmr
+ CAP B-ring C-terminal H-bond 2D-nmr
+ PDF B-ring C-terminal H-bond 2D-nmr
+IN 4aH-fluorene
+ DIS 4aH-fluorene
+ CAP 4aH-Fluorene
+ PDF 4aH-fluorene
+IN (kappa2N,N'-bipyridine)nickel
+ DIS (kappa2N,N'-bipyridine)nickel
+ CAP (Kappa2N,N'-bipyridine)nickel
+ PDF (kappa2N,N'-bipyridine)nickel
+IN 2(1H)-pyridone
+ DIS 2(1H)-pyridone
+ CAP 2(1H)-Pyridone
+ PDF 2(1H)-pyridone
+IN cobalt(III) acetate
+ DIS cobalt(III) acetate
+ CAP Cobalt(III) acetate
+ PDF cobalt(III) acetate
+=== ESCAPES AND EXISTING MARKUP ===
+IN {S}-block reagent
+ DIS S-block reagent
+ CAP S-block reagent
+ PDF S-block reagent
+IN {D}-labeled water
+ DIS D-labeled water
+ CAP D-labeled water
+ PDF D-labeled water
+IN {p}-type {o}-ring
+ DIS p-type o-ring
+ CAP P-type o-ring
+ PDF p-type o-ring
+IN \textit {tert}-butyl\-lithium
+ DIS \textit {tert}-butyl\-lithium
+ CAP \textit {tert}-Butyl\-lithium
+ PDF \textit {tert}-butyl\-lithium
+IN (\textit {Z})-\textit {N,N}-dimethyl
+ DIS (\textit {Z})-\textit {N,N}-dimethyl
+ CAP (\textit {Z})-\textit {N,N}-Dimethyl
+ PDF (\textit {Z})-\textit {N,N}-dimethyl
+IN ($\eta ^5$-cyclopentadienyl)iron
+ DIS ($\eta ^5$-cyclopentadienyl)iron
+ CAP ($\eta ^5$-Cyclopentadienyl)iron
+ PDF ($\eta ^5$-cyclopentadienyl)iron
+IN {\itshape N}-methyl
+ DIS {\itshape N}-methyl
+ CAP {\itshape N}-Methyl
+ PDF {\itshape N}-methyl
+IN \textcolor {red}{N}-methyl
+ DIS \textcolor {red}{N}-methyl
+ CAP \textcolor {red}{N}-Methyl
+ PDF \textcolor {red}{N}-methyl
+IN \"athyl-S-oxid
+ DIS \"athyl-\textit {S}-oxid
+ CAP \"Athyl-\textit {S}-oxid
+ PDF \"athyl-S-oxid
+IN \ch [a=b]{CO2} gas
+ DIS \ch [a=b]{CO2} gas
+ CAP \ch [a=b]{CO2} gas
+ PDF \ch [a=b]{CO2} gas
+IN 
+ DIS 
+ CAP 
+ PDF 
+=== UTF-8 GREEK EQUALS ASCII GREEK ===
+SAME(eta5-x)=YES/YES
+SAME(kappa2-x)=YES/YES
+SAME(mu3-x)=YES/YES
+SAME(alpha-x)=YES/YES
+SAME(Lambda-x)=YES/YES
+SAME((+/-)-x)=YES/YES
+=== CASE PROTECTION ===
+UPPER=A \iupac {tert-butyl}
+=== BOOKMARKS ===
+BOOKMARK=PLAIN

@@ -2,7 +2,7 @@
 
 Composable LaTeX3 (`expl3`) package for chemical compound numbering, cross-referencing, multilingual metadata, inline reagent quantities, and hierarchical compound overviews.
 
-**Version:** `0.1.0` (`2026-12-22`)
+**Version:** `0.2.0` (`2026-12-31`)
 **Engines:** `pdfLaTeX`, `XeLaTeX`, `LuaLaTeX`
 **Baseline:** LaTeX2e `2023-11-01`+ (TeX Live 2024+)
 
@@ -19,6 +19,7 @@ Composable LaTeX3 (`expl3`) package for chemical compound numbering, cross-refer
 | `loader-bib` | Cross-engine non-regex `expl3` `.bib` database loader | Core |
 | `loader-toml` | Read-only `LuaLaTeX` TOML loader + pruned `.compounds.bib` freeze export | `LuaLaTeX` |
 | `names` | Localized `\cmpd`, `\Cmpd`, `\cname`, `\Cname` (`babel`/`polyglossia`) | Core |
+| `iupac` | Automatic formatting of plain-text chemical names (italic locants, small caps, Greek, capitalization, sort keys, bookmarks) + `\iupac`, `\Iupac` | Core |
 | `quantities` | Inline reagent quantities (`mass`, `volume`, `amount`, `concentration`, `equiv`, `yield`, `purity`, `fraction`) + scoped `siunitx` rounding | `siunitx` v3 (`2021-05-17`+) |
 | `overview-list` | Hierarchical tree aggregator with bottom-up phantom-parent pruning & KOMA-Script/list renderer | Core |
 | `overview-tabularray` | `longtblr` overview table with automatic `twocolumn`/`multicol`/`revtex4-2` fallback | `tabularray` `2024A`+ |
@@ -44,6 +45,31 @@ Treatment of \cmpd[mass={150}{\milli\gram}, equiv=1.0]{benz} with
 \printcompoundsoverview
 \end{document}
 ```
+
+## Automatic Name Formatting
+
+With the `iupac` module, names can be stored as plain text:
+
+```bibtex
+@compound{imcl,
+  name    = {(Z)-N-(2-bromophenyl)benzimidoyl chloride},
+  name-de = {(Z)-N-(2-Bromphenyl)benzimidoylchlorid},
+}
+@compound{sub,
+  iupac      = {2-iodoaniline},
+  exact-mass = 218.9545,
+  mp         = {56--58},
+  mp-dec     = true,
+}
+```
+
+- `\cmpd{imcl}` prints (*Z*)-*N*-(2-bromophenyl)benzimidoyl chloride; `\Cmpd{imcl}` capitalizes "Bromophenyl" without a `name-cap` field.
+- `eta5-`, `η5-`, `mu2-`, and `alpha-` print as Greek letters on all three engines. `iupac/greek = auto | math | text` selects the style.
+- Braces protect ordinary text (`{S}-block`), and `iupac-format = false` switches formatting off for one entry.
+- `\cname[style=iupac]{...}` prints the systematic name. An entry can define `iupac` without `name`.
+- `\printcompoundsoverview[sort=name]` lists compounds alphabetically and ignores leading prefixes (*tert*-butyl chloride under B). `\printacronyms` does the same for short forms (*t*-BuOK under B).
+
+The manual (`docs/ctan/compounds.tex`) lists all recognized tokens, database fields, and limitations.
 
 ## Development & Verification
 

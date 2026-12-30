@@ -1,5 +1,5 @@
 % compounds-acronyms.def — Internal backend-agnostic acronym bridge
-\ProvidesExplFile{compounds-acronyms.def}{2026-12-30}{0.1.0}
+\ProvidesExplFile{compounds-acronyms.def}{2026-12-31}{0.2.0}
   {Internal backend-agnostic acronym bridge for compounds}
 
 \__compounds_load_module_file:n { registry }
@@ -31,11 +31,6 @@
 
 \cs_new_protected:Npn \compounds_acronyms_deactivate:
   { \bool_gset_false:N \g__compounds_ac_active_bool }
-
-\msg_new:nnn { compounds } { key-preamble-only }
-  {
-    Option~'#1'~may~only~be~set~in~the~preamble.
-  }
 
 \msg_new:nnn { compounds } { invalid-acronym-id }
   {
@@ -349,20 +344,14 @@
 \tl_new:N  \l__compounds_ac_purify_tl
 \str_new:N \l__compounds_ac_purify_str
 
-\cs_new:Npn \__compounds_ac_chem_passthrough:w #1
-  {
-    \str_if_eq:nnTF {#1} { [ }
-      { \__compounds_ac_chem_skip_opt:w }
-      {#1}
-  }
-\cs_new:Npn \__compounds_ac_chem_skip_opt:w #1 ] #2 {#2}
-
 % #1 = source tl csname, #2 = out plain str, #3 = out folded str
 \cs_new_protected:Npn \__compounds_ac_purify_and_fold:cNN #1#2#3
   {
     \group_begin:
-      \cs_set_eq:NN \ch \__compounds_ac_chem_passthrough:w
-      \cs_set_eq:NN \ce \__compounds_ac_chem_passthrough:w
+      \cs_set_eq:NN \ch \__compounds_reg_chem_passthrough:w
+      \cs_set_eq:NN \ce \__compounds_reg_chem_passthrough:w
+      % Greek in `iupac` bookmark tokens: take the UTF-8 letter
+      \cs_set_eq:NN \ifpdfstringunicode \use_i:nn
       \tl_set:Ne \l__compounds_ac_purify_tl { \text_purify:v {#1} }
       \str_set:Ne \l__compounds_ac_purify_str
         { \tl_trim_spaces:e { \tl_to_str:N \l__compounds_ac_purify_tl } }
@@ -383,6 +372,7 @@
 
 \seq_new:N  \l__compounds_ac_chain_seq
 \seq_new:N  \l__compounds_ac_name_sufs_seq
+\seq_new:N  \l__compounds_ac_iupac_sufs_seq
 \bool_new:N \l__compounds_ac_has_name_bool
 \str_new:N  \l__compounds_ac_src_canon_str
 \str_new:N  \l__compounds_ac_src_hash_str
@@ -406,12 +396,26 @@
       { \prg_return_false: }
   }
 
+\prg_new_conditional:Npnn \__compounds_ac_is_iupac_field:n #1 { p , T }
+  {
+    \bool_lazy_and:nnTF
+      { ! \str_if_eq_p:nn {#1} { iupac-format } }
+      {
+        \bool_lazy_or_p:nn
+          { \str_if_eq_p:nn {#1} { iupac } }
+          { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 6 } } { iupac- } }
+      }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+
 \prg_new_conditional:Npnn \__compounds_ac_is_bridged_display_field:n #1 { T , F , TF }
   {
     \bool_lazy_any:nTF
       {
         { \str_if_eq_p:nn {#1} { name } }
         { \str_if_eq_p:nn {#1} { name-cap } }
+        { \__compounds_ac_is_iupac_field_p:n {#1} }
         { \str_if_eq_p:nn {#1} { acronym } }
         { \str_if_eq_p:nn {#1} { acronym-pdfstring } }
         { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 5 } } { name- } }
@@ -435,8 +439,14 @@
         \tl_gset_eq:cc
           { g__compounds_ac_tok_ \l__compounds_ac_hash_str _ #3 _tl }
           { g__compounds_reg_ #2 _t_ #3 _tl }
+        \__compounds_ac_cache_iupac:nn {#2} {#3}
         \__compounds_ac_purify_and_fold:cNN
-          { g__compounds_ac_tok_ \l__compounds_ac_hash_str _ #3 _tl }
+          {
+            % Plain text of a formatted name comes from its bookmark tokens
+            \cs_if_exist:cTF { g__compounds_iupac_ #2 _ #3 _pdf_tl }
+              { g__compounds_iupac_ #2 _ #3 _pdf_tl }
+              { g__compounds_ac_tok_ \l__compounds_ac_hash_str _ #3 _tl }
+          }
           \l__compounds_ac_plain_str
           \l__compounds_ac_fold_str
         \__compounds_ac_str_gset_new:nV
@@ -453,21 +463,99 @@
   }
 \cs_generate_variant:Nn \__compounds_ac_cache_field:nnn { VVn }
 
-% Pre-build \text_case_switch:nnnn token list for name<suf> when name-cap<suf> exists
+% Copy the `iupac` artifacts of field #2 from source hash #1 to the target entry.
+% Older copies are dropped first: the fallback chain runs from parent to child,
+% and a child with iupac-format = false must not keep its parent's values.
+\cs_new_protected:Npn \__compounds_ac_cache_iupac:nn #1#2
+  {
+    \cs_undefine:c { g__compounds_ac_cap_ \l__compounds_ac_hash_str _ #2 _tl }
+    \cs_undefine:c { g__compounds_ac_pdf_ \l__compounds_ac_hash_str _ #2 _tl }
+    \cs_undefine:c { g__compounds_ac_acsort_ \l__compounds_ac_hash_str _ #2 _str }
+    \cs_if_exist:cT { g__compounds_iupac_ #1 _ #2 _pdf_tl }
+      {
+        \tl_new:c { g__compounds_ac_pdf_ \l__compounds_ac_hash_str _ #2 _tl }
+        \tl_gset_eq:cc
+          { g__compounds_ac_pdf_ \l__compounds_ac_hash_str _ #2 _tl }
+          { g__compounds_iupac_ #1 _ #2 _pdf_tl }
+      }
+    \cs_if_exist:cT { g__compounds_iupac_ #1 _ #2 _cap_tl }
+      {
+        \tl_new:c { g__compounds_ac_cap_ \l__compounds_ac_hash_str _ #2 _tl }
+        \tl_gset_eq:cc
+          { g__compounds_ac_cap_ \l__compounds_ac_hash_str _ #2 _tl }
+          { g__compounds_iupac_ #1 _ #2 _cap_tl }
+      }
+    \str_if_eq:eeT { \str_range:nnn {#2} { 1 } { 7 } } { acronym }
+      {
+        \cs_if_exist:cT { g__compounds_iupac_ #1 _ #2 _sort_str }
+          {
+            \str_new:c { g__compounds_ac_acsort_ \l__compounds_ac_hash_str _ #2 _str }
+            \str_gset_eq:cc
+              { g__compounds_ac_acsort_ \l__compounds_ac_hash_str _ #2 _str }
+              { g__compounds_iupac_ #1 _ #2 _sort_str }
+          }
+      }
+  }
+\cs_generate_variant:Nn \str_gset_eq:NN { cc }
+
+% Entries with iupac<suf> but no name<suf> use the systematic name as their
+% long form: alias the cached values, so that all expandable dispatchers work
+\cs_new_protected:Npn \__compounds_ac_backfill_names:
+  {
+    \seq_remove_duplicates:N \l__compounds_ac_iupac_sufs_seq
+    \seq_map_inline:Nn \l__compounds_ac_iupac_sufs_seq
+      {
+        \seq_if_in:NnF \l__compounds_ac_name_sufs_seq {##1}
+          {
+            \bool_set_true:N \l__compounds_ac_has_name_bool
+            \seq_put_right:Nn \l__compounds_ac_name_sufs_seq {##1}
+            \cs_gset_eq:cN { g__compounds_ac_bf_ \l__compounds_ac_hash_str _name ##1 _bool }
+              \c_true_bool
+            \__compounds_ac_alias_iupac:nnn { tok }   { tl }  {##1}
+            \__compounds_ac_alias_iupac:nnn { plain } { str } {##1}
+            \__compounds_ac_alias_iupac:nnn { fold }  { str } {##1}
+            \__compounds_ac_alias_iupac:nnn { cap }   { tl }  {##1}
+            \__compounds_ac_alias_iupac:nnn { pdf }   { tl }  {##1}
+          }
+      }
+  }
+% #1 = cache, #2 = variable type, #3 = suffix
+\cs_new_protected:Npn \__compounds_ac_alias_iupac:nnn #1#2#3
+  {
+    \cs_if_exist:cT { g__compounds_ac_ #1 _ \l__compounds_ac_hash_str _iupac #3 _ #2 }
+      {
+        \cs_gset_eq:cc
+          { g__compounds_ac_ #1 _ \l__compounds_ac_hash_str _name  #3 _ #2 }
+          { g__compounds_ac_ #1 _ \l__compounds_ac_hash_str _iupac #3 _ #2 }
+      }
+  }
+
+% Pre-build \text_case_switch:nnnn token list for name<suf>. The capitalized
+% form is name-cap<suf> (unless name<suf> was filled in from iupac<suf>), else
+% the display-cap artifact of the `iupac` module; without either, build nothing.
 \cs_new_protected:Npn \__compounds_ac_build_case_switch:nn #1#2
   {
     % #1 = hash, #2 = suffix ("" or "-<lang>")
-    \cs_if_exist:cT { g__compounds_ac_tok_ #1 _ name-cap #2 _tl }
+    \bool_lazy_and:nnTF
+      { \cs_if_exist_p:c { g__compounds_ac_tok_ #1 _ name-cap #2 _tl } }
+      { ! \cs_if_exist_p:c { g__compounds_ac_bf_ #1 _name #2 _bool } }
+      { \__compounds_ac_build_case_switch:nnn {#1} {#2} { g__compounds_ac_tok_ #1 _ name-cap #2 _tl } }
       {
-        \tl_gclear_new:c { g__compounds_ac_long_ #1 _ name #2 _tl }
-        \tl_gset:ce { g__compounds_ac_long_ #1 _ name #2 _tl }
-          {
-            \exp_not:N \text_case_switch:nnnn
-              { \exp_not:v { g__compounds_ac_tok_ #1 _ name #2 _tl } }
-              { \exp_not:N \text_uppercase:n { \exp_not:v { g__compounds_ac_tok_ #1 _ name #2 _tl } } }
-              { \exp_not:N \text_lowercase:n { \exp_not:v { g__compounds_ac_tok_ #1 _ name #2 _tl } } }
-              { \exp_not:v { g__compounds_ac_tok_ #1 _ name-cap #2 _tl } }
-          }
+        \cs_if_exist:cT { g__compounds_ac_cap_ #1 _ name #2 _tl }
+          { \__compounds_ac_build_case_switch:nnn {#1} {#2} { g__compounds_ac_cap_ #1 _ name #2 _tl } }
+      }
+  }
+\cs_new_protected:Npn \__compounds_ac_build_case_switch:nnn #1#2#3
+  {
+    % #3 = csname of the capitalized form
+    \tl_gclear_new:c { g__compounds_ac_long_ #1 _ name #2 _tl }
+    \tl_gset:ce { g__compounds_ac_long_ #1 _ name #2 _tl }
+      {
+        \exp_not:N \text_case_switch:nnnn
+          { \exp_not:v { g__compounds_ac_tok_ #1 _ name #2 _tl } }
+          { \exp_not:N \text_uppercase:n { \exp_not:v { g__compounds_ac_tok_ #1 _ name #2 _tl } } }
+          { \exp_not:N \text_lowercase:n { \exp_not:v { g__compounds_ac_tok_ #1 _ name #2 _tl } } }
+          { \exp_not:v {#3} }
       }
   }
 \cs_generate_variant:Nn \__compounds_ac_build_case_switch:nn { Vn }
@@ -509,6 +597,7 @@
                     \bool_set_false:N \l__compounds_ac_has_name_bool
                     \str_clear:N \l__compounds_ac_tag_str
                     \seq_clear:N \l__compounds_ac_name_sufs_seq
+                    \seq_clear:N \l__compounds_ac_iupac_sufs_seq
                     \seq_gclear_new:c { g__compounds_ac_anc_ \l__compounds_ac_hash_str _seq }
 
                     % 5. Bottom-up fallback merge (main||| -> main|sub|| -> <canon>)
@@ -550,6 +639,11 @@
                                                 \seq_put_right:Ne \l__compounds_ac_name_sufs_seq
                                                   { \str_range:nnn {####1} { 5 } { -1 } }
                                               }
+                                            \__compounds_ac_is_iupac_field:nT {####1}
+                                              {
+                                                \seq_put_right:Ne \l__compounds_ac_iupac_sufs_seq
+                                                  { \str_range:nnn {####1} { 6 } { -1 } }
+                                              }
                                             \__compounds_ac_cache_field:VVn
                                               \l__compounds_ac_src_canon_str
                                               \l__compounds_ac_src_hash_str
@@ -569,6 +663,11 @@
                                                 \seq_put_right:Ne \l__compounds_ac_name_sufs_seq
                                                   { \str_range:nnn {####1} { 5 } { -1 } }
                                               }
+                                            \__compounds_ac_is_iupac_field:nT {####1}
+                                              {
+                                                \seq_put_right:Ne \l__compounds_ac_iupac_sufs_seq
+                                                  { \str_range:nnn {####1} { 6 } { -1 } }
+                                              }
                                             \__compounds_ac_cache_field:VVn
                                               \l__compounds_ac_src_canon_str
                                               \l__compounds_ac_src_hash_str
@@ -583,10 +682,11 @@
                           }
                       }
 
-                    % 6. Mandatory name check
+                    % 6. Mandatory name check (iupac<suf> stands in for a missing name<suf>)
+                    \__compounds_ac_backfill_names:
                     \bool_if:NTF \l__compounds_ac_has_name_bool
                       {
-                        % Pre-build \text_case_switch:nnnn token lists for name-cap<suf> entries
+                        % Pre-build \text_case_switch:nnnn token lists
                         \seq_remove_duplicates:N \l__compounds_ac_name_sufs_seq
                         \seq_map_inline:Nn \l__compounds_ac_name_sufs_seq
                           { \__compounds_ac_build_case_switch:Vn \l__compounds_ac_hash_str {##1} }
@@ -760,7 +860,57 @@
       }
   }
 
-% 3. sort / index-sort dispatcher (acronym-sort -> purified short)
+% Same, but the name itself is protected from further expansion
+\cs_new:Npn \compounds_acronyms_long_noexp:n #1
+  {
+    \__compounds_ac_emit_long_noexp:ne {#1}
+      {
+        \__compounds_ac_resolve_active_exp:nne {#1} { name }
+          { \compounds_lang_current_bcp_exp: }
+      }
+  }
+\cs_new:Npn \__compounds_ac_emit_long_noexp:nn #1#2
+  {
+    \str_if_eq:nnTF {#2} { ! }
+      { \str_use:c { g__compounds_ac_id_ #1 _str } }
+      {
+        \cs_if_exist:cTF { g__compounds_ac_long_ #1 _ name #2 _tl }
+          { \exp_not:v { g__compounds_ac_long_ #1 _ name #2 _tl } }
+          { \exp_not:v { g__compounds_ac_tok_ #1 _ name #2 _tl } }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ac_emit_long_noexp:nn { ne }
+
+% Long form for hyperref bookmarks (bookmark tokens of `iupac`, else plain text)
+\cs_new:Npn \compounds_acronyms_long_pdf_exp:n #1
+  {
+    \__compounds_ac_emit_long_pdf:ne {#1}
+      {
+        \__compounds_ac_resolve_active_exp:nne {#1} { name }
+          { \compounds_lang_current_bcp_exp: }
+      }
+  }
+\cs_new:Npn \__compounds_ac_emit_long_pdf:nn #1#2
+  {
+    \cs_if_exist:cTF { g__compounds_ac_pdf_ #1 _name #2 _tl }
+      { \tl_use:c { g__compounds_ac_pdf_ #1 _name #2 _tl } }
+      { \compounds_acronyms_plain_long_exp:n {#1} }
+  }
+\cs_generate_variant:Nn \__compounds_ac_emit_long_pdf:nn { ne }
+
+% 3. sort / index-sort dispatcher
+%    (acronym-sort -> prefix-stripped `iupac` key -> purified short)
+\cs_new:Npn \__compounds_ac_emit_sort_or_fb:nnn #1#2#3
+  {
+    \str_if_eq:nnTF {#2} { ! }
+      {#3}
+      {
+        \cs_if_exist:cTF { g__compounds_ac_acsort_ #1 _acronym #2 _str }
+          { \str_use:c { g__compounds_ac_acsort_ #1 _acronym #2 _str } }
+          { \str_use:c { g__compounds_ac_plain_ #1 _acronym #2 _str } }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ac_emit_sort_or_fb:nnn { nen }
 \cs_new:Npn \compounds_acronyms_sort_exp:n #1
   {
     \cs_if_exist:cTF { g__compounds_ac_sort_ #1 _str }
@@ -769,9 +919,9 @@
         \bool_lazy_and:nnTF
           { ! \cs_if_exist_p:c { g__compounds_ac_langac_ #1 _bool } }
           { \cs_if_exist_p:c { g__compounds_ac_plain_ #1 _acronym_str } }
-          { \str_use:c { g__compounds_ac_plain_ #1 _acronym_str } }
+          { \__compounds_ac_emit_sort_or_fb:nnn {#1} { } { } }
           {
-            \__compounds_ac_emit_plain_or_fb:nnen {#1} { acronym }
+            \__compounds_ac_emit_sort_or_fb:nen {#1}
               {
                 \__compounds_ac_resolve_active_exp:nne {#1} { acronym }
                   { \compounds_lang_current_bcp_exp: }

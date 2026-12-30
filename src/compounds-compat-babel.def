@@ -1,5 +1,5 @@
 % compounds-compat-babel.def — Internal on-demand babel/polyglossia adapter
-\ProvidesExplFile{compounds-compat-babel.def}{2026-12-22}{0.1.0}
+\ProvidesExplFile{compounds-compat-babel.def}{2026-12-31}{0.2.0}
   {Language adapter for babel and polyglossia in compounds}
 
 \cs_generate_variant:Nn \str_lowercase:n { e }
@@ -207,16 +207,22 @@
   }
 
 % -----------------------------------------------------------------------------
-% Ordered localized registry probe SPI:
-%   compounds_lang_resolve_field:nnnNTF {<canon>} {<field-base>} {<override>} {\l_tmpa_tl} {<T>} {<F>}
-% Order:
+% Ordered localized registry probe SPIs:
+%   compounds_lang_resolve_pair:nnnnNTF
+%     {<canon>} {<primary-base>} {<secondary-base>} {<override>} {\l_tmpa_tl} {<T>} {<F>}
+%   compounds_lang_resolve_field:nnnNTF
+%     {<canon>} {<field-base>} {<override>} {\l_tmpa_tl} {<T>} {<F>}
+% Each language bucket is probed with the primary base, then the secondary base
+% (unless empty), before moving to the next bucket. Bucket order:
 %   1. override (exact -> primary -> default)
 %   2. babel/polyglossia active (exact tag -> primary language -> \languagename if \BCPdata empty -> default)
 %   3. no language package & no override (default -> -en fallback)
-% Stores winning suffix (e.g., "-de-at", "-de", or "") in \l_compounds_lang_resolved_suffix_str
+% Stores the winning base in \l_compounds_lang_resolved_base_str and the winning
+% suffix (e.g., "-de-at", "-de", or "") in \l_compounds_lang_resolved_suffix_str
 % so \Cmpd/\Cname lock the winning bucket before checking name-cap<suffix>.
 % -----------------------------------------------------------------------------
 
+\str_new:N \l_compounds_lang_resolved_base_str
 \str_new:N \l_compounds_lang_resolved_suffix_str
 \str_new:N \l__compounds_probe_ovr_str
 \str_new:N \l__compounds_probe_tag_str
@@ -224,29 +230,40 @@
 \str_new:N \l__compounds_probe_field_str
 \bool_new:N \l__compounds_probe_found_bool
 
-\cs_new_protected:Npn \__compounds_probe_try:nnnnN #1#2#3#4#5
+\cs_new_protected:Npn \__compounds_probe_try:nnnN #1#2#3#4
   {
-    % #1 = canon, #2 = field-base, #3 = suffix ("" or "-de"), #4 = mode, #5 = out tl
-    \bool_if:NF \l__compounds_probe_found_bool
+    % #1 = canon, #2 = field-base (skipped when empty), #3 = suffix ("" or "-de"), #4 = out tl
+    \bool_lazy_or:nnF
+      { \l__compounds_probe_found_bool }
+      { \tl_if_empty_p:n {#2} }
       {
         \str_set:Ne \l__compounds_probe_field_str { #2 #3 }
-        \compounds_registry_get:nVNTF {#1} \l__compounds_probe_field_str #5
+        \compounds_registry_get:nVNTF {#1} \l__compounds_probe_field_str #4
           {
             \bool_set_true:N \l__compounds_probe_found_bool
+            \str_set:Nn \l_compounds_lang_resolved_base_str {#2}
             \str_set:Nn \l_compounds_lang_resolved_suffix_str {#3}
           }
           { }
       }
   }
 \cs_generate_variant:Nn \compounds_registry_get:nnNTF { nVNTF }
-\cs_generate_variant:Nn \__compounds_probe_try:nnnnN { nnenN }
 
-\cs_new_protected:Npn \compounds_lang_resolve_field:nnnNTF #1#2#3#4#5#6
+% One language bucket: #1 = canon, #2/#3 = bases, #4 = suffix, #5 = out tl
+\cs_new_protected:Npn \__compounds_probe_bucket:nnnnN #1#2#3#4#5
+  {
+    \__compounds_probe_try:nnnN {#1} {#2} {#4} #5
+    \__compounds_probe_try:nnnN {#1} {#3} {#4} #5
+  }
+\cs_generate_variant:Nn \__compounds_probe_bucket:nnnnN { nnneN }
+
+\cs_new_protected:Npn \compounds_lang_resolve_pair:nnnnNTF #1#2#3#4#5#6#7
   {
     \bool_set_false:N \l__compounds_probe_found_bool
+    \str_clear:N \l_compounds_lang_resolved_base_str
     \str_clear:N \l_compounds_lang_resolved_suffix_str
     \str_set:Ne \l__compounds_probe_ovr_str
-      { \str_lowercase:e { \tl_trim_spaces:e { \tl_to_str:n {#3} } } }
+      { \str_lowercase:e { \tl_trim_spaces:e { \tl_to_str:n {#4} } } }
 
     \str_if_empty:NTF \l__compounds_probe_ovr_str
       {
@@ -256,12 +273,12 @@
             \__compounds_read_bcp_key:nN { language } \l__compounds_probe_prim_str
             % 1. Exact active tag
             \str_if_empty:NF \l__compounds_probe_tag_str
-              { \__compounds_probe_try:nnenN {#1} {#2} { - \l__compounds_probe_tag_str } { } #4 }
+              { \__compounds_probe_bucket:nnneN {#1} {#2} {#3} { - \l__compounds_probe_tag_str } #5 }
             % 2. Primary active language
             \bool_lazy_and:nnT
               { ! \str_if_empty_p:N \l__compounds_probe_prim_str }
               { ! \str_if_eq_p:NN \l__compounds_probe_prim_str \l__compounds_probe_tag_str }
-              { \__compounds_probe_try:nnenN {#1} {#2} { - \l__compounds_probe_prim_str } { } #4 }
+              { \__compounds_probe_bucket:nnneN {#1} {#2} {#3} { - \l__compounds_probe_prim_str } #5 }
             % 3. Raw \languagename fallback ONLY if \BCPdata returned empty/und
             \bool_lazy_and:nnT
               { \str_if_empty_p:N \l__compounds_probe_tag_str }
@@ -272,29 +289,33 @@
                     \str_set:Ne \l__compounds_probe_tag_str
                       { \str_lowercase:e { \tl_trim_spaces:e { \languagename } } }
                     \str_if_empty:NF \l__compounds_probe_tag_str
-                      { \__compounds_probe_try:nnenN {#1} {#2} { - \l__compounds_probe_tag_str } { } #4 }
+                      { \__compounds_probe_bucket:nnneN {#1} {#2} {#3} { - \l__compounds_probe_tag_str } #5 }
                   }
               }
             % 4. Language-neutral default
-            \__compounds_probe_try:nnnnN {#1} {#2} { } { } #4
+            \__compounds_probe_bucket:nnnnN {#1} {#2} {#3} { } #5
           }
           {
             % No language package & no override: bare default first, then -en
-            \__compounds_probe_try:nnnnN {#1} {#2} { } { } #4
-            \__compounds_probe_try:nnnnN {#1} {#2} { -en } { } #4
+            \__compounds_probe_bucket:nnnnN {#1} {#2} {#3} { } #5
+            \__compounds_probe_bucket:nnnnN {#1} {#2} {#3} { -en } #5
           }
       }
       {
-        % Explicit override ([lang=...] or names/lang)
-        \__compounds_probe_try:nnenN {#1} {#2} { - \l__compounds_probe_ovr_str } { } #4
+        % Explicit override ([lang=...] or names/lang); the active language is never consulted
+        \__compounds_probe_bucket:nnneN {#1} {#2} {#3} { - \l__compounds_probe_ovr_str } #5
         \__compounds_bcp_primary:VN \l__compounds_probe_ovr_str \l__compounds_probe_prim_str
         \str_if_eq:NNF \l__compounds_probe_prim_str \l__compounds_probe_ovr_str
-          { \__compounds_probe_try:nnenN {#1} {#2} { - \l__compounds_probe_prim_str } { } #4 }
-        \__compounds_probe_try:nnnnN {#1} {#2} { } { } #4
+          { \__compounds_probe_bucket:nnneN {#1} {#2} {#3} { - \l__compounds_probe_prim_str } #5 }
+        \__compounds_probe_bucket:nnnnN {#1} {#2} {#3} { } #5
       }
 
-    \bool_if:NTF \l__compounds_probe_found_bool {#5} {#6}
+    \bool_if:NTF \l__compounds_probe_found_bool {#6} {#7}
   }
+\cs_generate_variant:Nn \compounds_lang_resolve_pair:nnnnNTF { nnnVNTF }
+
+\cs_new_protected:Npn \compounds_lang_resolve_field:nnnNTF #1#2#3#4#5#6
+  { \compounds_lang_resolve_pair:nnnnNTF {#1} {#2} { } {#3} #4 {#5} {#6} }
 \cs_generate_variant:Nn \compounds_lang_resolve_field:nnnNTF { VnVNTF , nnVNTF }
 
 \endinput

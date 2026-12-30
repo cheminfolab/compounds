@@ -1,0 +1,90 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[ngerman,english]{babel}
+\usepackage{hyperref}
+\usepackage[loader-bib,names,iupac,overview-list]{compounds}
+
+\LoadCompoundsBib{compounds-iupac.bib}
+\LoadCompoundsBib{compounds-iupac-parent.bib}
+\cmpdsetup{registry/parent-fallback=true}
+\input{m6-iupac-db.tex}
+
+\START
+\OMIT
+\begin{document}
+
+% Bookmarks before the first body mention
+\section{Synthesis of \cmpd{bza} and \cname{ferrocene}}
+\section{Use of \cmpd[style=iupac]{mesitylene}, \cname{sub} and \cmpd{dgluc}}
+
+% Citation order = compound numbers
+\cmpd{bza}, \cmpd{tbucl}, \cmpd{sub}, \cmpd{mesitylene}, \cmpd{ferrocene},
+\cmpd{optout}, \cmpd{phantom.a}, \cmpd{phantom.b}, \cmpd{umlaut}, \cmpd{fam.a},
+\cmpd{tietwo}, \cmpd{tieone}, \cnr{nameless}, \cmpd{dgluc}, \cmpd{muutf}.
+\par
+\TIMO
+
+\TYPE{=== AUTOMATIC FORMATTING AND CAPITALIZATION ===}
+\ShowName{full}{}{bza|||}
+\ShowName{full}{}{tellurazole|||}
+\ShowName{full}{}{ferroascii|||}
+\ShowName{full}{}{escs|||}
+
+\TYPE{=== V1 MARKUP, NAME-CAP AND OPT-OUT ===}
+\ShowName{full}{}{vmarkup|||}
+\ShowName{full}{}{capped|||}
+\ShowName{full}{}{optout|||}
+\ShowName{iupac}{}{optout|||}
+
+\TYPE{=== NAME AND IUPAC FALLBACK ===}
+\ShowName{full}{}{sub|||}
+\ShowName{full}{}{mesitylene|||}
+\ShowName{iupac}{}{mesitylene|||}
+\ShowName{iupac}{}{bza|||}
+\ShowName{full}{}{mixed|||}
+\ShowName{full}{de}{mixed|||}
+\ShowName{full}{de}{mesitylene|||}
+\ShowName{full}{de-AT}{bza|||}
+\OMIT\selectlanguage{ngerman}\TIMO
+\ShowName{full}{}{mixed|||}
+\ShowName{full}{}{bza|||}
+\ShowName{full}{en}{mixed|||}
+\OMIT\selectlanguage{english}\TIMO
+
+\TYPE{=== PARENT FALLBACK ===}
+\ShowName{full}{}{fam|a||}
+\ShowName{full}{de}{fam|a||}
+\ShowName{full}{}{fam|b||}
+
+\TYPE{=== OVERVIEW ORDER ===}
+\ShowOverview{number}
+\ShowOverview{name}
+\ShowKeys
+\OMIT
+\setbox0=\vbox{\printcompoundsoverview[sort=name,backend=list]}
+\cmpdsetup{overview/sort=name}
+\setbox0=\vbox{\printcompoundsoverview}
+\cmpdsetup{overview/sort=number}
+\TIMO
+
+\TYPE{=== BOOKMARKS ===}
+\SameBookmark{\cname{bza}}{(Z)-N-(2-bromophenyl)benzimidoyl chloride}
+\SameBookmark{\cname{ferrocene}}{(\ifpdfstringunicode{η}{eta}5-cyclopentadienyl)iron}
+\SameBookmark{\cname{sub}}{2-iodoaniline}
+\SameBookmark{\cname{mesitylene}}{mesitylene}
+\SameBookmark{\cname[style=iupac]{mesitylene}}{1,3,5-trimethylbenzene}
+\SameBookmark{\cname[style=iupac]{bza}}{(Z)-N-(2-bromophenyl)benzimidoyl chloride}
+\SameBookmark{\cname[style=formula]{sub}}{2-iodoaniline}
+\SameBookmark{\cname[style=acronym]{sub}}{2-iodoaniline}
+\SameBookmark{\cname{escs}}{{S}-block reagent}
+\cmpdsetup{names/lang=de}
+\SameBookmark{\cname{mesitylene}}{1,3,5-Trimethylbenzol}
+\SameBookmark{\cname{bza}}{(Z)-N-(2-Bromphenyl)benzimidoylchlorid}
+\cmpdsetup{names/lang={}}
+
+\TYPE{=== MISSING NAME AND FALLBACK WITHOUT WARNING ===}
+\setbox0=\hbox{\cname[style=iupac]{capped}}
+\setbox0=\hbox{\cname{nameless}}
+
+\OMIT
+\end{document}

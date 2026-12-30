@@ -1,0 +1,11 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== IUPAC LOADED BEFORE LOADER-BIB AND NAMES ===
+NAME(bza|||,full,) (\textit {Z})-\textit {N}-(2-bromophenyl)benzimidoyl chloride
+ CAP (\textit {Z})-\textit {N}-(2-Bromophenyl)benzimidoyl chloride
+NAME(ferrocene|||,full,) (\ensuremath {\eta ^{5}}-cyclopentadienyl)iron
+ CAP (\ensuremath {\eta ^{5}}-Cyclopentadienyl)iron
+NAME(sub|||,full,) 2-iodoaniline
+ CAP 2-Iodoaniline
+NAME(optout|||,full,) tert-butyl opt-out
+ CAP Tert-butyl opt-out

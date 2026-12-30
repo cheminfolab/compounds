@@ -1,0 +1,58 @@
+% Acronym-specific cases for m6-iupac-acronyms*: sort override, markup, codes,
+% opt-out, an entry with only `iupac`, and parent fallback
+@compound{sorted,
+  name = {sec-butyllithium},
+  acronym = {s-BuLi},
+  acronym-sort = {zzz},
+}
+
+@compound{markup,
+  name = {tert-butanol},
+  acronym = {\textit{t}-BuOH},
+}
+
+@compound{noformat,
+  name = {tert-amyl alcohol},
+  acronym = {t-AmOH},
+  iupac-format = false,
+}
+
+@compound{onlyiupac,
+  iupac = {N,N-dimethylacetamide},
+  iupac-de = {N,N-Dimethylacetamid},
+  acronym = {DMA},
+}
+
+@compound{capkept,
+  name = {n-hexane},
+  name-cap = {HEXANE},
+  acronym = {n-Hex},
+}
+
+@compound{pfam,
+  name = {cis-parent ligand},
+  acronym = {(R)-LIG},
+}
+
+@compound{pfam.a,
+  mw = 10.5,
+  acronym-tag = {lig},
+  acronym-de = {(S)-LIG},
+}
+
+@compound{pfam.b,
+  name = {cis-child ligand},
+  acronym = {t-LIG},
+  iupac-format = false,
+}
+
+@compound{gk,
+  name = {(eta5-cyclopentadienyl)iron},
+  acronym = {alpha-MSH},
+}
+
+% Greek in the long form (bookmarks)
+@compound{etalong,
+  name = {(eta5-cyclopentadienyl)iron},
+  acronym = {CpFe},
+}

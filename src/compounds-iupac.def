@@ -1,0 +1,1485 @@
+% compounds-iupac.def — Opt-in IUPAC typographic processor (standalone-capable)
+\ProvidesExplFile{compounds-iupac.def}{2026-12-31}{0.2.0}
+  {Opt-in IUPAC name formatter for compounds}
+
+% One scan of a name produces four synchronized artifacts:
+%   display      (italic locants, small-caps D/L, Greek)
+%   display-cap  (same, first stem letter capitalized)
+%   sort         (prefix-stripped, case- and diacritic-folded string)
+%   pdfstring    (unformatted token list for hyperref bookmarks)
+% The normative token list is docs/designs/iupac.md, Technical Plan 2-3.
+
+\cs_generate_variant:Nn \tl_to_str:n { e , V }
+\cs_generate_variant:Nn \tl_put_right:Nn { Nv }
+\cs_generate_variant:Nn \str_put_right:Nn { Nv , Ne }
+\cs_generate_variant:Nn \str_case:nnTF { VnTF }
+\cs_generate_variant:Nn \str_if_in:nnTF { VnTF }
+
+% -----------------------------------------------------------------------------
+% Configuration & Messages
+% -----------------------------------------------------------------------------
+
+\str_new:N   \g__compounds_iupac_greek_str
+\str_gset:Nn \g__compounds_iupac_greek_str { auto }
+\bool_new:N  \g__compounds_iupac_format_acronyms_bool
+
+\msg_new:nnn { compounds } { iupac-greek-text-unavailable }
+  {
+    'iupac/greek=text'~needs~the~'textgreek'~package~with~pdfLaTeX.~
+    Using~math-mode~Greek~instead.
+  }
+
+\cs_new_protected:Npn \__compounds_iupac_preamble_key:nn #1#2
+  {
+    \bool_if:NTF \g__compounds_in_document_bool
+      { \msg_error:nnn { compounds } { key-preamble-only } {#1} }
+      {#2}
+  }
+
+\keys_define:nn { compounds }
+  {
+    iupac/greek .choices:nn = { auto , math , text }
+      {
+        \__compounds_iupac_preamble_key:nn { iupac/greek }
+          { \str_gset:Ne \g__compounds_iupac_greek_str { \l_keys_choice_tl } }
+      } ,
+    iupac/format-acronyms .choices:nn = { true , false }
+      {
+        \__compounds_iupac_preamble_key:nn { iupac/format-acronyms }
+          { \use:c { bool_gset_ \l_keys_choice_tl :N } \g__compounds_iupac_format_acronyms_bool }
+      } ,
+    iupac/format-acronyms .default:n = true ,
+  }
+
+% -----------------------------------------------------------------------------
+% Greek letters: <name> <UTF-8 letter> <math command> <textgreek command>
+% The rendering mode (math | text | utf) is fixed at begindocument/before,
+% because formatted names are cached once for the whole document.
+% -----------------------------------------------------------------------------
+
+\str_new:N   \g__compounds_iupac_greek_mode_str
+\str_gset:Nn \g__compounds_iupac_greek_mode_str { math }
+
+\AddToHook { begindocument / before } [ compounds/iupac ]
+  {
+    \str_gset:Nn \g__compounds_iupac_greek_mode_str { math }
+    \str_if_eq:VnF \g__compounds_iupac_greek_str { math }
+      {
+        \IfPackageLoadedTF { textgreek }
+          { \str_gset:Nn \g__compounds_iupac_greek_mode_str { text } }
+          {
+            \str_if_eq:VnT \g__compounds_iupac_greek_str { text }
+              {
+                \sys_if_engine_pdftex:TF
+                  { \msg_warning:nn { compounds } { iupac-greek-text-unavailable } }
+                  { \str_gset:Nn \g__compounds_iupac_greek_mode_str { utf } }
+              }
+          }
+      }
+  }
+\DeclareHookRule { begindocument / before } { compounds/iupac } { after } { compounds/state }
+
+% Character dispatch: a control sequence __compounds_iupac_ch_<char>:N exists
+% for every character the lexer treats specially. Under pdfTeX a UTF-8 letter
+% is two active bytes, so its lead byte dispatches to a two-byte grabber.
+\cs_new_protected:Npn \__compounds_iupac_def_utf:nn #1#2
+  {
+    % #1 = internal name, #2 = UTF-8 character
+    \str_const:cn { c__compounds_iupac_utf_ \tl_to_str:n {#2} _str } {#1}
+    \sys_if_engine_pdftex:TF
+      {
+        \cs_set_eq:cN
+          { __compounds_iupac_ch_ \tl_to_str:e { \tl_head:n {#2} } :N }
+          \__compounds_iupac_lex_bytes:NN
+      }
+      {
+        \cs_set_eq:cN { __compounds_iupac_ch_ \tl_to_str:n {#2} :N }
+          \__compounds_iupac_lex_utf:n
+      }
+  }
+\cs_new_protected:Npn \__compounds_iupac_def_greek:nnNN #1#2#3#4
+  {
+    \tl_const:cn { c__compounds_iupac_math_ #1 _tl } {#3}
+    \tl_const:cn { c__compounds_iupac_text_ #1 _tl } {#4}
+    \tl_const:cn { c__compounds_iupac_utf_  #1 _tl } {#2}
+    \str_const:cn { c__compounds_iupac_gcs_ \token_to_str:N #4 _str } {#1}
+  }
+
+% #1 = Greek name, #2 = digits; appends display tokens to
+% \l__compounds_iupac_gd_tl. eta/kappa raise the digits, mu lowers them.
+\tl_new:N \l__compounds_iupac_gd_tl
+\tl_const:Ne \c__compounds_iupac_sup_tl { \char_generate:nn { `\^ } { 7 } }
+\tl_const:Ne \c__compounds_iupac_sub_tl { \char_generate:nn { `\_ } { 8 } }
+\cs_new_protected:Npn \__compounds_iupac_render_greek:nn #1#2
+  {
+    \str_case:nnF {#1}
+      {
+        { eta }   { \__compounds_iupac_render_script:nnVN {#1} {#2} \c__compounds_iupac_sup_tl \textsuperscript }
+        { kappa } { \__compounds_iupac_render_script:nnVN {#1} {#2} \c__compounds_iupac_sup_tl \textsuperscript }
+        { mu }    { \__compounds_iupac_render_script:nnVN {#1} {#2} \c__compounds_iupac_sub_tl \textsubscript }
+      }
+      {
+        \__compounds_iupac_render_letter:nn {#1} { }
+        \tl_put_right:Nn \l__compounds_iupac_gd_tl {#2}
+      }
+  }
+\cs_generate_variant:Nn \__compounds_iupac_render_greek:nn { VV , nV }
+
+% #3 = math script character, #4 = text script command
+\cs_new_protected:Npn \__compounds_iupac_render_script:nnnN #1#2#3#4
+  {
+    \tl_if_empty:nTF {#2}
+      { \__compounds_iupac_render_letter:nn {#1} { } }
+      {
+        \str_if_eq:VnTF \g__compounds_iupac_greek_mode_str { math }
+          { \__compounds_iupac_render_letter:nn {#1} { #3 {#2} } }
+          {
+            \__compounds_iupac_render_letter:nn {#1} { }
+            \tl_put_right:Nn \l__compounds_iupac_gd_tl { #4 {#2} }
+          }
+      }
+  }
+
+\cs_generate_variant:Nn \__compounds_iupac_render_script:nnnN { nnV }
+\cs_new_protected:Npn \__compounds_iupac_render_letter:nn #1#2
+  {
+    % #2 = math script (math mode only)
+    \tl_put_right:Ne \l__compounds_iupac_gd_tl
+      {
+        \str_if_eq:VnTF \g__compounds_iupac_greek_mode_str { math }
+          {
+            \exp_not:N \ensuremath
+              { \exp_not:v { c__compounds_iupac_math_ #1 _tl } \exp_not:n {#2} }
+          }
+          {
+            \exp_not:v
+              { c__compounds_iupac_ \g__compounds_iupac_greek_mode_str _ #1 _tl }
+          }
+      }
+  }
+
+% -----------------------------------------------------------------------------
+% Lexer: splits a token list into lexemes with one linear pass over the input
+% stream. Lexeme <i> is stored in \l__compounds_iupac_<x>_<i>_tl:
+%   t = type: w (word) | d (delimiter) | s (space) | e ({...} escape)
+%   d = display tokens   u = bookmark tokens   k = sort tokens
+%   p = plain text for classification (string; '!' = Greek/math, '?' = plus-minus)
+%   c = 1 if the lexeme contains author markup (printed unchanged)
+%   h = 1 if the lexeme must count as stem (\ch, \ce)
+% -----------------------------------------------------------------------------
+
+\int_new:N  \l__compounds_iupac_n_int
+\bool_new:N \l__compounds_iupac_word_bool
+\tl_new:N   \l__compounds_iupac_seg_tl
+\tl_new:N   \l__compounds_iupac_wd_tl
+\tl_new:N   \l__compounds_iupac_wu_tl
+\tl_new:N   \l__compounds_iupac_wk_tl
+\str_new:N  \l__compounds_iupac_wp_str
+\tl_new:N   \l__compounds_iupac_wc_tl
+\tl_new:N   \l__compounds_iupac_wh_tl
+\str_new:N  \l__compounds_iupac_script_str
+\tl_new:N   \l__compounds_iupac_digits_tl
+\tl_new:N   \l__compounds_iupac_cmd_tl
+
+\cs_new_protected:Npn \__compounds_iupac_lex:n #1
+  {
+    \int_zero:N \l__compounds_iupac_n_int
+    \__compounds_iupac_word_reset:
+    \__compounds_iupac_lex_next: #1 \q_recursion_tail \q_recursion_stop
+  }
+
+\cs_new_protected:Npn \__compounds_iupac_lex_next:
+  { \peek_after:Nw \__compounds_iupac_lex_dispatch: }
+\cs_new_protected:Npn \__compounds_iupac_lex_dispatch:
+  {
+    \token_if_eq_meaning:NNTF \l_peek_token \c_space_token
+      { \__compounds_iupac_lex_space:w }
+      {
+        \token_if_eq_catcode:NNTF \l_peek_token \c_group_begin_token
+          { \__compounds_iupac_lex_group:n }
+          { \__compounds_iupac_lex_token:N }
+      }
+  }
+\use:e
+  {
+    \cs_new_protected:Npn \exp_not:N \__compounds_iupac_lex_space:w \c_space_tl
+      {
+        \exp_not:N \__compounds_iupac_push:nn { s } { ~ }
+        \exp_not:N \__compounds_iupac_lex_next:
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_iupac_lex_token:N #1
+  {
+    \quark_if_recursion_tail_stop_do:Nn #1 { \__compounds_iupac_word_end: }
+    \cs_if_exist_use:cTF { __compounds_iupac_ch_ \token_to_str:N #1 :N }
+      { #1 }
+      {
+        \token_if_cs:NTF #1
+          { \__compounds_iupac_lex_cs:N #1 }
+          {
+            \bool_set_true:N \l__compounds_iupac_word_bool
+            \str_if_empty:NTF \l__compounds_iupac_script_str
+              { \tl_put_right:Nn \l__compounds_iupac_seg_tl {#1} }
+              { \__compounds_iupac_script_digit:N #1 }
+            \__compounds_iupac_lex_next:
+          }
+      }
+  }
+
+% Delimiters, tie and math shift
+\cs_new_protected:Npn \__compounds_iupac_lex_delim:N #1
+  { \__compounds_iupac_push:nn { d } {#1} \__compounds_iupac_lex_next: }
+\cs_new_protected:Npn \__compounds_iupac_lex_tie:N #1
+  { \__compounds_iupac_push:nn { s } {#1} \__compounds_iupac_lex_next: }
+\tl_map_inline:nn { ( ) [ ] - , }
+  { \cs_new_eq:cN { __compounds_iupac_ch_ #1 :N } \__compounds_iupac_lex_delim:N }
+\cs_new_eq:cN { __compounds_iupac_ch_ \c_tilde_str :N } \__compounds_iupac_lex_tie:N
+\cs_new_protected:cpn { __compounds_iupac_ch_ \c_dollar_str :N } #1 #2 $
+  {
+    \__compounds_iupac_put_markup:nn { $ #2 $ } { ! }
+    \__compounds_iupac_lex_next:
+  }
+
+% UTF-8 Greek and plus-minus
+\cs_new_protected:Npn \__compounds_iupac_lex_bytes:NN #1#2
+  {
+    \cs_if_exist:cTF { c__compounds_iupac_utf_ \tl_to_str:n {#1#2} _str }
+      { \__compounds_iupac_lex_utf:n {#1#2} }
+      {
+        \bool_set_true:N \l__compounds_iupac_word_bool
+        \__compounds_iupac_script_end:
+        \tl_put_right:Nn \l__compounds_iupac_seg_tl {#1#2}
+        \__compounds_iupac_lex_next:
+      }
+  }
+\cs_new_protected:Npn \__compounds_iupac_lex_utf:n #1
+  {
+    \bool_set_true:N \l__compounds_iupac_word_bool
+    \__compounds_iupac_script_end:
+    \str_set_eq:Nc \l__compounds_iupac_script_str
+      { c__compounds_iupac_utf_ \tl_to_str:n {#1} _str }
+    \str_if_eq:VnTF \l__compounds_iupac_script_str { pm }
+      {
+        \str_clear:N \l__compounds_iupac_script_str
+        \__compounds_iupac_seg_flush:
+        \__compounds_iupac_put:nnnn { \textpm } { \textpm } { } { ? }
+      }
+      { \tl_clear:N \l__compounds_iupac_digits_tl }
+    \__compounds_iupac_lex_next:
+  }
+% Collect the digits directly after a Greek letter
+\cs_new_protected:Npn \__compounds_iupac_script_digit:N #1
+  {
+    \__compounds_iupac_if_digit:nTF {#1}
+      { \tl_put_right:Nn \l__compounds_iupac_digits_tl {#1} }
+      {
+        \__compounds_iupac_script_end:
+        \tl_put_right:Nn \l__compounds_iupac_seg_tl {#1}
+      }
+  }
+\cs_new_protected:Npn \__compounds_iupac_script_end:
+  {
+    \str_if_empty:NF \l__compounds_iupac_script_str
+      {
+        \__compounds_iupac_seg_flush:
+        \__compounds_iupac_put_greek:VV
+          \l__compounds_iupac_script_str \l__compounds_iupac_digits_tl
+        \str_put_right:Ne \l__compounds_iupac_wp_str
+          { ! \tl_to_str:N \l__compounds_iupac_digits_tl }
+        \str_clear:N \l__compounds_iupac_script_str
+      }
+  }
+\cs_new_protected:Npn \__compounds_iupac_put_greek:nn #1#2
+  {
+    \tl_clear:N \l__compounds_iupac_gd_tl
+    \__compounds_iupac_render_greek:nn {#1} {#2}
+    \tl_put_right:NV \l__compounds_iupac_wd_tl \l__compounds_iupac_gd_tl
+    \tl_put_right:Ne \l__compounds_iupac_wu_tl
+      { \__compounds_iupac_pdf_greek:n {#1} \exp_not:n {#2} }
+    \tl_put_right:Nn \l__compounds_iupac_wk_tl { #1 #2 }
+  }
+\cs_generate_variant:Nn \__compounds_iupac_put_greek:nn { VV }
+\cs_new:Npn \__compounds_iupac_pdf_greek:n #1
+  {
+    \exp_not:N \ifpdfstringunicode
+      { \exp_not:v { c__compounds_iupac_utf_ #1 _tl } } {#1}
+  }
+
+% Control sequences: kept with their immediate braced arguments
+\cs_new_protected:Npn \__compounds_iupac_lex_cs:N #1
+  {
+    \tl_set:Nn \l__compounds_iupac_cmd_tl {#1}
+    \bool_lazy_or:nnTF
+      { \token_if_eq_meaning_p:NN #1 \- }
+      { \token_if_eq_meaning_p:NN #1 \/ }
+      {
+        \__compounds_iupac_put_markup:nn {#1} { }
+        \__compounds_iupac_lex_next:
+      }
+      {
+        \bool_lazy_or:nnTF
+          { \str_if_eq_p:nn {#1} { \ch } }
+          { \str_if_eq_p:nn {#1} { \ce } }
+          {
+            \tl_set:Nn \l__compounds_iupac_wh_tl { 1 }
+            \peek_charcode:NTF [
+              { \__compounds_iupac_lex_opt:w }
+              { \__compounds_iupac_lex_args: }
+          }
+          { \__compounds_iupac_lex_args: }
+      }
+  }
+\cs_new_protected:Npn \__compounds_iupac_lex_opt:w [ #1 ]
+  {
+    \tl_put_right:Nn \l__compounds_iupac_cmd_tl { [ #1 ] }
+    \__compounds_iupac_lex_args:
+  }
+\cs_new_protected:Npn \__compounds_iupac_lex_args:
+  {
+    \peek_catcode:NTF \c_group_begin_token
+      { \__compounds_iupac_lex_arg:n }
+      {
+        \__compounds_iupac_put_cs:V \l__compounds_iupac_cmd_tl
+        \__compounds_iupac_lex_next:
+      }
+  }
+\cs_new_protected:Npn \__compounds_iupac_lex_arg:n #1
+  {
+    \tl_put_right:Nn \l__compounds_iupac_cmd_tl { {#1} }
+    \__compounds_iupac_lex_args:
+  }
+% Classification text of a command: '!' for Greek and math, else purified text
+\cs_new_protected:Npn \__compounds_iupac_put_cs:n #1
+  {
+    \bool_lazy_or:nnTF
+      { \str_if_eq_p:ee { \tl_head:n {#1} } { \token_to_str:N \ensuremath } }
+      { \cs_if_exist_p:c { c__compounds_iupac_gcs_ \tl_to_str:e { \tl_head:n {#1} } _str } }
+      { \__compounds_iupac_put_markup:nn {#1} { ! } }
+      {
+        \__compounds_iupac_put_markup:ne {#1}
+          { \__compounds_iupac_purify:n {#1} }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_iupac_put_cs:n { V }
+\cs_new:Npn \__compounds_iupac_purify:n #1 { \tl_to_str:e { \text_purify:n {#1} } }
+
+% {...}: an escape, except that a group starting with a command (such as
+% {\itshape N} or {\"a}) is markup and keeps its braces
+\cs_new_protected:Npn \__compounds_iupac_lex_group:n #1
+  {
+    \tl_if_empty:nTF {#1}
+      { \__compounds_iupac_put_markup:nn { { } } { } }
+      {
+        \bool_lazy_and:nnTF
+          { \tl_if_head_is_N_type_p:n {#1} }
+          { \exp_last_unbraced:Ne \token_if_cs_p:N { \tl_head:n { #1 . } } }
+          {
+            \__compounds_iupac_put_markup:ne { {#1} }
+              { \__compounds_iupac_purify:n {#1} }
+          }
+          {
+            \__compounds_iupac_push:nn { e } {#1}
+          }
+      }
+    \__compounds_iupac_lex_next:
+  }
+
+% Word assembly
+\cs_new_protected:Npn \__compounds_iupac_word_reset:
+  {
+    \bool_set_false:N \l__compounds_iupac_word_bool
+    \tl_clear:N \l__compounds_iupac_seg_tl
+    \tl_clear:N \l__compounds_iupac_wd_tl
+    \tl_clear:N \l__compounds_iupac_wu_tl
+    \tl_clear:N \l__compounds_iupac_wk_tl
+    \str_clear:N \l__compounds_iupac_wp_str
+    \tl_clear:N \l__compounds_iupac_wc_tl
+    \tl_clear:N \l__compounds_iupac_wh_tl
+    \str_clear:N \l__compounds_iupac_script_str
+  }
+\cs_new_protected:Npn \__compounds_iupac_put:nnnn #1#2#3#4
+  {
+    \tl_put_right:Nn \l__compounds_iupac_wd_tl {#1}
+    \tl_put_right:Nn \l__compounds_iupac_wu_tl {#2}
+    \tl_put_right:Nn \l__compounds_iupac_wk_tl {#3}
+    \str_put_right:Nn \l__compounds_iupac_wp_str {#4}
+  }
+\cs_new_protected:Npn \__compounds_iupac_seg_flush:
+  {
+    \tl_if_empty:NF \l__compounds_iupac_seg_tl
+      {
+        \__compounds_iupac_put:VVVV
+          \l__compounds_iupac_seg_tl \l__compounds_iupac_seg_tl
+          \l__compounds_iupac_seg_tl \l__compounds_iupac_seg_tl
+        \tl_clear:N \l__compounds_iupac_seg_tl
+      }
+  }
+\cs_generate_variant:Nn \__compounds_iupac_put:nnnn { VVVV }
+\cs_new_protected:Npn \__compounds_iupac_put_markup:nn #1#2
+  {
+    \bool_set_true:N \l__compounds_iupac_word_bool
+    \__compounds_iupac_script_end:
+    \__compounds_iupac_seg_flush:
+    \__compounds_iupac_put:nnnn {#1} {#1} {#1} {#2}
+    \tl_set:Nn \l__compounds_iupac_wc_tl { 1 }
+  }
+\cs_generate_variant:Nn \__compounds_iupac_put_markup:nn { ne }
+\cs_new_protected:Npn \__compounds_iupac_word_end:
+  {
+    \bool_if:NT \l__compounds_iupac_word_bool
+      {
+        \__compounds_iupac_script_end:
+        \__compounds_iupac_seg_flush:
+        \int_incr:N \l__compounds_iupac_n_int
+        \__compounds_iupac_store:nn { t } { w }
+        \__compounds_iupac_store:nV { d } \l__compounds_iupac_wd_tl
+        \__compounds_iupac_store:nV { u } \l__compounds_iupac_wu_tl
+        \__compounds_iupac_store:nV { k } \l__compounds_iupac_wk_tl
+        \__compounds_iupac_store:nV { p } \l__compounds_iupac_wp_str
+        \__compounds_iupac_store:nV { c } \l__compounds_iupac_wc_tl
+        \__compounds_iupac_store:nV { h } \l__compounds_iupac_wh_tl
+        \__compounds_iupac_word_reset:
+      }
+  }
+\cs_new_protected:Npn \__compounds_iupac_push:nn #1#2
+  {
+    \__compounds_iupac_word_end:
+    \int_incr:N \l__compounds_iupac_n_int
+    \__compounds_iupac_store:nn { t } {#1}
+    \__compounds_iupac_store:nn { d } {#2}
+    \__compounds_iupac_store:nn { u } {#2}
+    \__compounds_iupac_store:nn { k } {#2}
+    \__compounds_iupac_store:ne { p } { \tl_to_str:n {#2} }
+    \__compounds_iupac_store:nn { c } { }
+    \__compounds_iupac_store:nn { h } { }
+  }
+\cs_new_protected:Npn \__compounds_iupac_store:nn #1#2
+  {
+    \tl_clear_new:c
+      { l__compounds_iupac_ #1 _ \int_use:N \l__compounds_iupac_n_int _tl }
+    \tl_set:cn
+      { l__compounds_iupac_ #1 _ \int_use:N \l__compounds_iupac_n_int _tl } {#2}
+  }
+\cs_generate_variant:Nn \__compounds_iupac_store:nn { nV , ne }
+
+% Register Greek letters after all handlers exist
+\cs_new_protected:Npn \__compounds_iupac_greek_table:nnNN #1#2#3#4
+  {
+    \__compounds_iupac_def_greek:nnNN {#1} {#2} #3 #4
+    \__compounds_iupac_def_utf:nn {#1} {#2}
+  }
+\__compounds_iupac_greek_table:nnNN { alpha }   { α } \alpha      \textalpha
+\__compounds_iupac_greek_table:nnNN { beta }    { β } \beta       \textbeta
+\__compounds_iupac_greek_table:nnNN { gamma }   { γ } \gamma      \textgamma
+\__compounds_iupac_greek_table:nnNN { delta }   { δ } \delta      \textdelta
+\__compounds_iupac_greek_table:nnNN { epsilon } { ε } \varepsilon \textepsilon
+\__compounds_iupac_greek_table:nnNN { zeta }    { ζ } \zeta       \textzeta
+\__compounds_iupac_greek_table:nnNN { eta }     { η } \eta        \texteta
+\__compounds_iupac_greek_table:nnNN { theta }   { θ } \theta      \texttheta
+\__compounds_iupac_greek_table:nnNN { kappa }   { κ } \kappa      \textkappa
+\__compounds_iupac_greek_table:nnNN { lambda }  { λ } \lambda     \textlambda
+\__compounds_iupac_greek_table:nnNN { mu }      { μ } \mu         \textmugreek
+\__compounds_iupac_greek_table:nnNN { nu }      { ν } \nu         \textnu
+\__compounds_iupac_greek_table:nnNN { xi }      { ξ } \xi         \textxi
+\__compounds_iupac_greek_table:nnNN { pi }      { π } \pi         \textpi
+\__compounds_iupac_greek_table:nnNN { rho }     { ρ } \rho        \textrho
+\__compounds_iupac_greek_table:nnNN { sigma }   { σ } \sigma      \textsigma
+\__compounds_iupac_greek_table:nnNN { tau }     { τ } \tau        \texttau
+\__compounds_iupac_greek_table:nnNN { phi }     { φ } \varphi     \textphi
+\__compounds_iupac_greek_table:nnNN { chi }     { χ } \chi        \textchi
+\__compounds_iupac_greek_table:nnNN { psi }     { ψ } \psi        \textpsi
+\__compounds_iupac_greek_table:nnNN { omega }   { ω } \omega      \textomega
+\__compounds_iupac_greek_table:nnNN { Delta }   { Δ } \Delta      \textDelta
+\__compounds_iupac_greek_table:nnNN { Lambda }  { Λ } \Lambda     \textLambda
+\__compounds_iupac_greek_table:nnNN { Sigma }   { Σ } \Sigma      \textSigma
+\__compounds_iupac_greek_table:nnNN { Omega }   { Ω } \Omega      \textOmega
+\__compounds_iupac_def_utf:nn { pm } { ± }
+% Capitals are upright in math mode too
+\clist_map_inline:nn { Delta , Lambda , Sigma , Omega }
+  {
+    \cs_undefine:c { c__compounds_iupac_math_ #1 _tl }
+    \tl_const:ce { c__compounds_iupac_math_ #1 _tl }
+      { \exp_not:N \mathrm { \exp_not:c {#1} } }
+  }
+
+% -----------------------------------------------------------------------------
+% Closed allowlists (O(1) csname lookup)
+% -----------------------------------------------------------------------------
+
+\clist_map_inline:nn
+  {
+    tert , sec , cis , trans , syn , anti , rac , meso , endo , exo , erythro ,
+    threo , fac , mer , o , m , p , ortho , meta , para , ipso , vic , gem ,
+    n , s , t , i
+  }
+  { \cs_new_eq:cN { c__compounds_iupac_ital_ #1 _bool } \c_true_bool }
+\clist_map_inline:nn { N , O , S , P , Se , Te }
+  { \cs_new_eq:cN { c__compounds_iupac_elem_ #1 _bool } \c_true_bool }
+\clist_map_inline:nn
+  {
+    alpha , beta , gamma , delta , epsilon , eta , kappa , lambda , mu , omega ,
+    Delta , Lambda
+  }
+  { \cs_new_eq:cN { c__compounds_iupac_name_ #1 _bool } \c_true_bool }
+\clist_map_inline:nn { D , L , DL }
+  { \cs_new_eq:cN { c__compounds_iupac_conf_ #1 _bool } \c_true_bool }
+\clist_map_inline:nn { E , Z , R , S , r , s , M , P , R* , S* , + , - , ? }
+  { \cs_new_eq:cN { c__compounds_iupac_cip_ #1 _bool } \c_true_bool }
+\clist_map_inline:nn { aR , aS , pR , pS , aR* , aS* , pR* , pS* }
+  { \cs_new_eq:cN { c__compounds_iupac_axial_ #1 _bool } \c_true_bool }
+
+% -----------------------------------------------------------------------------
+% Character tests and access to neighbouring lexemes
+% -----------------------------------------------------------------------------
+
+\prg_new_conditional:Npnn \__compounds_iupac_if_digit:n #1 { p , TF , T , F }
+  {
+    \if_int_compare:w 1 < 1 \token_to_str:N #1 \exp_stop_f:
+      \prg_return_true:
+    \else:
+      \prg_return_false:
+    \fi:
+  }
+
+% Type of lexeme #1: w | e | s | the delimiter character | empty outside the name
+\cs_new:Npn \__compounds_iupac_type:n #1
+  {
+    \bool_lazy_and:nnT
+      { \int_compare_p:nNn {#1} > { 0 } }
+      { \int_compare_p:n { #1 <= \l__compounds_iupac_n_int } }
+      {
+        \str_if_eq:eeTF { \__compounds_iupac_get:nn { t } {#1} } { d }
+          { \__compounds_iupac_get:nn { p } {#1} }
+          { \__compounds_iupac_get:nn { t } {#1} }
+      }
+  }
+\cs_new:Npn \__compounds_iupac_get:nn #1#2
+  { \exp_not:v { l__compounds_iupac_ #1 _ \int_eval:n {#2} _tl } }
+
+% Is lexeme type #1 one of the characters in #2?
+\prg_new_conditional:Npnn \__compounds_iupac_if_one_of:nn #1#2 { p , TF , T , F }
+  {
+    \tl_if_empty:eTF { \tl_map_tokens:nn {#2} { \__compounds_iupac_same:nn {#1} } }
+      { \prg_return_false: }
+      { \prg_return_true: }
+  }
+\cs_new:Npn \__compounds_iupac_same:nn #1#2
+  { \str_if_eq:nnT {#1} {#2} { x } }
+\cs_generate_variant:Nn \__compounds_iupac_if_one_of:nnTF { eeTF , en }
+\prg_generate_conditional_variant:Nnn \__compounds_iupac_if_one_of:nn { en } { p , TF , T , F }
+
+\prg_new_conditional:Npnn \__compounds_iupac_if_left_ok:n #1 { p , TF , T , F }
+  {
+    % start of name, space, '-', '(', '[' or ','
+    \tl_if_empty:eTF { \__compounds_iupac_type:n { #1 - 1 } }
+      { \prg_return_true: }
+      {
+        \__compounds_iupac_if_one_of:enTF
+          { \__compounds_iupac_type:n { #1 - 1 } } { s - ( [ , }
+          { \prg_return_true: }
+          { \prg_return_false: }
+      }
+  }
+
+% Does a letter (or Greek letter) start lexeme #1?
+\prg_new_conditional:Npnn \__compounds_iupac_if_letter_start:n #1 { p , TF , T , F }
+  {
+    \__compounds_iupac_if_one_of:enTF { \__compounds_iupac_type:n {#1} } { w e }
+      {
+        \exp_args:Ne \__compounds_iupac_letter_aux:n
+          { \str_head:e { \__compounds_iupac_get:nn { p } {#1} } }
+      }
+      { \prg_return_false: }
+  }
+\cs_generate_variant:Nn \str_head:n { e }
+\cs_new:Npn \__compounds_iupac_letter_aux:n #1
+  {
+    \tl_if_empty:nTF {#1}
+      { \prg_return_false: }
+      {
+        \__compounds_iupac_if_nonletter:nTF {#1}
+          { \prg_return_false: } { \prg_return_true: }
+      }
+  }
+% ASCII characters other than letters and the '!' marker
+\prg_new_conditional:Npnn \__compounds_iupac_if_nonletter:n #1 { p , TF }
+  {
+    \bool_lazy_or:nnTF
+      { \str_if_eq_p:nn {#1} { ! } }
+      { \int_compare_p:nNn { `#1 } > { `z } }
+      { \prg_return_false: }
+      {
+        \bool_lazy_or:nnTF
+          { \int_compare_p:nNn { `#1 } < { `A } }
+          {
+            \bool_lazy_and_p:nn
+              { \int_compare_p:nNn { `#1 } > { `Z } }
+              { \int_compare_p:nNn { `#1 } < { `a } }
+          }
+          { \prg_return_true: }
+          { \prg_return_false: }
+      }
+  }
+
+% -----------------------------------------------------------------------------
+% Classifier. \l__compounds_iupac_class_str is one of
+%   stem | num | greek | ital | elem | hyd | conf | name
+% after splitting the word into <digits> <letters> <digits and primes>.
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_iupac_class_str
+\str_new:N \l__compounds_iupac_pre_str
+\str_new:N \l__compounds_iupac_mid_str
+\str_new:N \l__compounds_iupac_post_str
+\str_new:N \l__compounds_iupac_plain_str
+\str_new:N \l__compounds_iupac_right_str
+\bool_new:N \l__compounds_iupac_ok_bool
+\str_const:Nn \c__compounds_iupac_prime_str { ' }
+
+\cs_new_protected:Npn \__compounds_iupac_split:n #1
+  {
+    \str_clear:N \l__compounds_iupac_pre_str
+    \str_clear:N \l__compounds_iupac_mid_str
+    \str_clear:N \l__compounds_iupac_post_str
+    \bool_set_true:N \l__compounds_iupac_ok_bool
+    \str_map_inline:nn {#1}
+      {
+        \bool_lazy_or:nnTF
+          { \__compounds_iupac_if_digit_p:n {##1} }
+          { \str_if_eq_p:nV {##1} \c__compounds_iupac_prime_str }
+          {
+            \str_if_empty:NTF \l__compounds_iupac_mid_str
+              { \str_put_right:Nn \l__compounds_iupac_pre_str {##1} }
+              { \str_put_right:Nn \l__compounds_iupac_post_str {##1} }
+          }
+          {
+            \str_if_empty:NTF \l__compounds_iupac_post_str
+              { \str_put_right:Nn \l__compounds_iupac_mid_str {##1} }
+              { \bool_set_false:N \l__compounds_iupac_ok_bool \str_map_break: }
+          }
+      }
+  }
+\cs_generate_variant:Nn \str_if_eq_p:nn { nV }
+
+% #1 = plain text, #2 = right neighbour type, #3 = 1 if the word has markup
+\cs_new_protected:Npn \__compounds_iupac_classify:nnn #1#2#3
+  {
+    \str_set:Nn \l__compounds_iupac_class_str { stem }
+    \__compounds_iupac_if_one_of:nnT {#2} { - , ) ] ( }
+      {
+        \__compounds_iupac_split:n {#1}
+        \bool_if:NT \l__compounds_iupac_ok_bool
+          { \__compounds_iupac_classify_parts:nn {#2} {#3} }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_iupac_classify:nnn { VVn , nVn , Vnn }
+\cs_new_protected:Npn \__compounds_iupac_set_class:n #1
+  { \str_set:Nn \l__compounds_iupac_class_str {#1} }
+
+\cs_new_protected:Npn \__compounds_iupac_classify_parts:nn #1#2
+  {
+    \str_if_empty:NTF \l__compounds_iupac_mid_str
+      {
+        \str_if_empty:NF \l__compounds_iupac_pre_str
+          { \__compounds_iupac_set_class:n { num } }
+      }
+      {
+        \str_set_eq:NN \l_tmpa_str \l__compounds_iupac_mid_str
+        \str_remove_all:Nn \l_tmpa_str { ! }
+        \str_if_empty:NTF \l_tmpa_str
+          { \__compounds_iupac_set_class:n { greek } }
+          {
+            \str_if_empty:NTF \l__compounds_iupac_pre_str
+              { \__compounds_iupac_classify_letters:nn {#1} {#2} }
+              {
+                \str_if_empty:NT \l__compounds_iupac_post_str
+                  { \__compounds_iupac_classify_lettered:n {#1} }
+              }
+          }
+      }
+  }
+
+% <digits><letters>: 1H- is an indicated hydrogen. The unformatted locants 4a-,
+% 4aH- and the (1H) of 2(1H)- are not stems either: \Cmpd must not print 4A-.
+\cs_new_protected:Npn \__compounds_iupac_classify_lettered:n #1
+  {
+    \str_if_eq:VnTF \l__compounds_iupac_mid_str { H }
+      {
+        \__compounds_iupac_set_class:e
+          { \__compounds_iupac_if_one_of:nnTF {#1} { - , } { hyd } { num } }
+      }
+      {
+        \str_set_eq:NN \l_tmpa_str \l__compounds_iupac_mid_str
+        \str_if_eq:eeT { \str_item:Nn \l_tmpa_str { 2 } } { H }
+          { \str_set:Ne \l_tmpa_str { \str_head:N \l_tmpa_str } }
+        \bool_lazy_and:nnT
+          { \int_compare_p:nNn { \str_count:N \l_tmpa_str } = { 1 } }
+          { \exp_args:NV \__compounds_iupac_if_lower_p:n \l_tmpa_str }
+          { \__compounds_iupac_set_class:n { num } }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_iupac_classify_letters:nn #1#2
+  {
+    \cs_if_exist:cT { c__compounds_iupac_elem_ \l__compounds_iupac_mid_str _bool }
+      {
+        \__compounds_iupac_if_one_of:nnT {#1} { - , }
+          { \__compounds_iupac_set_class:n { elem } }
+      }
+    \cs_if_exist:cT { c__compounds_iupac_name_ \l__compounds_iupac_mid_str _bool }
+      {
+        \bool_lazy_and:nnT
+          { \__compounds_iupac_if_one_of_p:nn {#1} { - , ) } }
+          { ! \str_if_eq_p:ee { \str_item:Nn \l__compounds_iupac_post_str { -1 } } { ' } }
+          { \__compounds_iupac_set_class:n { name } }
+      }
+    \str_if_empty:NT \l__compounds_iupac_post_str
+      {
+        \str_if_eq:nnT {#1} { - }
+          {
+            \cs_if_exist:cT { c__compounds_iupac_ital_ \l__compounds_iupac_mid_str _bool }
+              { \__compounds_iupac_set_class:n { ital } }
+          }
+        \str_set:Ne \l_tmpa_str
+          {
+            \str_if_eq:nnTF {#2} { 1 }
+              { \str_uppercase:f { \l__compounds_iupac_mid_str } }
+              { \l__compounds_iupac_mid_str }
+          }
+        \cs_if_exist:cT { c__compounds_iupac_conf_ \l_tmpa_str _bool }
+          {
+            \__compounds_iupac_if_one_of:nnT {#1} { - , }
+              { \__compounds_iupac_set_class:n { conf } }
+          }
+      }
+  }
+
+% -----------------------------------------------------------------------------
+% Compiler: walks the lexemes and emits the four artifacts
+% -----------------------------------------------------------------------------
+
+\tl_new:N   \l__compounds_iupac_disp_tl
+\tl_new:N   \l__compounds_iupac_cap_tl
+\tl_new:N   \l__compounds_iupac_pdf_tl
+\tl_new:N   \l__compounds_iupac_key_tl
+\tl_new:N   \l__compounds_iupac_full_tl
+\bool_new:N \l__compounds_iupac_stem_bool
+\bool_new:N \l__compounds_iupac_acro_bool
+\str_new:N  \l__compounds_iupac_lang_str
+\int_new:N  \l__compounds_iupac_i_int
+\int_new:N  \l__compounds_iupac_j_int
+\tl_new:N   \l__compounds_iupac_fmt_tl
+\str_new:N  \l__compounds_iupac_group_str
+
+% #1 = tokens; the caller sets \l__compounds_iupac_lang_str and _acro_bool
+\cs_new_protected:Npn \__compounds_iupac_compile:n #1
+  {
+    % The first argument of these commands is a color or an address, not text:
+    % keep it out of classification, sorting and capitalization
+    \tl_put_right:Nn \l_text_case_exclude_arg_tl { \textcolor \color \href }
+    \text_declare_purify_equivalent:Nn \textcolor { \use_ii:nn }
+    \text_declare_purify_equivalent:Nn \href { \use_ii:nn }
+    \text_declare_purify_equivalent:Nn \color { \use_none:n }
+    \__compounds_iupac_lex:n {#1}
+    \tl_clear:N \l__compounds_iupac_disp_tl
+    \tl_clear:N \l__compounds_iupac_cap_tl
+    \tl_clear:N \l__compounds_iupac_pdf_tl
+    \tl_clear:N \l__compounds_iupac_key_tl
+    \tl_clear:N \l__compounds_iupac_full_tl
+    \bool_set_false:N \l__compounds_iupac_stem_bool
+    \int_set:Nn \l__compounds_iupac_i_int { 1 }
+    \int_do_until:nNnn { \l__compounds_iupac_i_int } > { \l__compounds_iupac_n_int }
+      {
+        \int_compare:nNnF { \l__compounds_iupac_n_int } = { 0 }
+          { \__compounds_iupac_step: }
+        \int_incr:N \l__compounds_iupac_i_int
+      }
+    \bool_if:NF \l__compounds_iupac_stem_bool
+      { \tl_set_eq:NN \l__compounds_iupac_key_tl \l__compounds_iupac_full_tl }
+  }
+\cs_generate_variant:Nn \__compounds_iupac_compile:n { v }
+
+\cs_new_protected:Npn \__compounds_iupac_step:
+  {
+    \str_case_e:nnF { \__compounds_iupac_type:n { \l__compounds_iupac_i_int } }
+      {
+        { w } { \__compounds_iupac_step_word: }
+        { e } { \__compounds_iupac_emit_stem: }
+        { ( } { \__compounds_iupac_step_paren: }
+        { [ } { \__compounds_iupac_step_bracket: }
+      }
+      { \__compounds_iupac_emit_raw: }
+  }
+
+% Emit helpers for the current lexeme
+\cs_new_protected:Npn \__compounds_iupac_emit:nnn #1#2#3
+  {
+    % #1 = display (and display-cap), #2 = bookmark, #3 = sort
+    \tl_put_right:Nn \l__compounds_iupac_disp_tl {#1}
+    \tl_put_right:Nn \l__compounds_iupac_cap_tl {#1}
+    \tl_put_right:Nn \l__compounds_iupac_pdf_tl {#2}
+    \__compounds_iupac_emit_key:n {#3}
+  }
+\cs_generate_variant:Nn \__compounds_iupac_emit:nnn { vvv , Vvv }
+\cs_new_protected:Npn \__compounds_iupac_emit_key:n #1
+  {
+    \tl_put_right:Nn \l__compounds_iupac_full_tl {#1}
+    \bool_if:NT \l__compounds_iupac_stem_bool
+      { \tl_put_right:Nn \l__compounds_iupac_key_tl {#1} }
+  }
+\cs_generate_variant:Nn \__compounds_iupac_emit_key:n { v }
+\cs_new:Npn \__compounds_iupac_cur:n #1
+  { l__compounds_iupac_ #1 _ \int_use:N \l__compounds_iupac_i_int _tl }
+\cs_new_protected:Npn \__compounds_iupac_emit_raw:
+  {
+    \__compounds_iupac_emit:vvv
+      { \__compounds_iupac_cur:n { d } }
+      { \__compounds_iupac_cur:n { u } }
+      { \__compounds_iupac_cur:n { k } }
+  }
+\cs_new_protected:Npn \__compounds_iupac_emit_fmt:
+  {
+    % Author markup is never reformatted
+    \tl_if_empty:cTF { \__compounds_iupac_cur:n { c } }
+      {
+        \__compounds_iupac_emit:Vvv \l__compounds_iupac_fmt_tl
+          { \__compounds_iupac_cur:n { u } }
+          { \__compounds_iupac_cur:n { k } }
+      }
+      { \__compounds_iupac_emit_raw: }
+  }
+\cs_new_protected:Npn \__compounds_iupac_emit_stem:
+  {
+    \bool_if:NTF \l__compounds_iupac_stem_bool
+      { \__compounds_iupac_emit_raw: }
+      {
+        \bool_set_true:N \l__compounds_iupac_stem_bool
+        \tl_put_right:Nv \l__compounds_iupac_disp_tl { \__compounds_iupac_cur:n { d } }
+        \tl_put_right:Nv \l__compounds_iupac_pdf_tl  { \__compounds_iupac_cur:n { u } }
+        \__compounds_iupac_emit_key:v { \__compounds_iupac_cur:n { k } }
+        % Formulas (\ch, \ce) keep their case
+        \tl_if_empty:cTF { \__compounds_iupac_cur:n { h } }
+          { \__compounds_iupac_emit_titlecase: }
+          { \tl_put_right:Nv \l__compounds_iupac_cap_tl { \__compounds_iupac_cur:n { d } } }
+      }
+  }
+\cs_new_protected:Npn \__compounds_iupac_emit_titlecase:
+  {
+    \tl_put_right:Ne \l__compounds_iupac_cap_tl
+      {
+        \str_if_empty:NTF \l__compounds_iupac_lang_str
+          { \text_titlecase_first:v { \__compounds_iupac_cur:n { d } } }
+          {
+            \text_titlecase_first:Vv \l__compounds_iupac_lang_str
+              { \__compounds_iupac_cur:n { d } }
+          }
+      }
+  }
+\cs_generate_variant:Nn \text_titlecase_first:n { v }
+\cs_generate_variant:Nn \text_titlecase_first:nn { Vv }
+
+% --- words -------------------------------------------------------------------
+
+% Class of the previous word of the name
+\str_new:N \l__compounds_iupac_prev_str
+\cs_new_protected:Npn \__compounds_iupac_step_word:
+  {
+    \str_set_eq:NN \l__compounds_iupac_prev_str \l__compounds_iupac_class_str
+    \str_set:Nn \l__compounds_iupac_class_str { stem }
+    \bool_lazy_all:nT
+      {
+        { \tl_if_empty_p:c { \__compounds_iupac_cur:n { h } } }
+        { \__compounds_iupac_if_left_ok_p:n { \l__compounds_iupac_i_int } }
+        {
+          ! \bool_lazy_and_p:nn
+            { \l__compounds_iupac_acro_bool } { \l__compounds_iupac_stem_bool }
+        }
+      }
+      { \__compounds_iupac_classify_word: }
+    \str_if_eq:VnTF \l__compounds_iupac_class_str { stem }
+      { \__compounds_iupac_emit_stem: }
+      {
+        \tl_clear:N \l__compounds_iupac_fmt_tl
+        \str_case:Vn \l__compounds_iupac_class_str
+          {
+            { num }   { \__compounds_iupac_fmt_raw: }
+            { greek } { \__compounds_iupac_fmt_raw: }
+            { ital }  { \__compounds_iupac_fmt_italic: }
+            { elem }  { \__compounds_iupac_fmt_italic: }
+            { hyd }   { \__compounds_iupac_fmt_italic: }
+            { conf }
+              {
+                \tl_set:Ne \l__compounds_iupac_fmt_tl
+                  { \exp_not:N \textsc { \str_lowercase:V \l__compounds_iupac_mid_str } }
+              }
+            { name }
+              {
+                \tl_clear:N \l__compounds_iupac_gd_tl
+                \__compounds_iupac_render_greek:VV
+                  \l__compounds_iupac_mid_str \l__compounds_iupac_post_str
+                \tl_set_eq:NN \l__compounds_iupac_fmt_tl \l__compounds_iupac_gd_tl
+                \tl_if_empty:cT { \__compounds_iupac_cur:n { c } }
+                  {
+                    \tl_set:ce { \__compounds_iupac_cur:n { u } }
+                      {
+                        \exp_args:NV \__compounds_iupac_pdf_greek:n
+                          \l__compounds_iupac_mid_str
+                        \l__compounds_iupac_post_str
+                      }
+                  }
+              }
+          }
+        \__compounds_iupac_emit_fmt:
+      }
+  }
+\cs_generate_variant:Nn \str_lowercase:n { V }
+\cs_new_protected:Npn \__compounds_iupac_fmt_raw:
+  { \tl_set_eq:Nc \l__compounds_iupac_fmt_tl { \__compounds_iupac_cur:n { d } } }
+\cs_new_protected:Npn \__compounds_iupac_fmt_italic:
+  {
+    \tl_put_right:NV \l__compounds_iupac_fmt_tl \l__compounds_iupac_pre_str
+    \tl_put_right:Ne \l__compounds_iupac_fmt_tl
+      { \exp_not:N \textit { \l__compounds_iupac_mid_str } }
+    \tl_put_right:NV \l__compounds_iupac_fmt_tl \l__compounds_iupac_post_str
+  }
+
+\cs_new_protected:Npn \__compounds_iupac_classify_word:
+  {
+    \str_set_eq:Nc \l__compounds_iupac_plain_str { \__compounds_iupac_cur:n { p } }
+    \str_set:Ne \l__compounds_iupac_right_str
+      { \__compounds_iupac_type:n { \l__compounds_iupac_i_int + 1 } }
+    \tl_if_empty:cTF { \__compounds_iupac_cur:n { c } }
+      {
+        \__compounds_iupac_classify:VVn
+          \l__compounds_iupac_plain_str \l__compounds_iupac_right_str { }
+      }
+      { \__compounds_iupac_classify_markup: }
+    \str_if_eq:VnT \l__compounds_iupac_class_str { conf }
+      { \__compounds_iupac_check_conf: }
+    \str_if_eq:VnT \l__compounds_iupac_class_str { elem }
+      { \__compounds_iupac_check_list: }
+    \bool_if:NT \l__compounds_iupac_acro_bool
+      { \__compounds_iupac_check_acro: }
+  }
+
+% Markup can hide delimiters, as in \textit{N,N}-dimethyl or \textit{(Z)}-but
+\cs_new_protected:Npn \__compounds_iupac_classify_markup:
+  {
+    \str_if_empty:NF \l__compounds_iupac_plain_str
+      {
+        \bool_lazy_and:nnTF
+          { \str_if_eq_p:ee { \str_head:N \l__compounds_iupac_plain_str } { ( } }
+          { \str_if_eq_p:ee { \str_item:Nn \l__compounds_iupac_plain_str { -1 } } { ) } }
+          {
+            \__compounds_iupac_check_stereo:e
+              { \str_range:Nnn \l__compounds_iupac_plain_str { 2 } { -2 } }
+            \__compounds_iupac_set_class:e
+              { \bool_if:NTF \l__compounds_iupac_ok_bool { num } { stem } }
+          }
+          {
+            \seq_set_split:NnV \l_tmpa_seq { , } \l__compounds_iupac_plain_str
+            \seq_pop_right:NN \l_tmpa_seq \l_tmpb_tl
+            \bool_set_true:N \l_tmpa_bool
+            \seq_map_inline:Nn \l_tmpa_seq
+              {
+                \__compounds_iupac_classify:nnn {##1} { , } { 1 }
+                \str_if_eq:VnT \l__compounds_iupac_class_str { stem }
+                  { \bool_set_false:N \l_tmpa_bool \seq_map_break: }
+              }
+            \bool_if:NT \l_tmpa_bool
+              {
+                \__compounds_iupac_classify:VVn
+                  \l_tmpb_tl \l__compounds_iupac_right_str { 1 }
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_iupac_set_class:n { e }
+
+% In a list such as kappa2N,N'- the later items are locants only if the item
+% before the comma is one too
+\cs_new_protected:Npn \__compounds_iupac_check_list:
+  {
+    \bool_lazy_all:nT
+      {
+        { \str_if_eq_p:ee { \__compounds_iupac_type:n { \l__compounds_iupac_i_int - 1 } } { , } }
+        { \str_if_eq_p:ee { \__compounds_iupac_type:n { \l__compounds_iupac_i_int - 2 } } { w } }
+        { \str_if_eq_p:Vn \l__compounds_iupac_prev_str { stem } }
+      }
+      { \__compounds_iupac_set_class:n { stem } }
+  }
+
+% D-, L-, DL- and D,L-: the left side excludes '[' and allows ',' only in D,L-
+\cs_new_protected:Npn \__compounds_iupac_check_conf:
+  {
+    \bool_lazy_or:nnF
+      {
+        \bool_lazy_and_p:nn
+          { \str_if_eq_p:Vn \l__compounds_iupac_right_str { - } }
+          {
+            \bool_lazy_or_p:nn
+              { \__compounds_iupac_if_conf_left_p:n { \l__compounds_iupac_i_int } }
+              { \__compounds_iupac_if_conf_pair_p:n { \l__compounds_iupac_i_int - 2 } }
+          }
+      }
+      { \__compounds_iupac_if_conf_pair_p:n { \l__compounds_iupac_i_int } }
+      { \__compounds_iupac_set_class:n { stem } }
+  }
+\prg_new_conditional:Npnn \__compounds_iupac_if_conf_left:n #1 { p }
+  {
+    \bool_lazy_or:nnTF
+      { \tl_if_empty_p:e { \__compounds_iupac_type:n { #1 - 1 } } }
+      { \__compounds_iupac_if_one_of_p:en { \__compounds_iupac_type:n { #1 - 1 } } { s - ( } }
+      { \prg_return_true: } { \prg_return_false: }
+  }
+\cs_generate_variant:Nn \tl_if_empty_p:n { e }
+% Lexemes #1 to #1+3 are 'D' ',' 'L' '-'
+\prg_new_conditional:Npnn \__compounds_iupac_if_conf_pair:n #1 { p }
+  {
+    \bool_lazy_all:nTF
+      {
+        { \int_compare_p:nNn {#1} > { 0 } }
+        { \int_compare_p:nNn { #1 + 2 } < { \l__compounds_iupac_n_int } }
+        { \__compounds_iupac_if_conf_left_p:n {#1} }
+        { \str_if_eq_p:ee { \str_uppercase:e { \__compounds_iupac_get:nn { p } {#1} } } { D } }
+        { \str_if_eq_p:ee { \__compounds_iupac_type:n { #1 + 1 } } { , } }
+        { \str_if_eq_p:ee { \str_uppercase:e { \__compounds_iupac_get:nn { p } { #1 + 2 } } } { L } }
+        { \str_if_eq_p:ee { \__compounds_iupac_type:n { #1 + 3 } } { - } }
+      }
+      { \prg_return_true: } { \prg_return_false: }
+  }
+\cs_generate_variant:Nn \str_uppercase:n { e , f }
+
+% Acronym profile: no element or hydrogen locants, and a prefix counts only
+% when a letter follows its hyphen (S-1, L-1 and O-H are codes, not prefixes)
+\cs_new_protected:Npn \__compounds_iupac_check_acro:
+  {
+    \str_case:Vn \l__compounds_iupac_class_str
+      {
+        { elem } { \__compounds_iupac_set_class:n { stem } }
+        { hyd }  { \__compounds_iupac_set_class:n { stem } }
+      }
+    \str_if_eq:VnF \l__compounds_iupac_class_str { stem }
+      {
+        \int_set_eq:NN \l__compounds_iupac_j_int \l__compounds_iupac_i_int
+        \bool_lazy_and:nnT
+          { \str_if_eq_p:Vn \l__compounds_iupac_class_str { num } }
+          { \str_if_eq_p:Vn \l__compounds_iupac_right_str { , } }
+          { \__compounds_iupac_skip_numbers: }
+        \__compounds_iupac_if_acro_hyphen:nF { \l__compounds_iupac_j_int }
+          { \__compounds_iupac_set_class:n { stem } }
+      }
+  }
+% Move \l__compounds_iupac_j_int to the last number of a list such as 1,2,4-
+\cs_new_protected:Npn \__compounds_iupac_skip_numbers:
+  {
+    \bool_while_do:nn
+      {
+        \bool_lazy_and_p:nn
+          { \str_if_eq_p:ee { \__compounds_iupac_type:n { \l__compounds_iupac_j_int + 1 } } { , } }
+          { \str_if_eq_p:ee { \__compounds_iupac_type:n { \l__compounds_iupac_j_int + 2 } } { w } }
+      }
+      { \int_add:Nn \l__compounds_iupac_j_int { 2 } }
+  }
+\prg_new_conditional:Npnn \__compounds_iupac_if_acro_hyphen:n #1 { p , TF , T , F }
+  {
+    \bool_lazy_and:nnTF
+      { \str_if_eq_p:ee { \__compounds_iupac_type:n { #1 + 1 } } { - } }
+      { \__compounds_iupac_if_letter_start_p:n { #1 + 2 } }
+      { \prg_return_true: } { \prg_return_false: }
+  }
+
+% --- (stereodescriptors) -----------------------------------------------------
+
+% Sets \l__compounds_iupac_ok_bool: every comma-separated item is
+% [<digits and primes>] [a|p] <CIP symbol>
+\cs_new_protected:Npn \__compounds_iupac_check_stereo:n #1
+  {
+    \bool_set_false:N \l__compounds_iupac_ok_bool
+    \tl_if_blank:nF {#1}
+      {
+        \str_if_eq:nnTF {#1} { +/- }
+          { \bool_set_true:N \l__compounds_iupac_ok_bool }
+          {
+            \bool_set_true:N \l__compounds_iupac_ok_bool
+            \seq_set_split:Nnn \l_tmpa_seq { , } {#1}
+            \seq_map_inline:Nn \l_tmpa_seq
+              {
+                \__compounds_iupac_strip_locant:n {##1}
+                \bool_lazy_or:nnF
+                  { \cs_if_exist_p:c { c__compounds_iupac_cip_ \l__compounds_iupac_mid_str _bool } }
+                  { \cs_if_exist_p:c { c__compounds_iupac_axial_ \l__compounds_iupac_mid_str _bool } }
+                  {
+                    \bool_set_false:N \l__compounds_iupac_ok_bool
+                    \seq_map_break:
+                  }
+              }
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_iupac_check_stereo:n { V , e }
+% #1 -> leading digits/primes in _pre_str, rest in _mid_str
+\cs_new_protected:Npn \__compounds_iupac_strip_locant:n #1
+  {
+    \str_clear:N \l__compounds_iupac_pre_str
+    \str_set:Nn \l__compounds_iupac_mid_str {#1}
+    \str_map_inline:nn {#1}
+      {
+        \bool_lazy_or:nnTF
+          { \__compounds_iupac_if_digit_p:n {##1} }
+          { \str_if_eq_p:nV {##1} \c__compounds_iupac_prime_str }
+          {
+            \str_put_right:Nn \l__compounds_iupac_pre_str {##1}
+            \str_set:Ne \l__compounds_iupac_mid_str
+              { \str_tail:N \l__compounds_iupac_mid_str }
+          }
+          { \str_map_break: }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_iupac_strip_locant:n { v }
+
+% Collect the plain text up to the closing delimiter #1 into _group_str and
+% leave its position in \l__compounds_iupac_j_int (0 = not a flat group)
+\cs_new_protected:Npn \__compounds_iupac_collect:n #1
+  {
+    \str_clear:N \l__compounds_iupac_group_str
+    \int_set_eq:NN \l__compounds_iupac_j_int \l__compounds_iupac_i_int
+    \bool_set_true:N \l_tmpa_bool
+    \bool_while_do:Nn \l_tmpa_bool
+      {
+        \int_incr:N \l__compounds_iupac_j_int
+        \str_set:Ne \l_tmpa_str
+          { \__compounds_iupac_type:n { \l__compounds_iupac_j_int } }
+        \str_if_eq:VnTF \l_tmpa_str {#1}
+          { \bool_set_false:N \l_tmpa_bool }
+          {
+            \__compounds_iupac_if_one_of:enTF { \l_tmpa_str } { w s - , }
+              {
+                \str_put_right:Nv \l__compounds_iupac_group_str
+                  { l__compounds_iupac_p_ \int_use:N \l__compounds_iupac_j_int _tl }
+                \tl_if_empty:cF
+                  { l__compounds_iupac_h_ \int_use:N \l__compounds_iupac_j_int _tl }
+                  { \str_put_right:Nn \l__compounds_iupac_group_str { . } }
+              }
+              {
+                \bool_set_false:N \l_tmpa_bool
+                \int_zero:N \l__compounds_iupac_j_int
+              }
+          }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_iupac_step_paren:
+  {
+    \bool_set_false:N \l__compounds_iupac_ok_bool
+    \bool_lazy_and:nnT
+      { \__compounds_iupac_if_left_ok_p:n { \l__compounds_iupac_i_int } }
+      {
+        ! \bool_lazy_and_p:nn
+          { \l__compounds_iupac_acro_bool } { \l__compounds_iupac_stem_bool }
+      }
+      {
+        \__compounds_iupac_collect:n { ) }
+        \int_compare:nNnT { \l__compounds_iupac_j_int } > { 0 }
+          {
+            \__compounds_iupac_check_stereo:V \l__compounds_iupac_group_str
+            \bool_lazy_and:nnT
+              { \l__compounds_iupac_acro_bool }
+              { ! \__compounds_iupac_if_acro_hyphen_p:n { \l__compounds_iupac_j_int } }
+              { \bool_set_false:N \l__compounds_iupac_ok_bool }
+          }
+      }
+    \bool_if:NTF \l__compounds_iupac_ok_bool
+      { \__compounds_iupac_emit_stereo: }
+      { \__compounds_iupac_emit_raw: }
+  }
+\cs_new_protected:Npn \__compounds_iupac_emit_stereo:
+  {
+    \str_if_eq:VnTF \l__compounds_iupac_group_str { +/- }
+      {
+        \__compounds_iupac_emit:nnn { ( \textpm ) } { ( \textpm ) } { }
+        \int_set_eq:NN \l__compounds_iupac_i_int \l__compounds_iupac_j_int
+      }
+      {
+        \__compounds_iupac_emit_until:n
+          {
+            \__compounds_iupac_strip_locant:v { \__compounds_iupac_cur:n { p } }
+            % In 3aR the 'a' belongs to the locant; in aR it is the descriptor
+            \bool_lazy_and:nnT
+              { ! \str_if_empty_p:N \l__compounds_iupac_pre_str }
+              { \cs_if_exist_p:c { c__compounds_iupac_axial_ \l__compounds_iupac_mid_str _bool } }
+              {
+                \str_put_right:Ne \l__compounds_iupac_pre_str
+                  { \str_head:N \l__compounds_iupac_mid_str }
+                \str_set:Ne \l__compounds_iupac_mid_str
+                  { \str_tail:N \l__compounds_iupac_mid_str }
+              }
+            \tl_set:Ne \l__compounds_iupac_fmt_tl
+              {
+                \l__compounds_iupac_pre_str
+                \str_case_e:nnF { \str_item:Nn \l__compounds_iupac_mid_str { -1 } }
+                  {
+                    { * }
+                      {
+                        \exp_not:N \textit
+                          { \str_range:Nnn \l__compounds_iupac_mid_str { 1 } { -2 } } *
+                      }
+                    { + } { + }
+                    { ? } { \exp_not:N \textpm }
+                  }
+                  { \exp_not:N \textit { \l__compounds_iupac_mid_str } }
+              }
+          }
+      }
+  }
+% Emit lexemes i..j; #1 sets \l__compounds_iupac_fmt_tl for each word
+\cs_new_protected:Npn \__compounds_iupac_emit_until:n #1
+  {
+    \int_do_while:nNnn
+      { \l__compounds_iupac_i_int } < { \l__compounds_iupac_j_int + 1 }
+      {
+        \str_if_eq:eeTF { \__compounds_iupac_type:n { \l__compounds_iupac_i_int } } { w }
+          { #1 \__compounds_iupac_emit_fmt: }
+          { \__compounds_iupac_emit_raw: }
+        \int_incr:N \l__compounds_iupac_i_int
+      }
+    \int_decr:N \l__compounds_iupac_i_int
+  }
+
+% --- [fusion locants] and [d6]- ----------------------------------------------
+
+\cs_new_protected:Npn \__compounds_iupac_step_bracket:
+  {
+    \bool_set_false:N \l__compounds_iupac_ok_bool
+    \bool_if:NF \l__compounds_iupac_acro_bool
+      {
+        \__compounds_iupac_collect:n { ] }
+        \int_compare:nNnT { \l__compounds_iupac_j_int } > { 0 }
+          {
+            \__compounds_iupac_if_letter_end:nTF { \l__compounds_iupac_i_int - 1 }
+              { \__compounds_iupac_check_fusion: }
+              { \__compounds_iupac_check_isotope: }
+          }
+      }
+    \bool_if:NTF \l__compounds_iupac_ok_bool
+      {
+        \__compounds_iupac_emit_until:n
+          {
+            \__compounds_iupac_split:v { \__compounds_iupac_cur:n { p } }
+            \bool_lazy_and:nnTF
+              { \str_if_empty_p:N \l__compounds_iupac_pre_str }
+              { \str_if_empty_p:N \l__compounds_iupac_post_str }
+              { \tl_clear:N \l__compounds_iupac_fmt_tl \__compounds_iupac_fmt_italic: }
+              { \__compounds_iupac_fmt_raw: }
+          }
+      }
+      { \__compounds_iupac_emit_raw: }
+  }
+\cs_generate_variant:Nn \__compounds_iupac_split:n { v , V }
+\prg_new_conditional:Npnn \__compounds_iupac_if_letter_end:n #1 { TF }
+  {
+    \__compounds_iupac_if_one_of:enTF { \__compounds_iupac_type:n {#1} } { w e }
+      {
+        \exp_args:Ne \__compounds_iupac_letter_aux:n
+          { \str_item:en { \__compounds_iupac_get:nn { p } {#1} } { -1 } }
+      }
+      { \prg_return_false: }
+  }
+\cs_generate_variant:Nn \str_item:nn { en }
+% Every item is a number or one lowercase letter, with at least one letter
+\cs_new_protected:Npn \__compounds_iupac_check_fusion:
+  {
+    \str_set_eq:NN \l_tmpa_str \l__compounds_iupac_group_str
+    \str_replace_all:Nnn \l_tmpa_str { - } { , }
+    \seq_set_split:NnV \l_tmpa_seq { , } \l_tmpa_str
+    \seq_map_inline:Nn \l_tmpa_seq
+      {
+        \__compounds_iupac_if_number:nF {##1}
+          {
+            \bool_lazy_and:nnTF
+              { \int_compare_p:nNn { \str_count:n {##1} } = { 1 } }
+              { \__compounds_iupac_if_lower_p:n {##1} }
+              { \bool_set_true:N \l__compounds_iupac_ok_bool }
+              {
+                \bool_set_false:N \l__compounds_iupac_ok_bool
+                \seq_map_break:
+              }
+          }
+      }
+  }
+\prg_new_conditional:Npnn \__compounds_iupac_if_number:n #1 { F }
+  {
+    \tl_if_empty:nTF {#1}
+      { \prg_return_false: }
+      {
+        \tl_if_empty:eTF { \str_map_tokens:nn {#1} { \__compounds_iupac_not_digit:n } }
+          { \prg_return_true: }
+          { \prg_return_false: }
+      }
+  }
+\cs_new:Npn \__compounds_iupac_not_digit:n #1
+  { \__compounds_iupac_if_digit:nF {#1} { x } }
+\prg_new_conditional:Npnn \__compounds_iupac_if_lower:n #1 { p }
+  {
+    \bool_lazy_and:nnTF
+      { ! \int_compare_p:nNn { `#1 } < { `a } }
+      { ! \int_compare_p:nNn { `#1 } > { `z } }
+      { \prg_return_true: } { \prg_return_false: }
+  }
+% [d6]- is a locant: printed unchanged, skipped by capitalization and sorting
+\cs_new_protected:Npn \__compounds_iupac_check_isotope:
+  {
+    \__compounds_iupac_split:V \l__compounds_iupac_group_str
+    \bool_lazy_all:nTF
+      {
+        { \l__compounds_iupac_ok_bool }
+        { \str_if_eq_p:ee { \str_lowercase:V \l__compounds_iupac_mid_str } { d } }
+        { \str_if_empty_p:N \l__compounds_iupac_pre_str }
+        { ! \str_if_empty_p:N \l__compounds_iupac_post_str }
+        { \__compounds_iupac_if_left_ok_p:n { \l__compounds_iupac_i_int } }
+        { \str_if_eq_p:ee { \__compounds_iupac_type:n { \l__compounds_iupac_j_int + 1 } } { - } }
+      }
+      { \bool_set_true:N \l__compounds_iupac_ok_bool }
+      { \bool_set_false:N \l__compounds_iupac_ok_bool }
+  }
+
+% -----------------------------------------------------------------------------
+% Cross-module SPIs (used by registry, names, overview-list and acronyms)
+% -----------------------------------------------------------------------------
+
+\str_new:N \l__compounds_iupac_sort_str
+\str_new:N \l__compounds_iupac_kind_str
+
+% Sort key: fold the text from the stem onwards, then drop punctuation
+\cs_new_protected:Npn \__compounds_iupac_make_sort:
+  {
+    \compounds_registry_fold_sort:VN
+      \l__compounds_iupac_key_tl \l__compounds_iupac_sort_str
+    \tl_map_inline:nn { ( ) [ ] - , ' }
+      { \str_remove_all:Nn \l__compounds_iupac_sort_str {##1} }
+    \str_set:Ne \l__compounds_iupac_sort_str
+      { \tl_trim_spaces:V \l__compounds_iupac_sort_str }
+  }
+\cs_generate_variant:Nn \tl_trim_spaces:n { V }
+
+% Kind of field #1 -> _kind_str: name | acronym | empty (not processed),
+% language suffix -> _lang_str
+\cs_new_protected:Npn \__compounds_iupac_field_kind:n #1
+  {
+    \str_clear:N \l__compounds_iupac_kind_str
+    \str_clear:N \l__compounds_iupac_lang_str
+    \bool_lazy_any:nF
+      {
+        { \str_if_eq_p:nn {#1} { iupac-format } }
+        { \str_if_eq_p:nn {#1} { name-cap } }
+        { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 9 } } { name-cap- } }
+        { \__compounds_reg_is_reserved_ac_meta_p:n {#1} }
+      }
+      {
+        \__compounds_iupac_match_field:nnn {#1} { name } { name }
+        \__compounds_iupac_match_field:nnn {#1} { iupac } { name }
+        \__compounds_iupac_match_field:nnn {#1} { acronym } { acronym }
+      }
+  }
+\cs_new_protected:Npn \__compounds_iupac_match_field:nnn #1#2#3
+  {
+    \str_if_eq:nnTF {#1} {#2}
+      { \str_set:Nn \l__compounds_iupac_kind_str {#3} }
+      {
+        \str_if_eq:eeT
+          { \str_range:nnn {#1} { 1 } { \str_count:n { #2 - } } } { \tl_to_str:n { #2 - } }
+          {
+            \str_set:Nn \l__compounds_iupac_kind_str {#3}
+            \str_set:Ne \l__compounds_iupac_lang_str
+              { \str_range:nnn {#1} { \str_count:n { #2 - } + 1 } { -1 } }
+          }
+      }
+  }
+
+% Called by the registry directly after the first tokenization of a field:
+% #1 = md5 hash of the canonical ID, #2 = lowercased field
+\cs_new_protected:Npn \compounds_iupac_process_field:nn #1#2
+  {
+    \compounds_registry_is_iupac_disabled:nF {#1}
+      {
+        \group_begin:
+          \__compounds_iupac_field_kind:n {#2}
+          \str_if_empty:NF \l__compounds_iupac_kind_str
+            {
+              \str_if_eq:VnTF \l__compounds_iupac_kind_str { acronym }
+                { \bool_set_true:N \l__compounds_iupac_acro_bool }
+                { \bool_set_false:N \l__compounds_iupac_acro_bool }
+              \__compounds_iupac_compile:v { g__compounds_reg_ #1 _t_ #2 _tl }
+              \__compounds_iupac_make_sort:
+              \str_gclear_new:c { g__compounds_iupac_ #1 _ #2 _sort_str }
+              \str_gset_eq:cN { g__compounds_iupac_ #1 _ #2 _sort_str }
+                \l__compounds_iupac_sort_str
+              \bool_lazy_or:nnT
+                { ! \l__compounds_iupac_acro_bool }
+                { \g__compounds_iupac_format_acronyms_bool }
+                {
+                  \tl_gset_eq:cN { g__compounds_reg_ #1 _t_ #2 _tl }
+                    \l__compounds_iupac_disp_tl
+                  \tl_gclear_new:c { g__compounds_iupac_ #1 _ #2 _cap_tl }
+                  \tl_gset_eq:cN { g__compounds_iupac_ #1 _ #2 _cap_tl }
+                    \l__compounds_iupac_cap_tl
+                  \tl_gclear_new:c { g__compounds_iupac_ #1 _ #2 _pdf_tl }
+                  \tl_gset_eq:cN { g__compounds_iupac_ #1 _ #2 _pdf_tl }
+                    \l__compounds_iupac_pdf_tl
+                }
+            }
+        \group_end:
+      }
+  }
+
+% #1 = hash, #2 = field, #3 = cap | sort | pdf, #4 = tl var
+\cs_new_protected:Npn \compounds_iupac_get_artifact:nnnNTF #1#2#3#4#5#6
+  {
+    \str_set:Ne \l_tmpa_str
+      { g__compounds_iupac_ #1 _ #2 _ #3 _ \str_if_eq:nnTF {#3} { sort } { str } { tl } }
+    \cs_if_exist:cTF { \l_tmpa_str }
+      { \tl_set_eq:Nc #4 { \l_tmpa_str } #5 }
+      {#6}
+  }
+\cs_generate_variant:Nn \compounds_iupac_get_artifact:nnnNTF { een , VVn }
+
+% -----------------------------------------------------------------------------
+% Public commands (standalone; not cached)
+% -----------------------------------------------------------------------------
+
+\cs_new_protected:Npn \__compounds_iupac_typeset:nN #1#2
+  {
+    \group_begin:
+      \str_clear:N \l__compounds_iupac_lang_str
+      \bool_set_false:N \l__compounds_iupac_acro_bool
+      \__compounds_iupac_compile:n {#1}
+    \exp_args:NNV \group_end:
+    \use:n #2
+  }
+\NewDocumentCommand \iupac { m }
+  { \__compounds_iupac_typeset:nN {#1} \l__compounds_iupac_disp_tl }
+\NewDocumentCommand \Iupac { m }
+  { \__compounds_iupac_typeset:nN {#1} \l__compounds_iupac_cap_tl }
+\AddToNoCaseChangeList { \iupac \Iupac }
+
+% In bookmarks both commands reduce to their argument
+\cs_new_protected:Npn \__compounds_iupac_wire_hyperref:
+  {
+    \cs_if_exist:NT \pdfstringdefDisableCommands
+      {
+        \pdfstringdefDisableCommands
+          {
+            \cs_set_eq:NN \iupac \use:n
+            \cs_set_eq:NN \Iupac \use:n
+          }
+      }
+  }
+\IfPackageLoadedTF { hyperref }
+  { \__compounds_iupac_wire_hyperref: }
+  {
+    \AddToHook { package / hyperref / after } [ compounds/iupac-hyperref ]
+      { \__compounds_iupac_wire_hyperref: }
+  }
+
+\endinput

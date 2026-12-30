@@ -1,0 +1,168 @@
+% Shared fixture for the m6-iupac-* suites (1:1 parity with compounds-iupac.toml)
+
+% Plain ChemDraw names
+@compound{bza,
+  name = {(Z)-N-(2-bromophenyl)benzimidoyl chloride},
+  name-de = {(Z)-N-(2-Bromphenyl)benzimidoylchlorid},
+  acronym = {BzIC},
+}
+@compound{tellurazole,
+  name = {2-arylbenzo[d][1,3]tellurazole},
+}
+@compound{ferrocene,
+  name = {(η5-cyclopentadienyl)iron},
+}
+@compound{ferroascii,
+  name = {(eta5-cyclopentadienyl)iron},
+}
+@compound{tbucl,
+  name = {tert-butyl chloride},
+  name-de = {tert-Butylchlorid},
+}
+@compound{dinitro,
+  name = {2,4-dinitrophenol},
+}
+
+% Compound locants, stereodescriptors and fusion locants
+@compound{dmf,
+  name = {N,N'-dimethylformamide},
+  acronym = {DMF},
+}
+@compound{diol,
+  name = {(1R,2S)-cyclohexane-1,2-diol},
+}
+@compound{dihydro,
+  name = {1H,3H-quinazoline-2,4-dione},
+}
+@compound{dbf,
+  name = {dibenzo[b,d]furan},
+}
+@compound{pyrrolo,
+  name = {pyrrolo[1,2-a]pyrazine},
+}
+
+% False-positive guards: nothing in these names is a prefix or locant
+@compound{guardbromo,
+  name = {bromo-acetate metal betaine},
+}
+@compound{guardbicyclo,
+  name = {bicyclo[2.2.1]heptane},
+}
+@compound{guarddmso,
+  name = {[d6]-DMSO},
+}
+@compound{guardrh,
+  name = {[Rh(cod)Cl]2},
+}
+
+% Brace escapes and small-caps prefixes
+@compound{escs,
+  name = {{S}-block reagent},
+}
+@compound{escd,
+  name = {{D}-labeled water},
+}
+@compound{dgluc,
+  name = {D-glucose},
+}
+@compound{lala,
+  name = {L-alanine},
+}
+
+% Greek letters, hapticity and bridging
+@compound{kappa,
+  name = {(kappa2-bipyridine)nickel},
+}
+@compound{muascii,
+  name = {(mu2-chloro)dirhodium},
+}
+@compound{muutf,
+  name = {(μ2-chloro)dirhodium},
+}
+@compound{alphapin,
+  name = {alpha-pinene},
+}
+@compound{deltacat,
+  name = {Delta-tris(ethylenediamine)cobalt},
+}
+
+% Opt-out and LaTeX markup kept from v1 databases
+@compound{optout,
+  name = {tert-butyl opt-out},
+  iupac = {tert-butyl systematic},
+  iupac-format = false,
+}
+@compound{vmarkup,
+  name = {\textit{tert}-butyl\-lithium},
+  name-cap = {\textit{tert}-Butyl\-lithium},
+}
+
+% Systematic names: iupac without name, both, and mixed languages
+@compound{sub,
+  iupac = {2-iodoaniline},
+  appearance = {pale pink solid},
+  appearance-de = {rosafarbener Feststoff},
+  exact-mass = 218.9545,
+  mp = {56--58},
+  mp-dec = true,
+}
+@compound{mesitylene,
+  name = {mesitylene},
+  iupac = {1,3,5-trimethylbenzene},
+  iupac-de = {1,3,5-Trimethylbenzol},
+}
+@compound{mixed,
+  name = {acetone},
+  iupac-de = {Propan-2-on},
+}
+
+% Extended scalar fields and parent fallback
+@compound{salt,
+  name = {parent salt},
+  iupac = {1H-imidazole},
+  appearance = {white powder},
+  exact-mass = 68.0374,
+  mp = {> 300},
+  mp-pressure = {15 mbar},
+  mp-dec = false,
+  bp = {142},
+  bp-pressure = {0.1 Torr},
+  bp-dec = true,
+}
+@compound{salt.a,
+  mw = 68.08,
+}
+
+% Reagent acronyms
+@compound{tbuok,
+  name = {potassium tert-butoxide},
+  acronym = {t-BuOK},
+}
+@compound{iproh,
+  name = {propan-2-ol},
+  acronym = {i-PrOH},
+}
+@compound{nbuli,
+  name = {n-butyllithium},
+  acronym = {n-BuLi},
+}
+@compound{mcpba,
+  name = {meta-chloroperoxybenzoic acid},
+  acronym = {m-CPBA},
+}
+@compound{oxalyl,
+  name = {oxalyl chloride},
+  acronym = {(COCl)2},
+}
+@compound{labcode,
+  name = {lab sample one},
+  acronym = {S-1},
+}
+@compound{dcm,
+  name = {dichloromethane},
+  acronym = {DCM},
+}
+@compound{thf,
+  name = {tetrahydrofuran},
+  acronym = {THF},
+}

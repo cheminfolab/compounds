@@ -1,0 +1,26 @@
+% Shared log helper for the standalone m6-iupac-* suites:
+% \ShowIupac{<name>} logs the display, display-cap and bookmark tokens
+\ExplSyntaxOn
+\cs_new_protected:Npn \ShowIupac #1
+  {
+    \group_begin:
+      \str_clear:N \l__compounds_iupac_lang_str
+      \bool_set_false:N \l__compounds_iupac_acro_bool
+      % Engine-neutral: log Greek bookmark letters as <name>
+      \cs_set:Npn \__compounds_iupac_pdf_greek:n ##1 { < ##1 > }
+      \__compounds_iupac_compile:n {#1}
+      \typeout { IN~~~\tl_to_str:n {#1} }
+      \typeout { ~DIS~\tl_to_str:N \l__compounds_iupac_disp_tl }
+      \typeout { ~CAP~\tl_to_str:N \l__compounds_iupac_cap_tl }
+      \typeout { ~PDF~\tl_to_str:N \l__compounds_iupac_pdf_tl }
+    \group_end:
+    \bool_if:NT \g_show_iupac_typeset_bool
+      { \setbox0 = \hbox { \iupac {#1} ~ \Iupac {#1} } }
+  }
+\bool_new:N \g_show_iupac_typeset_bool
+\bool_gset_true:N \g_show_iupac_typeset_bool
+\ExplSyntaxOff
+% Load math and text fonts before logging starts (their log lines vary)
+\AddToHook{begindocument/end}
+  {\setbox0=\hbox{\textit{N}\textsc{d}$\eta^5_{2}$\textsuperscript{5}%
+    \ifdefined\textmugreek\texteta\fi}}

@@ -1,0 +1,8 @@
+# Spelling variants of valid TOML booleans and localized inline tables
+[compounds.flags]
+name = "flag spellings"
+iupac = { default = "2-default", de = "2-Deutsch" }
+appearance = { default = "pale pink solid", de = "rosafarbener Feststoff" }
+mp-dec = true# comment without space
+bp-dec =	false	# comment after tab
+iupac-format = "TRUE"

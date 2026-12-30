@@ -19,7 +19,7 @@
   \large Composable Chemical Compound Numbering, Metadata, Quantities, and Overviews
 }
 \author{compounds package authors}
-\date{2026-12-22 \quad v0.1.0}
+\date{2026-12-31 \quad v0.2.0}
 
 \begin{document}
 \maketitle
@@ -42,6 +42,7 @@ Module & Purpose & Extra Dependencies \\
 \texttt{loader-bib} & Cross-engine non-regex \texttt{expl3} \texttt{.bib} loader & None \\
 \texttt{loader-toml} & \texttt{LuaLaTeX}-only TOML loader \& pruned \texttt{.bib} freeze & \texttt{LuaLaTeX} \\
 \texttt{names} & Localized inline \verb|\cmpd|, \verb|\Cmpd|, \verb|\cname|, \verb|\Cname| & None \\
+\texttt{iupac} & Name formatting, \verb|\iupac|, \verb|\Iupac| & None \\
 \texttt{quantities} & Inline reagent quantities via \texttt{siunitx} v3 & \texttt{siunitx} v3 \\
 \texttt{overview-list} & Hierarchical tree aggregator \& list/KOMA overview & None \\
 \texttt{overview-tabularray} & \texttt{longtblr} overview with multi-column fallback & \texttt{tabularray} 2024A+ \\
@@ -122,7 +123,43 @@ Modified variant keys in data files must use explicit \texttt{role:key} syntax (
 \end{lstlisting}
 Queue files in the preamble with \verb|\LoadCompoundsBib{compounds.bib}|.
 Verbatim identifier fields (\texttt{smiles}, \texttt{inchi}, \texttt{inchikey}, \texttt{cas}, \texttt{ghs}) are never \TeX{}-tokenized, so characters such as \verb|#|, \verb|%| (e.g., \texttt{C\%10CCCCC\%10}), \verb|\|, \verb|@|, and \verb|$| load safely.
+Values may be written without braces for the numeric fields (\texttt{mw}, \texttt{exact-mass}) and the boolean fields (\texttt{mp-dec}, \texttt{bp-dec}, \texttt{iupac-format}).
 Structural \verb|"..."|, \verb|@string|, and \verb|#| concatenation outside braces are rejected with file, line, entry, and field diagnostics.
+
+\subsection{Systematic Names and Physical Data}
+\label{sec:fields}
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{8.4cm}@{}}
+\toprule
+Field & Kind & Meaning \\
+\midrule
+\texttt{iupac}, \texttt{iupac-<lang>} & typeset & Systematic name. An entry may define \texttt{iupac} without \texttt{name}. \\
+\texttt{appearance}, \texttt{appearance-<lang>} & typeset & Physical appearance, such as \texttt{pale pink solid}. \\
+\texttt{exact-mass} & numeric & Monoisotopic mass of the neutral compound. It is stored as written and never used in calculations. \\
+\texttt{mp}, \texttt{bp} & raw text & Melting and boiling point in \textdegree C. Ranges and inequalities such as \texttt{56-{}-58} or \texttt{> 300} are allowed. \\
+\texttt{mp-pressure}, \texttt{bp-pressure} & raw text & Pressure, such as \texttt{15 mbar}. Leave it out for standard pressure. \\
+\texttt{mp-dec}, \texttt{bp-dec} & boolean & \texttt{true} if the compound decomposes. \\
+\texttt{iupac-format} & boolean & \texttt{false} switches off the \texttt{iupac} module for this entry (Section~\ref{sec:iupac}). \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Boolean fields accept \texttt{true} and \texttt{false} in any capitalization; any other value is reported as an error and the field is skipped.
+With \texttt{registry/parent-fallback=true}, a variant inherits \texttt{iupac} and \texttt{iupac-<lang>} from its parent compound, but none of the other fields in this table.
+The physical data are stored and exported with the database; no command prints them yet.
+
+\begin{lstlisting}
+@compound{sub,
+  iupac = {2-iodoaniline},
+  appearance = {pale pink solid},
+  appearance-de = {rosafarbener Feststoff},
+  exact-mass = 218.9545,
+  mp = {56--58},
+  mp-dec = true,
+}
+\end{lstlisting}
 
 \subsection{TOML Subset \& Pruned \texttt{.bib} Freeze (\texttt{loader-toml})}
 Under \texttt{LuaLaTeX}, \verb|\LoadCompoundsToml{compounds.toml}| reads a \texttt{.bib}-equivalent TOML subset via a read-only \texttt{kpse}-checked Lua module:
@@ -134,6 +171,8 @@ smiles = 'C%10CCCCC%10#N.[C@H]\(F)/$Cl'
 mw = 950.12
 \end{lstlisting}
 %
+TOML booleans are written without quotes and in lowercase (\texttt{mp-dec = true}).
+
 To compile the same manuscript on a \texttt{pdfLaTeX} submission server:
 %
 \begin{enumerate}
@@ -147,9 +186,80 @@ To compile the same manuscript on a \texttt{pdfLaTeX} submission server:
 \begin{itemize}
   \item \verb|\cmpd{benz}| $\to$ benzene (\textbf{1}); \verb|\Cmpd{tbu}| $\to$ \textit{tert}-Butyl chloride (\textbf{2}) using locked-bucket \texttt{name-cap} lookup or locale-aware titlecasing.
   \item \verb|\cname{benz}| / \verb|\Cname{benz}|: read-only name (never assigns a compound number; wraps text in a clickable link when an anchor exists).
-  \item \verb+style = full | acronym | formula+ (valid on \verb|\cmpd|/\verb|\cname|; rejected on \verb|\cnr|).
+  \item \verb+style = full | iupac | acronym | formula+ (valid on \verb|\cmpd|/\verb|\cname|; rejected on \verb|\cnr|).
 Configure formula rendering with \verb|\cmpdsetup{names/formula-cmd=\ch}| or \verb|\ce|.
+  \item \texttt{style=full} prints \texttt{name} and \texttt{style=iupac} prints \texttt{iupac}.
+If the preferred field is missing, the other one is used without a warning.
+The language comes first: in a German document, \texttt{iupac-de} is chosen before a \texttt{name} that has no German version.
   \item Language resolution order: call-site \verb|[lang=<bcp>]| $\to$ \texttt{names/lang} $\to$ exact active \texttt{babel} or \texttt{polyglossia} BCP-47 tag $\to$ primary language $\to$ \verb|\languagename| (if \verb|\BCPdata| is empty/\texttt{und}) $\to$ bare default \texttt{name}.
+\end{itemize}
+
+\subsection{Automatic Formatting of Chemical Names (\texttt{iupac})}
+\label{sec:iupac}
+
+With the \texttt{iupac} module, database names can be written as plain text, for example as copied from ChemDraw.
+The module sets locants and stereodescriptors in italics, uses small capitals for \textsc{d} and \textsc{l}, and prints Greek letters.
+It also supplies the capitalized form for \verb|\Cmpd|, \verb|\Cname|, and \verb|\Ac|, the key for alphabetical sorting, and the text for PDF bookmarks.
+It applies to \texttt{name}, \texttt{iupac}, and their language variants, can be loaded before or after the other modules, and works identically on all engines.
+
+\begin{lstlisting}[language={[LaTeX]TeX}]
+\usepackage[loader-bib,names,iupac]{compounds}
+\end{lstlisting}
+
+\noindent
+\verb|\iupac{<name>}| formats a name directly in the text, and \verb|\Iupac{<name>}| also capitalizes it.
+Both work without a database.
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{5.5cm}@{}}
+\toprule
+Kind & Recognized & Example \\
+\midrule
+Prefixes before a hyphen & \texttt{tert sec cis trans syn anti rac meso endo exo erythro threo fac mer ortho meta para ipso vic gem o m p n s t i} & \texttt{tert-butyl} $\to$ \textit{tert}-butyl \\
+Element locants & \texttt{N O S P Se Te}, with digits or primes & \texttt{N,N'-dimethyl} $\to$ \textit{N},\textit{N}'-dimethyl \\
+Indicated hydrogen & digits followed by \texttt{H} & \texttt{1H-indole} $\to$ 1\textit{H}-indole \\
+Stereodescriptors & \texttt{E Z R S r s M P R* S*} in parentheses, with locants or \texttt{a}/\texttt{p}; also \texttt{(+)}, \texttt{(-)}, \texttt{(+/-)} & \texttt{(1R,2S)-} $\to$ (1\textit{R},2\textit{S})- \\
+Fusion locants & single lowercase letters in brackets after a stem & \texttt{benzo[d]} $\to$ benzo[\textit{d}] \\
+Configuration & \texttt{D- L- DL- D,L-} & \texttt{D-glucose} $\to$ \textsc{d}-glucose \\
+Greek letters & \texttt{alpha beta gamma delta epsilon eta kappa lambda mu omega Delta Lambda} before a hyphen, comma, or closing parenthesis; UTF-8 Greek letters anywhere & \texttt{alpha-pinene} $\to$ $\alpha$-pinene \\
+Hapticity and bridging & \texttt{eta} and \texttt{kappa} with a raised number, \texttt{mu} with a lowered number (IUPAC Red Book) & \texttt{eta5-} $\to$ $\eta^{5}$-, \texttt{mu2-} $\to$ $\mu_{2}$- \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+These tokens are recognized only between delimiters, so \texttt{bromo-}, \texttt{acetate}, \texttt{bicyclo[2.2.1]heptane}, and \texttt{[d6]-DMSO} stay unchanged.
+Capitalization and sorting skip leading prefixes and locants: \texttt{tert-butyl chloride} becomes \textit{tert}-Butyl chloride and is sorted under B.
+
+\subsubsection{Switching the Formatting Off}
+\begin{itemize}
+  \item \textbf{Part of a name:} Put it in braces. Words such as \texttt{S-block}, \texttt{N-terminal}, or \texttt{D-labeled} look like locants; write \verb|{S}-block|, \verb|{N}-terminal|, and \verb|{D}-labeled|.
+Text in braces counts as part of the stem, so it is capitalized and sorted.
+  \item \textbf{One entry:} Set \texttt{iupac-format = false}.
+Such an entry is capitalized with \texttt{name-cap} or, without one, at its first letter.
+  \item \textbf{Existing markup:} \LaTeX{} commands such as \verb|\textit{tert}|, \verb|\-|, or \verb|\ch{...}| are printed as written, and \texttt{name-cap} always takes precedence over the automatic form.
+There is no \texttt{iupac-cap} field.
+\end{itemize}
+
+\subsubsection{Options}
+Both options are preamble-only.
+\begin{itemize}
+  \item \texttt{iupac/greek} (default \texttt{auto}): \texttt{math} sets Greek letters in math mode; \texttt{text} uses the commands of the \texttt{textgreek} package; \texttt{auto} uses \texttt{text} if \texttt{textgreek} is loaded and \texttt{math} otherwise.
+Greek in math mode does not follow surrounding bold or italic text, so load \texttt{textgreek} if names appear in headings.
+With \texttt{text} but without \texttt{textgreek}, \texttt{XeLaTeX} and \texttt{LuaLaTeX} print the Unicode letter from the text font, and \texttt{pdfLaTeX} issues a warning and uses \texttt{math}.
+  \item \texttt{iupac/format-acronyms} (default \texttt{false}): Also formats \texttt{acronym} fields, so \texttt{t-BuOK} becomes \textit{t}-BuOK.
+Codes such as \texttt{S-1} or \texttt{N-cat} stay unchanged.
+\end{itemize}
+
+\subsubsection{Limitations}
+\begin{itemize}
+  \item These constructs are not italicized; mark them up with \verb|\textit|: added hydrogen (\texttt{2(1H)-}, \texttt{4aH-}), primed or colon fusion locants (\texttt{[1,2-b:3,4-b']}), and donor atoms after kappa (\texttt{kappa2N,N'}).
+Unicode primes, minus signs, and non-breaking hyphens are not recognized; use the ASCII characters.
+  \item With \texttt{hyperref}'s \texttt{pdfencoding=pdfdoc} under \texttt{pdfLaTeX}, bookmarks cannot show Greek letters.
+Database names then use the spelled-out form, such as \texttt{eta5}.
+For \verb|\iupac| in a heading, type the letter in ASCII or use \verb|\texorpdfstring|, and write accented letters as commands such as \verb|\"a|.
+The default Unicode encoding is not affected.
+  \item \texttt{acro} has no bookmark form for \verb|\Acf|; use \verb|\Ac| or \verb|\Acl| in headings.
 \end{itemize}
 
 \subsection{Reagent Quantities (\texttt{siunitx} v3)}
@@ -175,6 +285,7 @@ Call-site Option & Values & Default & Behavior \\
 \texttt{phantom-parents} & \texttt{conditional} \textbar{} \texttt{omit} \textbar{} \texttt{always} & \texttt{conditional} & Controls unprinted parent wrapper rows: emit for 2+ children (\texttt{conditional}), never (\texttt{omit}), or always (\texttt{always}). \\
 \texttt{include-unprinted} & \texttt{true} \textbar{} \texttt{false} & \texttt{false} & Include compounds initialized via \verb|\cnrinit| that were never printed in the body. \\
 \texttt{columns} & subset of \texttt{label}, \texttt{name}, \texttt{formula}, \texttt{mw}, \texttt{cas}, \texttt{page} & \texttt{label,name,} \texttt{formula,page} & Column selection and order for \texttt{tabularray} (defaults to \texttt{label,page} without a registry; ignored with a warning by \texttt{list}). \\
+\texttt{sort} & \texttt{number} \textbar{} \texttt{name} & \texttt{number} & Order by compound number, as a hierarchy, or alphabetically by name, as a flat list without parent rows. \\
 \texttt{title} & TeX token list (\texttt{\{\}} suppresses heading) & \texttt{List of Compounds} & Heading text emitted before the overview. \\
 \texttt{heading} & \texttt{auto} \textbar{} \texttt{none} \textbar{} \texttt{<cmd>} & \texttt{auto} & Heading command: automatic class/KOMA selection (\texttt{auto}), suppressed (\texttt{none}), or any 1-arg command including starred variants (e.g., \verb|\section|, \verb|\section*|, \verb|\subsection|, \verb|\addsec|). \\
 \texttt{label} & LaTeX label key & \textit{(none)} & Emits \verb|\label{<key>}| at the overview heading (inserting \verb|\phantomsection| for unnumbered/suppressed headings when \texttt{hyperref} is loaded) so \verb|\ref|, \verb|\pageref|, \verb|\nameref|, and \verb|\hyperref| target the start of the overview. \\
@@ -186,6 +297,7 @@ Call-site Option & Values & Default & Behavior \\
 Document-wide defaults can be configured via \verb|\cmpdsetup|:
 \begin{itemize}
   \item \texttt{overview/backend}, \texttt{overview/phantom-parents}, and \texttt{overview/include-unprinted};
+  \item \texttt{overview/sort} (default \texttt{number});
   \item \texttt{overview/heading} (default \texttt{auto}) and \texttt{overview/pages} (default \texttt{all});
   \item \texttt{overview/columns} and \texttt{overview/row-warn-limit} (default \texttt{400}, \texttt{overview-tabularray} only).
 \end{itemize}
@@ -200,6 +312,12 @@ Document-wide defaults can be configured via \verb|\cmpdsetup|:
   label           = sec:compounds,
 ]
 \end{lstlisting}
+
+With \texttt{sort=name}, the names of the active language are compared without regard to case, umlauts, or common accents: \"a \'a \`a \^a sort as a; \'e \`e \^e \"e as e; \"o \'o \`o \^o as o; \"u \'u \`u \^u as u; \~n as n; \c{c} as c; and \ss{} as ss.
+Other accented letters are not folded.
+This simple rule differs from the dictionary order of some languages, such as Swedish.
+Compounds without a name come last, and equal names are ordered by compound number.
+Load the \texttt{iupac} module to ignore leading prefixes and locants; without it, \texttt{2-iodoaniline} is sorted under 2.
 
 With \texttt{heading=auto} (the default), the heading level is selected automatically without generating a sidecar file: on KOMA-Script classes (\texttt{scrbook}, \texttt{scrreprt}, \texttt{scrartcl}), \texttt{listof=numbered} emits \verb|\chapter| or \verb|\section|, \texttt{listof=totoc} emits \verb|\addchap| or \verb|\addsec|, and the default emits \verb|\addchap*| or \verb|\addsec*|; on standard classes, \verb|\chapter*| (if defined) or \verb|\section*| is used.
 Passing any sectioning macro (such as \verb|\section|, \verb|\subsection*|, \verb|\addsec|, or a custom 1-argument macro) invokes \verb|<cmd>{<title>}|; pass \texttt{heading=none} (or \texttt{title=\{\}}) to suppress the heading completely when supplying a manual heading (e.g., with a short TOC entry).
@@ -226,7 +344,7 @@ Database entries accept four optional metadata fields alongside \texttt{acronym}
 \begin{itemize}
   \item \texttt{acronym-id}: Explicit local \texttt{acro} ID (still prefixed by \texttt{acronyms/id-prefix}; restricted to ASCII \texttt{A--Z}, \texttt{a--z}, \texttt{0--9}, \texttt{-}, \texttt{\_}, \texttt{:}, \texttt{.}).
 Default IDs sanitize \texttt{+}, \texttt{@}, and \texttt{:} in composite keys to \texttt{-}.
-  \item \texttt{acronym-sort}: Plain-text sort key for \texttt{acro}'s \texttt{sort} and \texttt{index-sort} (recommended when \texttt{acronym} contains \verb|\ch{...}| or formatting macros).
+  \item \texttt{acronym-sort}: Plain-text sort key for \texttt{acro}'s \texttt{sort} and \texttt{index-sort} (recommended when \texttt{acronym} contains \verb|\ch{...}| or formatting macros and the \texttt{iupac} module is not loaded).
   \item \texttt{acronym-pdfstring}: Plain-text string for \texttt{hyperref} PDF bookmarks and \texttt{short-acc}.
   \item \texttt{acronym-tag}: Comma-separated extra \texttt{acro} tags merged with \texttt{acronyms/tag} (such as \texttt{solvent,polar}).
 \end{itemize}
@@ -241,6 +359,16 @@ Default IDs sanitize \texttt{+}, \texttt{@}, and \texttt{:} in composite keys to
 }
 \LoadCompoundsBib{compounds.bib}
 \end{lstlisting}
+
+\subsection{Using \texttt{iupac} with Acronyms}
+When the \texttt{iupac} module is loaded:
+\begin{itemize}
+  \item \verb|\printacronyms| ignores leading prefixes and punctuation in the short form: \texttt{t-BuOK} is sorted under B, \texttt{i-PrOH} under P, and \texttt{(COCl)2} under C.
+Acronyms such as \texttt{THF} keep their place.
+An explicit \texttt{acronym-sort} takes precedence, and \texttt{iupac-format = false} keeps the plain order for an entry.
+  \item \verb|\Ac| and \verb|\Acl| capitalize the long form without a \texttt{name-cap} field.
+\end{itemize}
+Entries that define \texttt{iupac} but no \texttt{name} use the systematic name as their long form, with or without the module.
 
 \subsection{Bilingual Lists, Lazy Scaling, and Edge Cases}
 \begin{itemize}

@@ -1,0 +1,103 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[loader-bib,names]{compounds}
+
+\LoadCompoundsBib{compounds-iupac.bib}
+\LoadCompoundsBib{compounds-iupac-spacing.bib}
+
+\ExplSyntaxOn
+\cs_new_protected:Npn \TestField #1#2
+  {
+    \compounds_registry_get:nnNTF {#1} {#2} \l_tmpa_tl
+      { \typeout { FIELD(#1,#2)=[\tl_to_str:N \l_tmpa_tl] } }
+      { \typeout { FIELD(#1,#2)=MISSING } }
+  }
+\cs_new_protected:Npn \TestDomain #1
+  {
+    \__compounds_reg_classify_field:n {#1}
+    \typeout { DOMAIN(#1)=\l__compounds_reg_domain_str }
+  }
+\cs_new_protected:Npn \TestFold #1#2
+  {
+    \compounds_registry_fold_sort:nN {#2} \l_tmpa_str
+    \typeout { FOLD(#1)=[\l_tmpa_str] }
+  }
+\cs_new_protected:Npn \TestDisabled #1
+  {
+    \typeout
+      {
+        DISABLED(#1)=
+        \compounds_registry_is_iupac_disabled:eTF { \str_mdfive_hash:n {#1} } { YES } { NO }
+      }
+  }
+\cs_generate_variant:Nn \compounds_registry_is_iupac_disabled:nTF { e }
+\ExplSyntaxOff
+
+\begin{document}
+\START
+
+\TYPE{=== DOMAINS ===}
+\TestDomain{iupac}
+\TestDomain{iupac-de}
+\TestDomain{iupac-format}
+\TestDomain{appearance}
+\TestDomain{appearance-de}
+\TestDomain{exact-mass}
+\TestDomain{mp}
+\TestDomain{bp-pressure}
+\TestDomain{MP-Dec}
+\TestDomain{mp-other}
+
+\TYPE{=== EXTENDED FIELDS ===}
+\TestField{sub|||}{iupac}
+\TestField{sub|||}{name}
+\TestField{sub|||}{appearance}
+\TestField{sub|||}{appearance-de}
+\TestField{sub|||}{exact-mass}
+\TestField{sub|||}{mp}
+\TestField{sub|||}{mp-dec}
+\TestField{mesitylene|||}{iupac-de}
+\TestField{salt|||}{mp}
+\TestField{salt|||}{mp-pressure}
+\TestField{salt|||}{mp-dec}
+\TestField{salt|||}{bp}
+\TestField{salt|||}{bp-pressure}
+\TestField{salt|||}{bp-dec}
+
+\TYPE{=== BARE AND BRACED VALUE SPELLINGS ===}
+\TestField{spaced|||}{mp-dec}
+\TestField{spaced|||}{bp-dec}
+\TestField{spaced|||}{iupac-format}
+\TestField{spaced|||}{exact-mass}
+\TestField{oneline|||}{mp-dec}
+\TestField{lastfield|||}{mp-dec}
+\TestField{multiline|||}{exact-mass}
+\TestField{multiline|||}{bp-dec}
+
+\TYPE{=== PARENT FALLBACK: IUPAC ONLY ===}
+\TestField{salt|a||}{iupac}
+\cmpdsetup{registry/parent-fallback=true}
+\TestField{salt|a||}{iupac}
+\TestField{salt|a||}{appearance}
+\TestField{salt|a||}{exact-mass}
+\TestField{salt|a||}{mp}
+\TestField{salt|a||}{mp-dec}
+\TestField{salt|a||}{iupac-format}
+\cmpdsetup{registry/parent-fallback=false}
+
+\TYPE{=== PER-ENTRY OPT-OUT ===}
+\TestDisabled{optout|||}
+\TestDisabled{spaced|||}
+\TestDisabled{sub|||}
+\TestDisabled{nosuchentry|||}
+
+\TYPE{=== SORT FOLDING ===}
+\TestFold{utf8}{Äpfel ÖL Über Straße é è ê ë á à â ó ò ô ú ù û ñ ç}
+\TestFold{UTF8}{É À Ç Ñ}
+\TestFold{commands}{\"Apfel \'etat gro{\ss} \c{c}a \~n}
+\TestFold{markup}{\textit{tert}-Butyl \textbf{X}}
+\TestFold{chem}{\ch{H2O} \ce[x=1]{CO2}}
+\TestFold{trim}{ Two  Words }
+
+\OMIT
+\end{document}

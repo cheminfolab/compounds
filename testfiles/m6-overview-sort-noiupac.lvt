@@ -1,0 +1,27 @@
+\input{regression-test.tex}
+\documentclass{article}
+% No iupac, names, babel or polyglossia
+\usepackage[loader-bib,overview-list]{compounds}
+
+\LoadCompoundsBib{compounds-iupac.bib}
+\LoadCompoundsBib{compounds-iupac-parent.bib}
+\input{m6-iupac-db.tex}
+
+\START
+\OMIT
+\begin{document}
+\cnr{umlaut}, \cnr{tbucl}, \cnr{sub}, \cnr{phantom.a}, \cnr{nameless},
+\cnr{mesitylene}, \cnr{capped}, \cnr{phantom.b}.
+\par
+\TIMO
+
+\TYPE{=== PLAIN FOLDED NAMES WITHOUT PREFIX STRIPPING ===}
+\ShowOverview{number}
+\ShowOverview{name}
+\ShowKeys
+\OMIT
+\setbox0=\vbox{\printcompoundsoverview[sort=name]}
+\TIMO
+
+\OMIT
+\end{document}

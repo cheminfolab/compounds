@@ -1,0 +1,120 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== SHORT FORMS AND SORT KEYS ===
+ACRO tbuok|||
+ SHORT t-BuOK
+ SORT buok
+ PDF t-BuOK
+ LONG potassium \textit {tert}-butoxide
+CAP Potassium \textit {tert}-butoxide
+ PLAIN potassium tert-butoxide
+ACRO iproh|||
+ SHORT i-PrOH
+ SORT proh
+ PDF i-PrOH
+ACRO nbuli|||
+ SHORT n-BuLi
+ SORT buli
+ PDF n-BuLi
+ACRO mcpba|||
+ SHORT m-CPBA
+ SORT cpba
+ PDF m-CPBA
+ACRO oxalyl|||
+ SHORT (COCl)2
+ SORT cocl2
+ PDF (COCl)2
+ACRO labcode|||
+ SHORT S-1
+ SORT s1
+ PDF S-1
+ACRO dcm|||
+ SHORT DCM
+ SORT dcm
+ PDF DCM
+ACRO thf|||
+ SHORT THF
+ SORT thf
+ PDF THF
+ACRO sorted|||
+ SHORT s-BuLi
+ SORT zzz
+ PDF s-BuLi
+ACRO markup|||
+ SHORT \textit {t}-BuOH
+ SORT buoh
+ PDF t-BuOH
+ACRO noformat|||
+ SHORT t-AmOH
+ SORT t-AmOH
+ PDF t-AmOH
+ LONG tert-amyl alcohol
+CAP Tert-amyl alcohol
+ PLAIN tert-amyl alcohol
+=== ENTRY WITH ONLY IUPAC ===
+ACRO onlyiupac|||
+ SHORT DMA
+ SORT dma
+ PDF DMA
+ LONG \textit {N},\textit {N}-dimethylacetamide
+CAP \textit {N},\textit {N}-Dimethylacetamide
+ PLAIN N,N-dimethylacetamide
+ACRO onlyiupac|||
+ SHORT DMA
+ SORT dma
+ PDF DMA
+ LONG \textit {N},\textit {N}-Dimethylacetamid
+CAP \textit {N},\textit {N}-Dimethylacetamid
+ PLAIN N,N-Dimethylacetamid
+=== NAME-CAP AND PARENT FALLBACK ===
+ACRO capkept|||
+ SHORT n-Hex
+ SORT hex
+ PDF n-Hex
+ LONG \textit {n}-hexane
+CAP HEXANE
+ PLAIN n-hexane
+ACRO pfam|a||
+ SHORT (R)-LIG
+ SORT lig
+ PDF (R)-LIG
+ LONG \textit {cis}-parent ligand
+CAP \textit {cis}-Parent ligand
+ PLAIN cis-parent ligand
+ACRO pfam|b||
+ SHORT t-LIG
+ SORT t-LIG
+ PDF t-LIG
+ LONG cis-child ligand
+CAP Cis-child ligand
+ PLAIN cis-child ligand
+ACRO pfam|a||
+ SHORT (S)-LIG
+ SORT lig
+ PDF (S)-LIG
+=== LONG FORMS AS CAPITALIZED BY ACRO ===
+ tbuok => Potassium \textit {tert}-butoxide
+ onlyiupac => \textit {N},\textit {N}-Dimethylacetamide
+ noformat => Tert-amyl alcohol
+ capkept => HEXANE
+ pfam.a => \textit {cis}-Parent ligand
+ pfam.b => Cis-child ligand
+ dcm => Dichloromethane
+=== BOOKMARKS (NO WARNINGS EXPECTED) ===
+ \376\377\000p\000o\000t\000a\000s\000s\000i\000u\000m\000\040\000t\000e\000r\000t\000-\000b\000u\000t\000o\000x\000i\000d\000e
+ \376\377\000N\000,\000N\000-\000d\000i\000m\000e\000t\000h\000y\000l\000a\000c\000e\000t\000a\000m\000i\000d\000e
+ \376\377\000\050\003\267\0005\000-\000c\000y\000c\000l\000o\000p\000e\000n\000t\000a\000d\000i\000e\000n\000y\000l\000\051\000i\000r\000o\000n
+ \376\377\000\050\003\267\0005\000-\000c\000y\000c\000l\000o\000p\000e\000n\000t\000a\000d\000i\000e\000n\000y\000l\000\051\000i\000r\000o\000n
+ \376\377\000M\000a\000n\000u\000a\000l\000\040\000t\000h\000i\000n\000g
+=== LIST ORDER ===
+ buli <nbuli>
+ buoh <markup>
+ buok <tbuok>
+ cocl2 <oxalyl>
+ cpba <mcpba>
+ dcm <dcm>
+ proh <iproh>
+ s1 <labcode>
+ t-AmOH <noformat>
+ thf <thf>
+ zzz <sorted>

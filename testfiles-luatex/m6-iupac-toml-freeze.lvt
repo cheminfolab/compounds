@@ -1,0 +1,43 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[loader-toml,names]{compounds}
+
+\LoadCompoundsToml{compounds-iupac.toml}
+\LoadCompoundsToml{compounds-iupac-flags.toml}
+
+\cmpdsetup{loader-toml/freeze-data=true}
+
+\ExplSyntaxOn
+\cs_new_protected:Npn \TestField #1#2
+  {
+    \compounds_registry_get:nnNTF {#1} {#2} \l_tmpa_tl
+      { \typeout { FIELD(#1,#2)=[\tl_to_str:N \l_tmpa_tl] } }
+      { \typeout { FIELD(#1,#2)=MISSING } }
+  }
+\ExplSyntaxOff
+
+\AddToHook{enddocument/end}[test-show-freeze]{%
+  \TIMO
+  \TYPE{=== FROZEN BIB ===}%
+  \SHOWFILE{\jobname.compounds.bib}%
+}
+
+\begin{document}
+\START
+
+\TYPE{=== TOML BOOLEANS AND INLINE TABLES ===}
+\TestField{sub|||}{mp-dec}
+\TestField{sub|||}{exact-mass}
+\TestField{sub|||}{appearance-de}
+\TestField{salt|||}{mp-dec}
+\TestField{salt|||}{bp-dec}
+\TestField{flags|||}{iupac}
+\TestField{flags|||}{iupac-de}
+\TestField{flags|||}{appearance}
+\TestField{flags|||}{appearance-de}
+\TestField{flags|||}{mp-dec}
+\TestField{flags|||}{bp-dec}
+\TestField{flags|||}{iupac-format}
+
+\OMIT
+\end{document}

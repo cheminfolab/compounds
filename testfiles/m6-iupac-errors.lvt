@@ -1,0 +1,45 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[loader-bib,iupac]{compounds}
+
+\LoadCompoundsBib{compounds-iupac-bad.bib}
+
+\ExplSyntaxOn
+\cs_new_protected:Npn \TestField #1#2
+  {
+    \compounds_registry_get:nnNTF {#1} {#2} \l_tmpa_tl
+      { \typeout { FIELD(#1,#2)=[\tl_to_str:N \l_tmpa_tl] } }
+      { \typeout { FIELD(#1,#2)=MISSING } }
+  }
+\ExplSyntaxOff
+
+\START
+\OMIT
+\AddToHook{begindocument/before}[test-log-on]{\TIMO\TYPE{=== INVALID BOOL FIELDS (LOADER-BIB) ===}}
+\DeclareHookRule{begindocument/before}{test-log-on}{before}{compounds/loader-bib}
+\AddToHook{begindocument/before}[test-log-off]{\OMIT}
+\DeclareHookRule{begindocument/before}{test-log-off}{after}{compounds/loader-bib}
+
+\begin{document}
+\TIMO
+
+\TYPE{=== INVALID VALUES ARE SKIPPED ===}
+\TestField{badbare|||}{mp-dec}
+\TestField{badbare|||}{mp}
+\TestField{badbraced|||}{iupac-format}
+\TestField{badempty|||}{bp-dec}
+
+\TYPE{=== REGISTRY SPI ===}
+\ExplSyntaxOn
+\compounds_registry_put_compound:nnn { spi||| } { mp-dec } { maybe }
+\compounds_registry_put_compound:nnn { spi||| } { BP-Dec } { TRUE }
+\typeout{FIELDS=\tl_to_str:c { g__compounds_reg_ \str_mdfive_hash:n { spi||| } _fields_tl } }
+\ExplSyntaxOff
+\TestField{spi|||}{bp-dec}
+
+\TYPE{=== PREAMBLE-ONLY KEYS ===}
+\cmpdsetup{iupac/greek=text}
+\cmpdsetup{iupac/format-acronyms=true}
+
+\OMIT
+\end{document}

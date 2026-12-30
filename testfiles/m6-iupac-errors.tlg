@@ -1,0 +1,54 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== INVALID BOOL FIELDS (LOADER-BIB) ===
+! Package compounds Error: Invalid value 'yes' for field 'mp-dec' in entry 'badbare|||': only 'true' and 'false' are allowed. The field is ignored.
+Type <return> to continue.
+ ...                                              
+l. ...\begin{document}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Invalid value 'off' for field 'iupac-format' in entry 'badbraced|||': only 'true' and 'false' are allowed. The field is ignored.
+Type <return> to continue.
+ ...                                              
+l. ...\begin{document}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Invalid value '' for field 'bp-dec' in entry 'badempty|||': only 'true' and 'false' are allowed. The field is ignored.
+Type <return> to continue.
+ ...                                              
+l. ...\begin{document}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== INVALID VALUES ARE SKIPPED ===
+FIELD(badbare|||,mp-dec)=MISSING
+FIELD(badbare|||,mp)=[101]
+FIELD(badbraced|||,iupac-format)=MISSING
+FIELD(badempty|||,bp-dec)=MISSING
+=== REGISTRY SPI ===
+! Package compounds Error: Invalid value 'maybe' for field 'mp-dec' in entry 'spi|||': only 'true' and 'false' are allowed. The field is ignored.
+Type <return> to continue.
+ ...                                              
+l. ......mpound:nnn { spi||| } { mp-dec } { maybe }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+FIELDS={bp-dec}
+FIELD(spi|||,bp-dec)=[true]
+=== PREAMBLE-ONLY KEYS ===
+! Package compounds Error: Option 'iupac/greek' may only be set in the preamble.
+Type <return> to continue.
+ ...                                              
+l. ...\cmpdsetup{iupac/greek=text}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Option 'iupac/format-acronyms' may only be set in the preamble.
+Type <return> to continue.
+ ...                                              
+l. ...\cmpdsetup{iupac/format-acronyms=true}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.

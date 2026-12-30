@@ -1,0 +1,61 @@
+% Shared log helpers for the database-driven m6-iupac-* suites
+\ExplSyntaxOn
+% \ShowName{<style>}{<lang>}{<canon>}: name and sentence-initial form
+\cs_new_protected:Npn \ShowName #1#2#3
+  {
+    \group_begin:
+      \str_set:Nn \l__compounds_call_style_str {#1}
+      \str_set:Nn \l__compounds_eff_lang_str {#2}
+      \str_set:Nn \l_compounds_call_lang_str {#2}
+      \str_set:Nn \l__compounds_raw_item_str {#3}
+      \__compounds_resolve_display_text:nNn {#3} \l_tmpa_tl { 0 }
+      \typeout { NAME(#3,#1,#2)~\tl_to_str:N \l_tmpa_tl }
+      \__compounds_resolve_display_text:nNn {#3} \l_tmpa_tl { 1 }
+      % Expand a pending \text_titlecase_first:nn so that the letter shows
+      \tl_set:Ne \l_tmpb_tl { \text_expand:n { } \tl_head:N \l_tmpa_tl }
+      \exp_args:NV \token_if_eq_meaning:NNT \l_tmpb_tl \text_titlecase_first:nn
+        { \tl_set:Ne \l_tmpa_tl { \l_tmpa_tl } }
+      \typeout { ~CAP~\tl_to_str:N \l_tmpa_tl }
+    \group_end:
+  }
+% \ShowOverview{<sort>}: row order with depth, phantom flag and sort key
+\cs_new_protected:Npn \ShowOverview #1
+  {
+    \group_begin:
+      \str_set:Nn \l__compounds_ov_call_sort_str {#1}
+      \str_set:Nn \l__compounds_ov_call_phantom_str { always }
+      \__compounds_ov_build_tree:
+      \typeout { ORDER~#1: }
+      \seq_map_inline:Nn \l__compounds_ov_rows_seq { \__show_row:nnnn ##1 }
+    \group_end:
+  }
+\cs_new_protected:Npn \__show_row:nnnn #1#2#3#4
+  { \typeout { ~\token_to_str:N [ #1#2 ]~#3 } }
+\cs_new_protected:Npn \ShowKeys
+  {
+    \group_begin:
+      \str_set:Nn \l__compounds_ov_call_sort_str { name }
+      \__compounds_ov_build_tree:
+      \seq_map_inline:Nn \l__compounds_ov_ranks_seq
+        {
+          \typeout
+            {
+              ~KEY~\str_use:c { l__compounds_ovn_ ##1 _canon_str }~=~
+              \str_use:c { l__compounds_ovn_ ##1 _named_str }/
+              \str_use:c { l__compounds_ovn_ ##1 _key_str }
+            }
+        }
+    \group_end:
+  }
+% \SameBookmark{<tokens>}{<expected tokens>}
+\cs_new_protected:Npn \SameBookmark #1#2
+  {
+    \pdfstringdef \l_tmpa_tl {#1}
+    \pdfstringdef \l_tmpb_tl {#2}
+    \typeout
+      {
+        BOOKMARK~\tl_to_str:n {#1}:~
+        \tl_if_eq:NNTF \l_tmpa_tl \l_tmpb_tl { OK } { DIFFERENT~\tl_to_str:N \l_tmpa_tl }
+      }
+  }
+\ExplSyntaxOff

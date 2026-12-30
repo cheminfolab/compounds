@@ -78,11 +78,10 @@ jobs:
         run: |
           python3 - <<'EOF'
           import glob, re
-          regex_hits = [
-              p for p in sorted(glob.glob("src/compounds-core-*.def") + ["src/compounds-loader-bib.def"])
-              if re.search(r"regex_", open(p).read())
-          ]
-          assert not regex_hits, f"Forbidden l3regex usage: {regex_hits}"
+          files = sorted(glob.glob("src/*.sty") + glob.glob("src/*.def"))
+          for pattern in (r"regex_", r"\\acsetup"):
+              hits = [p for p in files if re.search(pattern, open(p).read())]
+              assert not hits, f"Forbidden {pattern}: {hits}"
 
           lua_src = open("src/compounds-toml.lua").read()
           io_opens = re.findall(r"io\.open\([^)]*\)", lua_src)

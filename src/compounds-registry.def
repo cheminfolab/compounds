@@ -1,10 +1,12 @@
 % compounds-registry.def — Internal on-demand variant-aware metadata registry
-\ProvidesExplFile{compounds-registry.def}{2026-12-22}{0.1.0}
+\ProvidesExplFile{compounds-registry.def}{2026-12-31}{0.2.0}
   {Normalized variant-aware chemical metadata registry for compounds}
 
 \cs_generate_variant:Nn \str_lowercase:n { e }
 \cs_generate_variant:Nn \tl_rescan:nn { ne , nV }
 \cs_generate_variant:Nn \str_set:Nn { cV , ce }
+\cs_generate_variant:Nn \text_lowercase:n { V }
+\cs_generate_variant:Nn \tl_to_str:n { e }
 
 % -----------------------------------------------------------------------------
 % Configuration & Messages
@@ -28,11 +30,17 @@
     Duplicate~compound~key~'#1'~in~'#2'~(line~#3).
   }
 
+\msg_new:nnn { compounds } { invalid-bool-field }
+  {
+    Invalid~value~'#3'~for~field~'#2'~in~entry~'#1':~
+    only~'true'~and~'false'~are~allowed.~The~field~is~ignored.
+  }
+
 % -----------------------------------------------------------------------------
 % Field domain classification (O(1) csname hash lookup, zero regex)
 % -----------------------------------------------------------------------------
 % Returns domain in \l__compounds_reg_domain_str:
-%   visual | verbatim | numeric | display | ignore
+%   visual | verbatim | numeric | bool | display | ignore
 
 \str_new:N \l__compounds_reg_domain_str
 \str_new:N \l__compounds_reg_field_str
@@ -50,6 +58,16 @@
 \cs_new:cpn { c__compounds_dom_cas_str }       { verbatim }
 \cs_new:cpn { c__compounds_dom_ghs_str }       { verbatim }
 \cs_new:cpn { c__compounds_dom_mw_str }        { numeric }
+\cs_new:cpn { c__compounds_dom_exact-mass_str }   { numeric }
+\cs_new:cpn { c__compounds_dom_mp_str }           { verbatim }
+\cs_new:cpn { c__compounds_dom_bp_str }           { verbatim }
+\cs_new:cpn { c__compounds_dom_mp-pressure_str }  { verbatim }
+\cs_new:cpn { c__compounds_dom_bp-pressure_str }  { verbatim }
+\cs_new:cpn { c__compounds_dom_mp-dec_str }       { bool }
+\cs_new:cpn { c__compounds_dom_bp-dec_str }       { bool }
+\cs_new:cpn { c__compounds_dom_iupac-format_str } { bool }
+\cs_new:cpn { c__compounds_dom_iupac_str }        { display }
+\cs_new:cpn { c__compounds_dom_appearance_str }   { display }
 \cs_new:cpn { c__compounds_dom_name_str }      { display }
 \cs_new:cpn { c__compounds_dom_name-en_str }   { display }
 \cs_new:cpn { c__compounds_dom_name-de_str }   { display }
@@ -72,8 +90,10 @@
         \bool_lazy_any:nTF
           {
             { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 5 } } { name- } }
+            { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 6 } } { iupac- } }
             { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 8 } } { acronym- } }
             { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 10 } } { pdfstring- } }
+            { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 11 } } { appearance- } }
           }
           { \str_set:Nn \l__compounds_reg_domain_str { display } }
           { \str_set:Nn \l__compounds_reg_domain_str { ignore } }
@@ -270,24 +290,58 @@
   }
 \cs_generate_variant:Nn \__compounds_reg_begin_entry:nnn { VVn , VVe }
 
+% Validate a `bool` field value (case-insensitive true/false); on success the
+% normalized value is left in \l__compounds_reg_bool_str and <T> is run,
+% otherwise an error is raised and nothing is stored.
+% #1 = canon, #2 = field (both for the error msg only), #3 = raw value
+\str_new:N \l__compounds_reg_bool_str
+\cs_new_protected:Npn \__compounds_reg_check_bool:nnnT #1#2#3#4
+  {
+    % Normalized values take a shortcut; the 1,000-entry scan budget needs it
+    \str_set:Nn \l__compounds_reg_bool_str {#3}
+    \str_case:nnTF {#3} { { true } { } { false } { } }
+      {#4}
+      {
+        \str_set:Ne \l__compounds_reg_bool_str
+          { \str_lowercase:e { \tl_trim_spaces:e { \tl_to_str:n {#3} } } }
+        \bool_lazy_or:nnTF
+          { \str_if_eq_p:Vn \l__compounds_reg_bool_str { true } }
+          { \str_if_eq_p:Vn \l__compounds_reg_bool_str { false } }
+          {#4}
+          { \msg_error:nnnnn { compounds } { invalid-bool-field } {#1} {#2} {#3} }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_reg_check_bool:nnnT { nVnT }
+
 % Fast pre-hashed put (used by loaders after __compounds_reg_begin_entry:nnn)
 % #1 = md5 hash, #2 = canon (for error msg only), #3 = lowercased trimmed field, #4 = raw str value
 \cs_new_protected:Npn \__compounds_reg_put_fast:nnnn #1#2#3#4
   {
     \__compounds_reg_classify_lc:n {#3}
-    \str_if_eq:VnTF \l__compounds_reg_domain_str { ignore }
-      { }
-      {
-        \str_if_eq:VnTF \l__compounds_reg_domain_str { visual }
-          { \msg_error:nnnn { compounds } { visual-key-in-data } {#3} {#2} }
-          {
-            \cs_if_exist:cF { g__compounds_reg_ #1 _f_ #3 _str }
-              { \tl_gput_right:cn { g__compounds_reg_ #1 _fields_tl } { {#3} } }
-            \tl_gset:cn { g__compounds_reg_ #1 _f_ #3 _str } {#4}
-            \__compounds_reg_maybe_index_acronym:nnnn {#1} {#2} {#3} {#4}
-          }
-      }
+    \use:c { __compounds_reg_put_ \l__compounds_reg_domain_str :nnnn } {#1} {#2} {#3} {#4}
   }
+% One handler per domain, so that each field costs a single csname lookup
+\cs_new_protected:Npn \__compounds_reg_put_ignore:nnnn #1#2#3#4 { }
+\cs_new_protected:Npn \__compounds_reg_put_visual:nnnn #1#2#3#4
+  { \msg_error:nnnn { compounds } { visual-key-in-data } {#3} {#2} }
+\cs_new_protected:Npn \__compounds_reg_put_bool:nnnn #1#2#3#4
+  {
+    \__compounds_reg_check_bool:nnnT {#2} {#3} {#4}
+      { \__compounds_reg_put_checked:nnnV {#1} {#2} {#3} \l__compounds_reg_bool_str }
+  }
+\cs_new_protected:Npn \__compounds_reg_put_checked:nnnn #1#2#3#4
+  {
+    \cs_if_exist:cF { g__compounds_reg_ #1 _f_ #3 _str }
+      { \tl_gput_right:cn { g__compounds_reg_ #1 _fields_tl } { {#3} } }
+    \tl_gset:cn { g__compounds_reg_ #1 _f_ #3 _str } {#4}
+    % Only `acronym` and `acronym-<lang>` can be indexed; skip the rest early
+    \str_if_eq:eeT { \tl_head:n {#3} } { a }
+      { \__compounds_reg_maybe_index_acronym:nnnn {#1} {#2} {#3} {#4} }
+  }
+\cs_new_eq:NN \__compounds_reg_put_display:nnnn  \__compounds_reg_put_checked:nnnn
+\cs_new_eq:NN \__compounds_reg_put_verbatim:nnnn \__compounds_reg_put_checked:nnnn
+\cs_new_eq:NN \__compounds_reg_put_numeric:nnnn  \__compounds_reg_put_checked:nnnn
+\cs_generate_variant:Nn \__compounds_reg_put_checked:nnnn { nnnV }
 \cs_generate_variant:Nn \__compounds_reg_put_fast:nnnn { VVVV , VVnn , VVVn }
 \cs_generate_variant:Nn \tl_gput_right:Nn { cn }
 
@@ -300,7 +354,17 @@
       {
         \str_if_eq:VnTF \l__compounds_reg_domain_str { visual }
           { \msg_error:nnVn { compounds } { visual-key-in-data } \l__compounds_reg_field_str {#1} }
-          { \__compounds_reg_store_raw:nVn {#1} \l__compounds_reg_field_str {#3} }
+          {
+            \str_if_eq:VnTF \l__compounds_reg_domain_str { bool }
+              {
+                \__compounds_reg_check_bool:nVnT {#1} \l__compounds_reg_field_str {#3}
+                  {
+                    \__compounds_reg_store_raw:nVV
+                      {#1} \l__compounds_reg_field_str \l__compounds_reg_bool_str
+                  }
+              }
+              { \__compounds_reg_store_raw:nVn {#1} \l__compounds_reg_field_str {#3} }
+          }
       }
   }
 \cs_generate_variant:Nn \compounds_registry_put_compound:nnn { VVV , VVn , VnV }
@@ -318,7 +382,21 @@
     \tl_gset:cn { g__compounds_reg_ \l__compounds_reg_hash_str _f_ #2 _str } {#3}
     \__compounds_reg_maybe_index_acronym:Vnnn \l__compounds_reg_hash_str {#1} {#2} {#3}
   }
-\cs_generate_variant:Nn \__compounds_reg_store_raw:nnn { nVn }
+\cs_generate_variant:Nn \__compounds_reg_store_raw:nnn { nVn , nVV }
+
+% Cross-module SPI: expandable per-entry `iupac-format = false` test by hash.
+% Reads the entry's own raw value; never marks the entry as accessed.
+\prg_new_conditional:Npnn \compounds_registry_is_iupac_disabled:n #1 { p , T , F , TF }
+  {
+    \cs_if_exist:cTF { g__compounds_reg_ #1 _f_iupac-format_str }
+      {
+        \str_if_eq:eeTF
+          { \str_use:c { g__compounds_reg_ #1 _f_iupac-format_str } } { false }
+          { \prg_return_true: }
+          { \prg_return_false: }
+      }
+      { \prg_return_false: }
+  }
 
 % Cross-module SPI: test entry existence (marks accessed when present)
 \cs_new_protected:Npn \compounds_registry_if_exist:nTF #1#2#3
@@ -375,6 +453,9 @@
                   { \cctab_select:N \c_document_cctab }
               }
               { g__compounds_reg_ #1 _f_ #2 _str }
+            % Optional `iupac` module: format the value once, on first access
+            \cs_if_exist:NT \compounds_iupac_process_field:nn
+              { \compounds_iupac_process_field:nn {#1} {#2} }
           }
       }
   }
@@ -414,20 +495,24 @@
       { #5 }
   }
 
-% Parent-fallback eligibility: ONLY name*, name-cap*, acronym* (excluding reserved metadata)
+% Parent-fallback eligibility: ONLY name*, name-cap*, iupac*, acronym*
+% (excluding iupac-format and the reserved acronym metadata)
 \prg_new_conditional:Npnn \__compounds_reg_can_fallback:n #1 { T , F , TF }
   {
     \bool_lazy_all:nTF
       {
         { \g__compounds_reg_parent_fallback_bool }
         { ! \__compounds_reg_is_reserved_ac_meta_p:n {#1} }
+        { ! \str_if_eq_p:nn {#1} { iupac-format } }
         {
           \bool_lazy_any_p:n
             {
               { \str_if_eq_p:nn {#1} { name } }
               { \str_if_eq_p:nn {#1} { name-cap } }
+              { \str_if_eq_p:nn {#1} { iupac } }
               { \str_if_eq_p:nn {#1} { acronym } }
               { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 5 } } { name- } }
+              { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 6 } } { iupac- } }
               { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 8 } } { acronym- } }
             }
         }
@@ -465,7 +550,7 @@
   }
 \cs_generate_variant:Nn \compounds_registry_collect_fallback_chain:nN { VN }
 
-% Cross-module SPI: get field (with optional parent-fallback for name/name-cap/acronym)
+% Cross-module SPI: get field (with optional parent-fallback for name/name-cap/iupac/acronym)
 \cs_new_protected:Npn \compounds_registry_get:nnNTF #1#2#3#4#5
   {
     \__compounds_reg_get_exact:nnNTF {#1} {#2} #3
@@ -523,6 +608,62 @@
 \cs_new_eq:NN \__compounds_reg_get_raw:nnNTF \compounds_registry_get_raw:nnNTF
 
 % -----------------------------------------------------------------------------
+% Shared case & diacritic folding (the only sort-key folder; zero l3regex)
+% -----------------------------------------------------------------------------
+
+\tl_new:N  \l__compounds_reg_fold_tl
+\str_new:N \l__compounds_reg_fold_str
+
+% \ch / \ce reduce to their argument during purification (skips [<options>])
+\cs_new:Npn \__compounds_reg_chem_passthrough:w #1
+  {
+    \str_if_eq:nnTF {#1} { [ }
+      { \__compounds_reg_chem_skip_opt:w }
+      {#1}
+  }
+\cs_new:Npn \__compounds_reg_chem_skip_opt:w #1 ] #2 {#2}
+
+% Replacements applied after lowercasing: { <letter> } { <ASCII> } pairs
+\tl_const:Nn \c__compounds_reg_fold_map_tl
+  {
+    { ä } { a }  { ö } { o }  { ü } { u }  { ß } { ss }
+    { é } { e }  { è } { e }  { ê } { e }  { ë } { e }
+    { á } { a }  { à } { a }  { â } { a }
+    { ó } { o }  { ò } { o }  { ô } { o }
+    { ú } { u }  { ù } { u }  { û } { u }
+    { ñ } { n }  { ç } { c }
+  }
+\cs_new_protected:Npn \__compounds_reg_fold_step:nn #1#2
+  {
+    \quark_if_recursion_tail_stop:n {#1}
+    \str_replace_all:Nnn \l__compounds_reg_fold_str {#1} {#2}
+    \__compounds_reg_fold_step:nn
+  }
+
+% Cross-module SPI: purify, lowercase and fold <tokens> into <str var>
+\cs_new_protected:Npn \compounds_registry_fold_sort:nN #1#2
+  {
+    \group_begin:
+      \cs_set_eq:NN \ch \__compounds_reg_chem_passthrough:w
+      \cs_set_eq:NN \ce \__compounds_reg_chem_passthrough:w
+      \tl_set:Ne \l__compounds_reg_fold_tl { \text_purify:n {#1} }
+      \str_set:Ne \l__compounds_reg_fold_str
+        { \text_lowercase:V \l__compounds_reg_fold_tl }
+      \exp_after:wN \__compounds_reg_fold_step:nn \c__compounds_reg_fold_map_tl
+        \q_recursion_tail \q_recursion_tail \q_recursion_stop
+      \str_set:Ne \l__compounds_reg_fold_str
+        { \tl_trim_spaces:V \l__compounds_reg_fold_str }
+      \use:e
+        {
+          \group_end:
+          \exp_not:N \str_set:Nn \exp_not:N #2
+            { \exp_not:V \l__compounds_reg_fold_str }
+        }
+  }
+\cs_generate_variant:Nn \compounds_registry_fold_sort:nN { V }
+\cs_generate_variant:Nn \tl_trim_spaces:n { V }
+
+% -----------------------------------------------------------------------------
 % Eager begindocument PDF-bookmark cache for .aux-known compounds & aliases
 % Ensures \section{\cmpd{...}} before first body mention expands safely inside
 % \pdfstringdef without non-expandable rescanning.
@@ -556,7 +697,10 @@
         \str_if_eq:VnTF \l__compounds_reg_domain_str { display }
           {
             \__compounds_reg_ensure_tokenized_hash:nn {#1} {#2}
-            \tl_set_eq:Nc #3 { g__compounds_reg_ #1 _t_ #2 _tl }
+            % Prefer the unformatted bookmark tokens of the `iupac` module
+            \cs_if_exist:cTF { g__compounds_iupac_ #1 _ #2 _pdf_tl }
+              { \tl_set_eq:Nc #3 { g__compounds_iupac_ #1 _ #2 _pdf_tl } }
+              { \tl_set_eq:Nc #3 { g__compounds_reg_ #1 _t_ #2 _tl } }
           }
           {
             \tl_set:Ne #3 { \str_use:c { g__compounds_reg_ #1 _f_ #2 _str } }
@@ -564,6 +708,26 @@
       }
   }
 \cs_generate_variant:Nn \__compounds_reg_prep_pdf_val:nnN { VnN }
+
+% Only fields that bookmarks can show are copied: name*, iupac* (without
+% iupac-format), acronym*, formula, pdfstring*
+\prg_new_conditional:Npnn \__compounds_reg_is_pdf_field:n #1 { T }
+  {
+    \bool_lazy_and:nnTF
+      { ! \str_if_eq_p:nn {#1} { iupac-format } }
+      {
+        \bool_lazy_any_p:n
+          {
+            { \str_if_eq_p:nn {#1} { formula } }
+            { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 4 } } { name } }
+            { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 5 } } { iupac } }
+            { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 7 } } { acronym } }
+            { \str_if_eq_p:ee { \str_range:nnn {#1} { 1 } { 9 } } { pdfstring } }
+          }
+      }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
 
 \cs_new_protected:Npn \__compounds_reg_populate_pdf_entry:nn #1#2
   {
@@ -573,8 +737,12 @@
       {
         \tl_map_inline:cn { g__compounds_reg_ \l__compounds_rpdf_hash_str _fields_tl }
           {
-            \__compounds_reg_prep_pdf_val:VnN \l__compounds_rpdf_hash_str {##1} \l__compounds_rpdf_tl
-            \__compounds_reg_store_pdf_tl:enN {#1} {##1} \l__compounds_rpdf_tl
+            \__compounds_reg_is_pdf_field:nT {##1}
+              {
+                \__compounds_reg_prep_pdf_val:VnN
+                  \l__compounds_rpdf_hash_str {##1} \l__compounds_rpdf_tl
+                \__compounds_reg_store_pdf_tl:enN {#1} {##1} \l__compounds_rpdf_tl
+              }
           }
       }
   }
@@ -618,22 +786,27 @@
 
 \AddToHook { begindocument } [ compounds/registry-pdf ]
   {
-    \int_step_inline:nn { \g__compounds_prev_canons_len_int }
+    % Bookmarks exist only with hyperref; skip the eager pass without it
+    \IfPackageLoadedTF { hyperref }
       {
-        \str_set_eq:Nc \l__compounds_rpdf_canon_str { g__compounds_prev_canon_ #1 _str }
-        \__compounds_reg_populate_pdf_canon:V \l__compounds_rpdf_canon_str
+        \int_step_inline:nn { \g__compounds_prev_canons_len_int }
+          {
+            \str_set_eq:Nc \l__compounds_rpdf_canon_str { g__compounds_prev_canon_ #1 _str }
+            \__compounds_reg_populate_pdf_canon:V \l__compounds_rpdf_canon_str
+          }
+        \seq_map_inline:Nn \g__compounds_all_aliases_seq
+          {
+            \str_set_eq:Nc \l__compounds_rpdf_canon_str { g__compounds_alias_ #1 _str }
+            \__compounds_reg_populate_pdf_entry:eV {#1} \l__compounds_rpdf_canon_str
+          }
       }
-    \seq_map_inline:Nn \g__compounds_all_aliases_seq
-      {
-        \str_set_eq:Nc \l__compounds_rpdf_canon_str { g__compounds_alias_ #1 _str }
-        \__compounds_reg_populate_pdf_entry:eV {#1} \l__compounds_rpdf_canon_str
-      }
+      { }
   }
 \DeclareHookRule { begindocument } { compounds/registry-pdf } { after } { compounds/core }
 
 % Purely expandable PDF-bookmark field lookup:
 %   1) pre-populated regpdf cache (covers .aux-known canons, bare main/main.sub, aliases)
-%   2) direct raw lookup for unmodified bare key <ref>||| (covers Pass-1 / \cname-only)
+%   2) `iupac` bookmark tokens, then tokenized or raw value, for unmodified bare key <ref>||| (covers Pass-1 / \cname-only)
 \cs_new:Npn \__compounds_reg_pdf_expand:nnTF #1#2#3#4
   {
     \__compounds_reg_pdf_expand_aux:eneTF
@@ -647,12 +820,16 @@
     \cs_if_exist:cTF { g__compounds_regpdf_ #1 _ #2 _tl }
       { \tl_use:c { g__compounds_regpdf_ #1 _ #2 _tl } #4 }
       {
-        \cs_if_exist:cTF { g__compounds_reg_ #3 _t_ #2 _tl }
-          { \tl_use:c { g__compounds_reg_ #3 _t_ #2 _tl } #4 }
+        \cs_if_exist:cTF { g__compounds_iupac_ #3 _ #2 _pdf_tl }
+          { \tl_use:c { g__compounds_iupac_ #3 _ #2 _pdf_tl } #4 }
           {
-            \cs_if_exist:cTF { g__compounds_reg_ #3 _f_ #2 _str }
-              { \str_use:c { g__compounds_reg_ #3 _f_ #2 _str } #4 }
-              { #5 }
+            \cs_if_exist:cTF { g__compounds_reg_ #3 _t_ #2 _tl }
+              { \tl_use:c { g__compounds_reg_ #3 _t_ #2 _tl } #4 }
+              {
+                \cs_if_exist:cTF { g__compounds_reg_ #3 _f_ #2 _str }
+                  { \str_use:c { g__compounds_reg_ #3 _f_ #2 _str } #4 }
+                  { #5 }
+              }
           }
       }
   }
