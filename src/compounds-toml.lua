@@ -293,7 +293,7 @@ local function parse_inline_table(s, i)
 end
 
 function M.load_file(path)
-  local fh, resolved, open_err = open_checked_toml(path)
+  local fh, _, open_err = open_checked_toml(path)
   if not fh then
     emit_file_error(path, open_err)
     return false
