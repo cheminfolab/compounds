@@ -1,0 +1,20 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[iupac,loader-bib,names]{compounds}
+
+\LoadCompoundsBib{compounds-iupac.bib}
+\input{m6-iupac-db.tex}
+
+\START
+\OMIT
+\begin{document}
+\TIMO
+
+\TYPE{=== IUPAC LOADED BEFORE LOADER-BIB AND NAMES ===}
+\ShowName{full}{}{bza|||}
+\ShowName{full}{}{ferrocene|||}
+\ShowName{full}{}{sub|||}
+\ShowName{full}{}{optout|||}
+
+\OMIT
+\end{document}

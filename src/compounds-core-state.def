@@ -1,5 +1,5 @@
 % compounds-core-state.def — Deferred .aux lifecycle, read-only gate & range compression
-\ProvidesExplFile{compounds-core-state.def}{2026-12-22}{0.1.0}
+\ProvidesExplFile{compounds-core-state.def}{2026-12-31}{0.2.0}
   {Deferred .aux shipout lifecycle, read-only gate and range compression}
 
 % -----------------------------------------------------------------------------

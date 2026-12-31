@@ -1,0 +1,13 @@
+# Malformed booleans for m6-iupac-toml-errors
+[compounds.badtoml]
+name = "bad flags"
+mp-dec = True
+bp-dec = yes
+iupac-format = truex
+mp = "101"
+bp = true false
+
+[compounds.badquoted]
+name = "bad quoted flag"
+mp-dec = "yes"
+bp-dec = "true"

@@ -1,0 +1,30 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== PLAIN FOLDED NAMES WITHOUT PREFIX STRIPPING ===
+ORDER number:
+[00] umlaut|||
+[00] tbucl|||
+[00] sub|||
+[01] phantom|||
+[10] phantom|a||
+[10] phantom|b||
+[00] nameless|||
+[00] mesitylene|||
+[00] capped|||
+ORDER name:
+[00] phantom|b||
+[00] sub|||
+[00] umlaut|||
+[00] capped|||
+[00] mesitylene|||
+[00] tbucl|||
+[00] phantom|a||
+[00] nameless|||
+KEY phantom|b|| = 1/(z)-acetophenone oxime
+KEY sub||| = 1/2-iodoaniline
+KEY umlaut||| = 1/apfelsaure
+KEY capped||| = 1/cis-stilbene
+KEY mesitylene||| = 1/mesitylene
+KEY tbucl||| = 1/tert-butyl chloride
+KEY phantom|a|| = 1/zinc chloride
+KEY nameless||| = 0/

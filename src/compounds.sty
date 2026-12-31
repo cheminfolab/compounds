@@ -1,6 +1,6 @@
 % compounds.sty — Composable chemical compound numbering and cross-referencing
 \NeedsTeXFormat{LaTeX2e}[2023-11-01]
-\ProvidesExplPackage{compounds}{2026-12-22}{0.1.0}
+\ProvidesExplPackage{compounds}{2026-12-31}{0.2.0}
   {Composable chemical compound numbering and cross-referencing}
 
 % -----------------------------------------------------------------------------
@@ -49,7 +49,7 @@
 \msg_new:nnn { compounds } { unknown-module }
   {
     Unknown~compounds~module~'#1'.~
-    Valid~modules:~acronyms-acro,~export-json,~loader-bib,~loader-toml,~names,~
+    Valid~modules:~acronyms-acro,~export-json,~iupac,~loader-bib,~loader-toml,~names,~
     quantities,~overview-list,~overview-tabularray.
   }
 
@@ -66,6 +66,11 @@
 \msg_new:nnn { compounds } { preamble-only }
   {
     Command~'#1'~may~only~be~used~in~the~preamble.
+  }
+
+\msg_new:nnn { compounds } { key-preamble-only }
+  {
+    Option~'#1'~may~only~be~set~in~the~preamble.
   }
 
 \msg_new:nnn { compounds } { body-only }
@@ -270,6 +275,7 @@
       {
         { acronyms-acro }       { \__compounds_load_module_file:n { acronyms-acro } }
         { export-json }         { \__compounds_load_module_file:n { export-json } }
+        { iupac }               { \__compounds_load_module_file:n { iupac } }
         { loader-bib }          { \__compounds_load_module_file:n { loader-bib } }
         { loader-toml }         { \__compounds_load_module_file:n { loader-toml } }
         { names }               { \__compounds_load_module_file:n { names } }

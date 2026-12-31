@@ -1,0 +1,29 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[iupac]{compounds}
+\cmpdsetup{iupac/greek=text}
+\input{m6-iupac-show.tex}
+
+\START
+\OMIT
+\AddToHook{begindocument/before}[test-log-on]{\TIMO}
+\DeclareHookRule{begindocument/before}{test-log-on}{before}{compounds/iupac}
+\AddToHook{begindocument/before}[test-log-off]{\OMIT}
+\DeclareHookRule{begindocument/before}{test-log-off}{after}{compounds/iupac}
+
+\begin{document}
+\TIMO
+
+% Without textgreek: XeLaTeX and LuaLaTeX print the UTF-8 letter; pdfLaTeX
+% warns once and uses math mode. Nothing is typeset, because the default font
+% has no Greek glyphs.
+\ExplSyntaxOn
+\bool_gset_false:N \g_show_iupac_typeset_bool
+\typeout{MODE=\g__compounds_iupac_greek_mode_str}
+\ExplSyntaxOff
+\ShowIupac{(eta5-cyclopentadienyl)iron}
+\ShowIupac{(mu2-chloro)dirhodium}
+\ShowIupac{alpha-pinene}
+
+\OMIT
+\end{document}

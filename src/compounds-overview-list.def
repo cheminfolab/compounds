@@ -1,5 +1,5 @@
 % compounds-overview-list.def — Zero-dependency tree aggregator & list/KOMA overview
-\ProvidesExplFile{compounds-overview-list.def}{2026-12-22}{0.1.0}
+\ProvidesExplFile{compounds-overview-list.def}{2026-12-31}{0.2.0}
   {Hierarchical compound tree aggregator and list overview renderer for compounds}
 
 % -----------------------------------------------------------------------------
@@ -23,6 +23,9 @@
 \str_new:N  \l__compounds_ov_pages_str
 \str_set:Nn \l__compounds_ov_pages_str { all }
 
+\str_new:N  \l__compounds_ov_sort_str
+\str_set:Nn \l__compounds_ov_sort_str { number }
+
 \bool_new:N \g__compounds_ov_has_tabularray_bool
 
 \keys_define:nn { compounds }
@@ -35,6 +38,8 @@
     overview/heading           .tl_set:N   = \l__compounds_ov_heading_tl ,
     overview/pages .choices:nn = { all , first }
       { \str_set:Ne \l__compounds_ov_pages_str { \l_keys_choice_tl } } ,
+    overview/sort .choices:nn = { number , name }
+      { \str_set:Ne \l__compounds_ov_sort_str { \l_keys_choice_tl } } ,
   }
 
 \msg_new:nnn { compounds } { overview-tabularray-not-loaded }
@@ -59,6 +64,8 @@
 \tl_new:N    \l__compounds_ov_call_label_tl
 \str_new:N   \l__compounds_ov_call_pages_str
 \str_set:Nn  \l__compounds_ov_call_pages_str { all }
+\str_new:N   \l__compounds_ov_call_sort_str
+\str_set:Nn  \l__compounds_ov_call_sort_str { number }
 
 \keys_define:nn { compounds/overview-call }
   {
@@ -73,6 +80,8 @@
     label             .tl_set:N    = \l__compounds_ov_call_label_tl ,
     pages .choices:nn = { all , first }
       { \str_set:Ne \l__compounds_ov_call_pages_str { \l_keys_choice_tl } } ,
+    sort .choices:nn = { number , name }
+      { \str_set:Ne \l__compounds_ov_call_sort_str { \l_keys_choice_tl } } ,
   }
 
 % -----------------------------------------------------------------------------
@@ -219,20 +228,35 @@
   }
 \cs_generate_variant:Nn \__compounds_ov_has_db_entry:nTF { VTF , eTF }
 
-% Retrieve localized display name for canon #1 -> tl #2 (empty if absent)
+% Retrieve localized display name for canon #1 -> tl #2 (empty if absent);
+% leaves the field that supplied it in \l__compounds_ov_name_field_str
+\str_new:N \l__compounds_ov_name_field_str
 \cs_new_protected:Npn \__compounds_ov_get_name:nN #1#2
   {
     \tl_clear:N #2
     \cs_if_exist:NT \compounds_registry_get:nnNTF
       {
-        \cs_if_exist:NTF \compounds_lang_resolve_field:nnnNTF
+        \cs_if_exist:NTF \compounds_lang_resolve_pair:nnnnNTF
           {
-            \compounds_lang_resolve_field:nnnNTF {#1} { name } { } #2
-              { } { \tl_clear:N #2 }
+            \compounds_lang_resolve_pair:nnnnNTF {#1} { name } { iupac } { } #2
+              {
+                \str_set:Ne \l__compounds_ov_name_field_str
+                  {
+                    \l_compounds_lang_resolved_base_str
+                    \l_compounds_lang_resolved_suffix_str
+                  }
+              }
+              { \tl_clear:N #2 }
           }
           {
+            \str_set:Nn \l__compounds_ov_name_field_str { name }
             \compounds_registry_get:nnNTF {#1} { name } #2
-              { } { \tl_clear:N #2 }
+              { }
+              {
+                \str_set:Nn \l__compounds_ov_name_field_str { iupac }
+                \compounds_registry_get:nnNTF {#1} { iupac } #2
+                  { } { \tl_clear:N #2 }
+              }
           }
       }
   }
@@ -328,6 +352,8 @@
   {
     \seq_clear:N \l__compounds_ov_rows_seq
     \seq_clear:N \l__compounds_ov_mains_seq
+    \seq_clear:N \l__compounds_ov_ranks_seq
+    \int_zero:N \l__compounds_ov_rank_int
     \int_incr:N \l__compounds_ov_build_id_int
 
     % Step 1: Partition filtered shipped entries by main-id and sub-id (preserving sorted order)
@@ -338,14 +364,116 @@
             \bool_lazy_or:nnT
               { \int_compare_p:nNn { \l__compounds_ov_tmp_tl } > { 0 } }
               { \l__compounds_ov_call_unprinted_bool }
-              { \__compounds_ov_ingest_entry:n {##1} }
+              {
+                \str_if_eq:VnTF \l__compounds_ov_call_sort_str { name }
+                  { \__compounds_ov_ingest_named:n {##1} }
+                  { \__compounds_ov_ingest_entry:n {##1} }
+              }
           }
           { }
       }
 
-    % Step 2: For each main-id family, apply bottom-up phantom-parent pruning
-    \seq_map_inline:Nn \l__compounds_ov_mains_seq
-      { \__compounds_ov_finalize_main:n {##1} }
+    \str_if_eq:VnTF \l__compounds_ov_call_sort_str { name }
+      { \__compounds_ov_finalize_named: }
+      {
+        % Step 2: For each main-id family, apply bottom-up phantom-parent pruning
+        \seq_map_inline:Nn \l__compounds_ov_mains_seq
+          { \__compounds_ov_finalize_main:n {##1} }
+      }
+  }
+
+% -----------------------------------------------------------------------------
+% sort=name: flat list without phantom parents, ordered by
+%   named before unnamed, then sort key, then compound-number rank
+% Per-rank data live in \l__compounds_ovn_<rank>_(canon|key|named)_str.
+% -----------------------------------------------------------------------------
+
+\int_new:N \l__compounds_ov_rank_int
+\seq_new:N \l__compounds_ov_ranks_seq
+\tl_new:N  \l__compounds_ov_sort_name_tl
+\tl_new:N  \l__compounds_ov_sort_key_tl
+\str_new:N \l__compounds_ov_sort_key_str
+
+\cs_new_protected:Npn \__compounds_ov_ingest_named:n #1
+  {
+    \int_incr:N \l__compounds_ov_rank_int
+    \seq_put_right:NV \l__compounds_ov_ranks_seq \l__compounds_ov_rank_int
+    \__compounds_ov_get_name:nN {#1} \l__compounds_ov_sort_name_tl
+    \str_clear:N \l__compounds_ov_sort_key_str
+    \tl_if_blank:VF \l__compounds_ov_sort_name_tl
+      { \__compounds_ov_make_sort_key: }
+    \str_clear_new:c { l__compounds_ovn_ \int_use:N \l__compounds_ov_rank_int _canon_str }
+    \str_set:cn { l__compounds_ovn_ \int_use:N \l__compounds_ov_rank_int _canon_str } {#1}
+    \str_clear_new:c { l__compounds_ovn_ \int_use:N \l__compounds_ov_rank_int _key_str }
+    \str_set_eq:cN { l__compounds_ovn_ \int_use:N \l__compounds_ov_rank_int _key_str }
+      \l__compounds_ov_sort_key_str
+    \str_clear_new:c { l__compounds_ovn_ \int_use:N \l__compounds_ov_rank_int _named_str }
+    \str_set:ce { l__compounds_ovn_ \int_use:N \l__compounds_ov_rank_int _named_str }
+      { \tl_if_blank:VTF \l__compounds_ov_sort_name_tl { 0 } { 1 } }
+  }
+
+% Prefer the `iupac` sort artifact of the entry that supplied the name (which
+% can be a parent); otherwise fold the resolved name
+\cs_new_protected:Npn \__compounds_ov_make_sort_key:
+  {
+    \cs_if_exist:NTF \compounds_iupac_get_artifact:nnnNTF
+      {
+        \compounds_iupac_get_artifact:eenNTF
+          { \str_mdfive_hash:V \l_compounds_reg_resolved_canon_str }
+          { \l__compounds_ov_name_field_str }
+          { sort } \l__compounds_ov_sort_key_tl
+          { \str_set:NV \l__compounds_ov_sort_key_str \l__compounds_ov_sort_key_tl }
+          { \__compounds_ov_fold_sort_key: }
+      }
+      { \__compounds_ov_fold_sort_key: }
+  }
+\cs_new_protected:Npn \__compounds_ov_fold_sort_key:
+  {
+    \exp_args:NV \compounds_registry_fold_sort:nN
+      \l__compounds_ov_sort_name_tl \l__compounds_ov_sort_key_str
+  }
+
+\cs_new_protected:Npn \__compounds_ov_finalize_named:
+  {
+    \seq_sort:Nn \l__compounds_ov_ranks_seq
+      {
+        \__compounds_ov_if_after:nnTF {##1} {##2}
+          { \sort_return_swapped: }
+          { \sort_return_same: }
+      }
+    \seq_map_inline:Nn \l__compounds_ov_ranks_seq
+      {
+        \str_set_eq:Nc \l__compounds_ov_fcanon_str { l__compounds_ovn_ ##1 _canon_str }
+        \__compounds_ov_fetch_page:V \l__compounds_ov_fcanon_str
+        \__compounds_ov_push_row:eeee { 0 } { 0 }
+          { \l__compounds_ov_fcanon_str } { \l__compounds_ov_fpage_str }
+      }
+  }
+
+% Does the entry of rank #1 sort after the entry of rank #2?
+\prg_new_protected_conditional:Npnn \__compounds_ov_if_after:nn #1#2 { TF }
+  {
+    \int_compare:nNnTF
+      { \str_use:c { l__compounds_ovn_ #1 _named_str } }
+      =
+      { \str_use:c { l__compounds_ovn_ #2 _named_str } }
+      {
+        \str_if_eq:eeTF
+          { \str_use:c { l__compounds_ovn_ #1 _key_str } }
+          { \str_use:c { l__compounds_ovn_ #2 _key_str } }
+          { \int_compare:nNnTF {#1} > {#2} { \prg_return_true: } { \prg_return_false: } }
+          {
+            \str_compare:eNeTF
+              { \str_use:c { l__compounds_ovn_ #1 _key_str } }
+              >
+              { \str_use:c { l__compounds_ovn_ #2 _key_str } }
+              { \prg_return_true: } { \prg_return_false: }
+          }
+      }
+      {
+        \int_compare:nNnTF { \str_use:c { l__compounds_ovn_ #1 _named_str } } = { 0 }
+          { \prg_return_true: } { \prg_return_false: }
+      }
   }
 
 \cs_new_protected:Npn \__compounds_ov_ingest_entry:n #1
@@ -690,6 +818,7 @@
   }
 \cs_generate_variant:Nn \__compounds_ov_has_db_entry_p:n { e }
 \cs_generate_variant:Nn \seq_map_inline:Nn { cn }
+\cs_generate_variant:Nn \str_set:Nn { ce }
 
 % Internal SPI for overview-tabularray: iterate tree rows calling #1 with 4 args
 %   #1 = function taking {depth}{is-phantom}{canon}{page}
@@ -771,6 +900,7 @@
       \tl_set_eq:NN   \l__compounds_ov_call_title_tl      \l__compounds_ov_title_tl
       \tl_set_eq:NN   \l__compounds_ov_call_heading_tl    \l__compounds_ov_heading_tl
       \str_set_eq:NN  \l__compounds_ov_call_pages_str     \l__compounds_ov_pages_str
+      \str_set_eq:NN  \l__compounds_ov_call_sort_str      \l__compounds_ov_sort_str
       \tl_clear:N     \l__compounds_ov_call_label_tl
       \clist_clear:N  \l_compounds_ov_call_columns_clist
 

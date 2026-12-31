@@ -1,0 +1,15 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+MODE=utf
+IN (eta5-cyclopentadienyl)iron
+ DIS (η\textsuperscript {5}-cyclopentadienyl)iron
+ CAP (η\textsuperscript {5}-Cyclopentadienyl)iron
+ PDF (<eta>5-cyclopentadienyl)iron
+IN (mu2-chloro)dirhodium
+ DIS (μ\textsubscript {2}-chloro)dirhodium
+ CAP (μ\textsubscript {2}-Chloro)dirhodium
+ PDF (<mu>2-chloro)dirhodium
+IN alpha-pinene
+ DIS α-pinene
+ CAP α-Pinene
+ PDF <alpha>-pinene

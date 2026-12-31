@@ -1,0 +1,56 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== SHORT FORMS AND SORT KEYS ===
+ACRO tbuok|||
+ SHORT \textit {t}-BuOK
+ SORT buok
+ PDF t-BuOK
+ LONG potassium \textit {tert}-butoxide
+CAP Potassium \textit {tert}-butoxide
+ PLAIN potassium tert-butoxide
+ACRO iproh|||
+ SHORT \textit {i}-PrOH
+ SORT proh
+ PDF i-PrOH
+ACRO nbuli|||
+ SHORT \textit {n}-BuLi
+ SORT buli
+ PDF n-BuLi
+ACRO mcpba|||
+ SHORT \textit {m}-CPBA
+ SORT cpba
+ PDF m-CPBA
+ACRO oxalyl|||
+ SHORT (COCl)2
+ SORT cocl2
+ PDF (COCl)2
+ACRO labcode|||
+ SHORT S-1
+ SORT s1
+ PDF S-1
+ACRO dcm|||
+ SHORT DCM
+ SORT dcm
+ PDF DCM
+ACRO thf|||
+ SHORT THF
+ SORT thf
+ PDF THF
+ACRO sorted|||
+ SHORT \textit {s}-BuLi
+ SORT zzz
+ PDF s-BuLi
+ACRO markup|||
+ SHORT \textit {t}-BuOH
+ SORT buoh
+ PDF t-BuOH
+ACRO noformat|||
+ SHORT t-AmOH
+ SORT t-AmOH
+ PDF t-AmOH
+ LONG tert-amyl alcohol
+CAP Tert-amyl alcohol
+ PLAIN tert-amyl alcohol
+ACRO gk|||
+ SHORT \ensuremath {\alpha }-MSH
+ SORT msh

@@ -1,0 +1,57 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== DOMAINS ===
+DOMAIN(iupac)=display
+DOMAIN(iupac-de)=display
+DOMAIN(iupac-format)=bool
+DOMAIN(appearance)=display
+DOMAIN(appearance-de)=display
+DOMAIN(exact-mass)=numeric
+DOMAIN(mp)=verbatim
+DOMAIN(bp-pressure)=verbatim
+DOMAIN(MP-Dec)=bool
+DOMAIN(mp-other)=ignore
+=== EXTENDED FIELDS ===
+FIELD(sub|||,iupac)=[2-iodoaniline]
+FIELD(sub|||,name)=MISSING
+FIELD(sub|||,appearance)=[pale pink solid]
+FIELD(sub|||,appearance-de)=[rosafarbener Feststoff]
+FIELD(sub|||,exact-mass)=[218.9545]
+FIELD(sub|||,mp)=[56--58]
+FIELD(sub|||,mp-dec)=[true]
+FIELD(mesitylene|||,iupac-de)=[1,3,5-Trimethylbenzol]
+FIELD(salt|||,mp)=[> 300]
+FIELD(salt|||,mp-pressure)=[15 mbar]
+FIELD(salt|||,mp-dec)=[false]
+FIELD(salt|||,bp)=[142]
+FIELD(salt|||,bp-pressure)=[0.1 Torr]
+FIELD(salt|||,bp-dec)=[true]
+=== BARE AND BRACED VALUE SPELLINGS ===
+FIELD(spaced|||,mp-dec)=[true]
+FIELD(spaced|||,bp-dec)=[true]
+FIELD(spaced|||,iupac-format)=[false]
+FIELD(spaced|||,exact-mass)=[123.4567]
+FIELD(oneline|||,mp-dec)=[true]
+FIELD(lastfield|||,mp-dec)=[true]
+FIELD(multiline|||,exact-mass)=[12.5]
+FIELD(multiline|||,bp-dec)=[true]
+=== PARENT FALLBACK: IUPAC ONLY ===
+FIELD(salt|a||,iupac)=MISSING
+FIELD(salt|a||,iupac)=[1H-imidazole]
+FIELD(salt|a||,appearance)=MISSING
+FIELD(salt|a||,exact-mass)=MISSING
+FIELD(salt|a||,mp)=MISSING
+FIELD(salt|a||,mp-dec)=MISSING
+FIELD(salt|a||,iupac-format)=MISSING
+=== PER-ENTRY OPT-OUT ===
+DISABLED(optout|||)=YES
+DISABLED(spaced|||)=YES
+DISABLED(sub|||)=NO
+DISABLED(nosuchentry|||)=NO
+=== SORT FOLDING ===
+FOLD(utf8)=[apfel ol uber strasse e e e e a a a o o o u u u n c]
+FOLD(UTF8)=[e a c n]
+FOLD(commands)=[apfel etat gross ca n]
+FOLD(markup)=[tert-butyl x]
+FOLD(chem)=[h2o co2]
+FOLD(trim)=[two words]

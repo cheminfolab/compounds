@@ -1,0 +1,114 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== AUTOMATIC FORMATTING AND CAPITALIZATION ===
+NAME(bza|||,full,) (\textit {Z})-\textit {N}-(2-bromophenyl)benzimidoyl chloride
+ CAP (\textit {Z})-\textit {N}-(2-Bromophenyl)benzimidoyl chloride
+NAME(tellurazole|||,full,) 2-arylbenzo[\textit {d}][1,3]tellurazole
+ CAP 2-Arylbenzo[\textit {d}][1,3]tellurazole
+NAME(ferroascii|||,full,) (\ensuremath {\eta ^{5}}-cyclopentadienyl)iron
+ CAP (\ensuremath {\eta ^{5}}-Cyclopentadienyl)iron
+NAME(escs|||,full,) S-block reagent
+ CAP S-block reagent
+=== V1 MARKUP, NAME-CAP AND OPT-OUT ===
+NAME(vmarkup|||,full,) \textit {tert}-butyl\-lithium
+ CAP \textit {tert}-Butyl\-lithium
+NAME(capped|||,full,) \textit {cis}-stilbene
+ CAP \textit {cis}-STILBENE
+NAME(optout|||,full,) tert-butyl opt-out
+ CAP Tert-butyl opt-out
+NAME(optout|||,iupac,) tert-butyl systematic
+ CAP Tert-butyl systematic
+=== NAME AND IUPAC FALLBACK ===
+NAME(sub|||,full,) 2-iodoaniline
+ CAP 2-Iodoaniline
+NAME(mesitylene|||,full,) mesitylene
+ CAP Mesitylene
+NAME(mesitylene|||,iupac,) 1,3,5-trimethylbenzene
+ CAP 1,3,5-Trimethylbenzene
+NAME(bza|||,iupac,) (\textit {Z})-\textit {N}-(2-bromophenyl)benzimidoyl chloride
+ CAP (\textit {Z})-\textit {N}-(2-Bromophenyl)benzimidoyl chloride
+NAME(mixed|||,full,) acetone
+ CAP Acetone
+NAME(mixed|||,full,de) Propan-2-on
+ CAP Propan-2-on
+NAME(mesitylene|||,full,de) 1,3,5-Trimethylbenzol
+ CAP 1,3,5-Trimethylbenzol
+NAME(bza|||,full,de-AT) (\textit {Z})-\textit {N}-(2-Bromphenyl)benzimidoylchlorid
+ CAP (\textit {Z})-\textit {N}-(2-Bromphenyl)benzimidoylchlorid
+NAME(mixed|||,full,) Propan-2-on
+ CAP Propan-2-on
+NAME(bza|||,full,) (\textit {Z})-\textit {N}-(2-Bromphenyl)benzimidoylchlorid
+ CAP (\textit {Z})-\textit {N}-(2-Bromphenyl)benzimidoylchlorid
+NAME(mixed|||,full,en) acetone
+ CAP Acetone
+=== PARENT FALLBACK ===
+NAME(fam|a||,full,) \textit {tert}-butyl parent
+ CAP \textit {tert}-Butyl parent
+NAME(fam|a||,full,de) \textit {tert}-Butylstamm
+ CAP \textit {tert}-Butylstamm
+NAME(fam|b||,full,) tert-butyl child
+ CAP Tert-butyl child
+=== OVERVIEW ORDER ===
+ORDER number:
+[00] bza|||
+[00] mesitylene|||
+[00] dgluc|||
+[00] tbucl|||
+[00] sub|||
+[00] ferrocene|||
+[00] optout|||
+[01] phantom|||
+[10] phantom|a||
+[10] phantom|b||
+[00] umlaut|||
+[01] fam|||
+[10] fam|a||
+[00] tietwo|||
+[00] tieone|||
+[00] nameless|||
+[00] muutf|||
+ORDER name:
+[00] phantom|b||
+[00] umlaut|||
+[00] bza|||
+[00] tbucl|||
+[00] fam|a||
+[00] muutf|||
+[00] ferrocene|||
+[00] dgluc|||
+[00] sub|||
+[00] mesitylene|||
+[00] tietwo|||
+[00] tieone|||
+[00] optout|||
+[00] phantom|a||
+[00] nameless|||
+KEY phantom|b|| = 1/acetophenone oxime
+KEY umlaut||| = 1/apfelsaure
+KEY bza||| = 1/bromophenylbenzimidoyl chloride
+KEY tbucl||| = 1/butyl chloride
+KEY fam|a|| = 1/butyl parent
+KEY muutf||| = 1/chlorodirhodium
+KEY ferrocene||| = 1/cyclopentadienyliron
+KEY dgluc||| = 1/glucose
+KEY sub||| = 1/iodoaniline
+KEY mesitylene||| = 1/mesitylene
+KEY tietwo||| = 1/same
+KEY tieone||| = 1/same
+KEY optout||| = 1/tert-butyl opt-out
+KEY phantom|a|| = 1/zinc chloride
+KEY nameless||| = 0/
+=== BOOKMARKS ===
+BOOKMARK \cname {bza}: OK
+BOOKMARK \cname {ferrocene}: OK
+BOOKMARK \cname {sub}: OK
+BOOKMARK \cname {mesitylene}: OK
+BOOKMARK \cname [style=iupac]{mesitylene}: OK
+BOOKMARK \cname [style=iupac]{bza}: OK
+BOOKMARK \cname [style=formula]{sub}: OK
+BOOKMARK \cname [style=acronym]{sub}: OK
+BOOKMARK \cname {escs}: OK
+BOOKMARK \cname {mesitylene}: OK
+BOOKMARK \cname {bza}: OK
+=== MISSING NAME AND FALLBACK WITHOUT WARNING ===
+Package compounds Warning: No compound name found in registry for 'nameless'.

@@ -1,0 +1,20 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== ENGLISH ===
+NAME(bza|||,full,) (\textit {Z})-\textit {N}-(2-bromophenyl)benzimidoyl chloride
+ CAP (\textit {Z})-\textit {N}-(2-Bromophenyl)benzimidoyl chloride
+NAME(mixed|||,full,) acetone
+ CAP Acetone
+NAME(ferrocene|||,full,) (\ensuremath {\eta ^{5}}-cyclopentadienyl)iron
+ CAP (\ensuremath {\eta ^{5}}-Cyclopentadienyl)iron
+NAME(muutf|||,full,) (\ensuremath {\mu _{2}}-chloro)dirhodium
+ CAP (\ensuremath {\mu _{2}}-Chloro)dirhodium
+=== GERMAN ===
+NAME(bza|||,full,) (\textit {Z})-\textit {N}-(2-Bromphenyl)benzimidoylchlorid
+ CAP (\textit {Z})-\textit {N}-(2-Bromphenyl)benzimidoylchlorid
+NAME(mixed|||,full,) Propan-2-on
+ CAP Propan-2-on
+NAME(mesitylene|||,full,) 1,3,5-Trimethylbenzol
+ CAP 1,3,5-Trimethylbenzol
+NAME(ferrocene|||,full,) (\ensuremath {\eta ^{5}}-cyclopentadienyl)iron
+ CAP (\ensuremath {\eta ^{5}}-Cyclopentadienyl)iron

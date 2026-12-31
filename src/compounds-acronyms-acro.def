@@ -1,5 +1,5 @@
 % compounds-acronyms-acro.def — Opt-in acro v3 backend module
-\ProvidesExplFile{compounds-acronyms-acro.def}{2026-12-30}{0.1.0}
+\ProvidesExplFile{compounds-acronyms-acro.def}{2026-12-31}{0.2.0}
   {acro v3 database acronym bridge module for compounds}
 
 % Do NOT call \RequirePackage{acro}; user loads \usepackage[...]{acro} directly.
@@ -86,6 +86,16 @@
       { \exp_not:N \compounds_acronyms_plain_long_exp:n { \l__compounds_acro_hash_str } }
     \cs_gset:cpe { ____acro_attribute_list-acc:: \l__compounds_acro_id_str : }
       { \exp_not:N \compounds_acronyms_plain_long_exp:n { \l__compounds_acro_hash_str } }
+    % \Ac and \Acl titlecase `long`. Behind acro's \exp_not:n barrier they cannot
+    % see the name, so with `iupac` the property expands to the name itself.
+    \cs_if_exist:NT \compounds_iupac_process_field:nn
+      {
+        \clist_map_inline:nn { long , first-long }
+          {
+            \cs_gset:cpe { ____acro_attribute_ ##1 :: \l__compounds_acro_id_str : }
+              { \exp_not:N \compounds_acronyms_long_noexp:n { \l__compounds_acro_hash_str } }
+          }
+      }
     % Body-time JIT: acro's begindocument hook has already run, so allocate barrier array now
     \acro_if_preamble:F
       {
@@ -233,6 +243,42 @@
   }
 
 % -----------------------------------------------------------------------------
+% Bookmarks (only with `iupac`): print the bookmark form of the long name, and
+% keep acro from capitalizing it, which would turn a leading eta into Eta.
+% \Cmpd and \Cname are not capitalized in bookmarks either.
+% -----------------------------------------------------------------------------
+
+\cs_new:Npn \__compounds_acro_pdf_upper:n #1
+  { \__compounds_acro_pdf_upper:w #1 \q_stop {#1} }
+% The first braced argument inside #1 is always the acronym ID
+\cs_new:Npn \__compounds_acro_pdf_upper:w #1 #
+  { \__compounds_acro_pdf_upper_id:nw }
+\cs_new:Npn \__compounds_acro_pdf_upper_id:nw #1#2 \q_stop #3
+  {
+    \cs_if_exist:cTF { g__compounds_ac_mat_ \acro_case_insensitive:n {#1} _bool }
+      {#3}
+      { \__compounds_acro_orig_pdf_upper:n {#3} }
+  }
+
+\cs_new_protected:Npn \__compounds_acro_wire_bookmarks:
+  {
+    \bool_lazy_all:nT
+      {
+        { \cs_if_exist_p:N \compounds_iupac_process_field:nn }
+        { \cs_if_exist_p:N \pdfstringdefDisableCommands }
+        { \cs_if_exist_p:N \__acro_pdfstring_upper:n }
+      }
+      {
+        \cs_new_eq:NN \__compounds_acro_orig_pdf_upper:n \__acro_pdfstring_upper:n
+        \pdfstringdefDisableCommands
+          {
+            \cs_set_eq:NN \compounds_acronyms_long_noexp:n \compounds_acronyms_long_pdf_exp:n
+            \cs_set_eq:NN \__acro_pdfstring_upper:n \__compounds_acro_pdf_upper:n
+          }
+      }
+  }
+
+% -----------------------------------------------------------------------------
 % Lifecycle hooks: v3 version guard + post-aux manifest pre-materialization
 % -----------------------------------------------------------------------------
 
@@ -256,7 +302,10 @@
             { \cs_if_exist_p:N \l__acro_use_bool }
             { \cs_if_exist_p:N \l__acro_hyperref_use_bool }
           }
-          { \__compounds_acro_install_hooks: }
+          {
+            \__compounds_acro_install_hooks:
+            \__compounds_acro_wire_bookmarks:
+          }
           {
             \msg_error:nn { compounds } { acro-v3-required }
             \compounds_acronyms_deactivate:

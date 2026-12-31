@@ -1,0 +1,22 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+IN (eta5-cyclopentadienyl)iron
+ DIS (\texteta \textsuperscript {5}-cyclopentadienyl)iron
+ CAP (\texteta \textsuperscript {5}-Cyclopentadienyl)iron
+ PDF (<eta>5-cyclopentadienyl)iron
+IN (mu2-chloro)dirhodium
+ DIS (\textmugreek \textsubscript {2}-chloro)dirhodium
+ CAP (\textmugreek \textsubscript {2}-Chloro)dirhodium
+ PDF (<mu>2-chloro)dirhodium
+IN mu-oxo
+ DIS \textmugreek -oxo
+ CAP \textmugreek -Oxo
+ PDF <mu>-oxo
+IN alpha-pinene
+ DIS \textalpha -pinene
+ CAP \textalpha -Pinene
+ PDF <alpha>-pinene
+IN Delta-tris(ethylenediamine)cobalt
+ DIS \textDelta -tris(ethylenediamine)cobalt
+ CAP \textDelta -Tris(ethylenediamine)cobalt
+ PDF <Delta>-tris(ethylenediamine)cobalt

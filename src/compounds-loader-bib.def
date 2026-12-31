@@ -1,5 +1,5 @@
 % compounds-loader-bib.def — Cross-engine non-regex expl3 .bib loader
-\ProvidesExplFile{compounds-loader-bib.def}{2026-12-22}{0.1.0}
+\ProvidesExplFile{compounds-loader-bib.def}{2026-12-31}{0.2.0}
   {Cross-engine non-regex expl3 .bib loader for compounds}
 
 \__compounds_load_module_file:n { registry }
@@ -291,28 +291,53 @@
         \__compounds_bib_try_braced_rhs:n {#1}
         \bool_if:NF \l__compounds_bib_fast_hit_bool
           {
-            % Fast bare numeric value for mw = 100.25,
-            \str_if_eq:VnT \l__compounds_bib_field_str { mw }
+            % Fast bare value for numeric and bool fields (mw = 100.25, mp-dec = true,)
+            \__compounds_reg_classify_lc:V \l__compounds_bib_field_str
+            \str_case:VnT \l__compounds_reg_domain_str
+              { { numeric } { } { bool } { } }
+              { \__compounds_bib_fast_bare:n {#1} }
+          }
+      }
+  }
+
+% Values containing '{', '}', '#' or '"' are left to the slow path
+\cs_new_protected:Npn \__compounds_bib_fast_bare:n #1
+  { \__compounds_bib_scan_comma:w #1 \q_mark , \q_mark \q_stop {#1} }
+% `<value>,` (#2 empty, #3 not) is split in one step; anything else is trimmed
+\cs_new_protected:Npn \__compounds_bib_scan_comma:w #1 , #2 \q_mark #3 \q_stop #4
+  {
+    \bool_lazy_or:nnTF { ! \tl_if_empty_p:n {#2} } { \tl_if_empty_p:n {#3} }
+      { \__compounds_bib_bare_trim:n {#4} }
+      { \str_set:Ne \l__compounds_bib_fast_cand_str { \tl_trim_spaces:n {#1} } }
+    \__compounds_bib_bare_commit:
+  }
+\cs_new_protected:Npn \__compounds_bib_bare_trim:n #1
+  {
+    \str_set:Ne \l__compounds_bib_fast_cand_str { \tl_trim_spaces:n {#1} }
+    \str_if_eq:eeT { \str_item:Nn \l__compounds_bib_fast_cand_str { -1 } } { , }
+      {
+        \str_set:Ne \l__compounds_bib_fast_cand_str
+          { \tl_trim_spaces:e { \str_range:Nnn \l__compounds_bib_fast_cand_str { 1 } { -2 } } }
+      }
+  }
+\cs_new_protected:Npn \__compounds_bib_bare_commit:
+  {
+    \str_if_empty:NF \l__compounds_bib_fast_cand_str
+      {
+        \str_if_in:NVF \l__compounds_bib_fast_cand_str \c__compounds_hash_str
+          {
+            \str_if_in:NVF \l__compounds_bib_fast_cand_str \c__compounds_dquote_str
               {
-                \str_set:Ne \l__compounds_bib_fast_cand_str { \tl_trim_spaces:n {#1} }
-                \str_if_eq:eeT { \str_item:Nn \l__compounds_bib_fast_cand_str { -1 } } { , }
+                \str_if_in:NVF \l__compounds_bib_fast_cand_str \c_left_brace_str
                   {
-                    \str_set:Ne \l__compounds_bib_fast_cand_str
-                      { \str_range:Nnn \l__compounds_bib_fast_cand_str { 1 } { -2 } }
-                  }
-                \str_if_in:NVF \l__compounds_bib_fast_cand_str \c__compounds_hash_str
-                  {
-                    \str_if_in:NVF \l__compounds_bib_fast_cand_str \c__compounds_dquote_str
+                    \str_if_in:NVF \l__compounds_bib_fast_cand_str \c_right_brace_str
                       {
-                        \str_if_in:NVF \l__compounds_bib_fast_cand_str \c_right_brace_str
-                          {
-                            \bool_set_true:N \l__compounds_bib_fast_hit_bool
-                            \__compounds_reg_put_fast:VVVV
-                              \l__compounds_bib_hash_str
-                              \l__compounds_bib_canon_str
-                              \l__compounds_bib_field_str
-                              \l__compounds_bib_fast_cand_str
-                          }
+                        \bool_set_true:N \l__compounds_bib_fast_hit_bool
+                        \__compounds_reg_put_fast:VVVV
+                          \l__compounds_bib_hash_str
+                          \l__compounds_bib_canon_str
+                          \l__compounds_bib_field_str
+                          \l__compounds_bib_fast_cand_str
                       }
                   }
               }
@@ -320,6 +345,7 @@
       }
   }
 \cs_generate_variant:Nn \str_if_in:NnF { NVF }
+\cs_generate_variant:Nn \str_case:nnT { V }
 
 \str_new:N \l__compounds_bib_fast_cand_str
 

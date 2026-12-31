@@ -1,8 +1,9 @@
 # `compounds` v2.0 — `iupac` Typographic Processor, Extended DB Schema & Alphabetical Sorting
 
 *   **Author:** Jan Haase
-*   **Status:** Proposed
+*   **Status:** Implemented
 *   **Date:** 2026-12-30
+*   **Release:** v0.2.0 ("v2.0" is the name of the design milestone)
 
 --------------------------------------------------------------------------------
 
@@ -138,19 +139,20 @@ This section and §3 are the only normative list of recognized tokens.
 *   **Strict delimiter boundaries:** A token is eligible for prefix/locant transformation **only** when bounded on the left by start-of-string, whitespace, `-`, `(`, `[`, or `,` and on the right by `-`, `)`, `]`, or `,` (with explicit sub-rules for parenthesized and bracketed groups). Ordinary words containing substrings (`bromo-`, `chloro-`, `oxo-`, `acetate`, `metal`, `betaine`, `muriatic`, `2D-`, `bicyclo[2.2.1]`) do not match.
 *   **Closed token classes:**
     *   *Italic hyphenated prefixes:* `tert`, `sec`, `cis`, `trans`, `syn`, `anti`, `rac`, `meso`, `endo`, `exo`, `erythro`, `threo`, `fac`, `mer`, `o`, `m`, `p`, `ortho`, `meta`, `para`, `ipso`, `vic`, `gem`, `n`, `s`, `t`, `i` (only when immediately followed by `-`; note `iso` is kept upright per IUPAC).
-    *   *Italic element & indicated-hydrogen locants:* Standalone hyphen- or comma-delimited element locants (`N`, `O`, `S`, `P`, `Se`, `Te`) with optional trailing digits or primes (`N,N'-`, `O,O'-`, `N1-`, `S-`), plus `<digits>H` tokens (`1H-`, `2H-`, `9H-`, `1H,3H-` → `1\textit{H}-`, keeping digits upright and italicizing `H`). `B-`, `C-` and `H-` are not recognized, because `B-ring`, `C-terminal` and `H-bond` are ordinary words.
-    *   *Parenthesized stereodescriptors:* Groups `(...)` whose comma-separated items each consist exclusively of optional numeric locants, optional `a`/`p` axial/planar prefix, and a CIP/stereo symbol from `{E, Z, R, S, r, s, M, P, R*, S*, +, -, ±}` (e.g., `(E)`, `(Z)`, `(1R,2S)`, `(2E,4Z)`, `(aR)`, `(1R*,2S*)`) keep parentheses, digits, commas, and `*` upright while italicizing only the descriptor letters. Any parenthesized group containing other text (e.g., `(2-bromophenyl)`) is recursed into normally rather than treated as a stereo-only group. `(+)`, `(-)` and `(±)` are kept upright and treated as prefixes; `(+/-)` is printed as `(±)`.
+    *   *Italic element & indicated-hydrogen locants:* Standalone hyphen- or comma-delimited element locants (`N`, `O`, `S`, `P`, `Se`, `Te`) with optional trailing digits or primes (`N,N'-`, `O,O'-`, `N1-`, `S-`), plus `<digits>H` tokens (`1H-`, `2H-`, `9H-`, `1H,3H-` → `1\textit{H}-`, keeping digits upright and italicizing `H`). `B-`, `C-` and `H-` are not recognized, because `B-ring`, `C-terminal` and `H-bond` are ordinary words. In a comma-separated list, an element locant counts only if the item before the comma is a locant too, so `kappa2N,N'-` stays unformatted (its `kappa2N` counts as stem).
+    *   *Parenthesized stereodescriptors:* Groups `(...)` whose comma-separated items each consist exclusively of optional numeric locants, optional `a`/`p` axial/planar prefix, and a CIP/stereo symbol from `{E, Z, R, S, r, s, M, P, R*, S*, +, -, ±}` (e.g., `(E)`, `(Z)`, `(1R,2S)`, `(2E,4Z)`, `(aR)`, `(1R*,2S*)`) keep parentheses, digits, commas, and `*` upright while italicizing only the descriptor letters. Any parenthesized group containing other text (e.g., `(2-bromophenyl)`) is recursed into normally rather than treated as a stereo-only group. `(+)`, `(-)` and `(±)` are kept upright and treated as prefixes; `(+/-)` is printed as `(±)`. After a digit, `a` belongs to the locant and stays upright: `(3aR,7aS)` → `(3a\textit{R},7a\textit{S})`.
     *   *Bracketed fusion locants:* Groups `[...]` immediately following a stem letter (e.g., `benzo[d][1,3]tellurazole`, `pyrrolo[1,2-a]pyrazine`, `dibenzo[b,d]furan`) whose comma/hyphen-separated items contain single lowercase letters `a`–`z` (optionally preceded by digits+`-`) italicize only those lowercase fusion letters. Numeric-only bridge descriptors (`bicyclo[2.2.1]heptane`, `[1,3]`), deuterium isotope brackets (`[d6]-DMSO`, where a digit follows `d`), and organometallic coordination brackets (`[Rh(cod)Cl]2`) remain untouched.
+    *   *Unformatted locants:* `<digits><lowercase letter>` (`4a-`), the same with `H` (`4aH-`), `(1H)` after a digit, and isotope brackets (`[d6]-`) print unchanged but count as `PREFIX_NUMERIC`, so capitalization and sorting skip them.
     *   *Small-caps configuration prefixes:* `D-` and `L-` (and `DL-` / `D,L-`) emit `\textsc{d}-` and `\textsc{l}-` (lowercase argument to `\textsc` so small caps render at x-height rather than full-height capitals) when bounded on the left by start-of-string, space, `-`, or `(` and followed by `-` (or `,L-`). Authors needing deuterium `D-` or ligand `L-` escape them with `{D}-labeled` or `{L}-type`.
 *   **Escape mechanism & v1 backward compatibility:**
-    *   *Brace escape (`{...}`):* Wrapping any segment in `{...}` (e.g., `{S}-block`, `{p}-type`, `{o}-ring`, `{D}-labeled`) suppresses all transformations inside that group, strips the guard braces in `display`/`display-cap`/`pdfstring`, and marks the tokens as `STEM` (capitalizable and sortable).
-    *   *Existing TeX control sequences:* Whenever the scanner encounters a backslash command (such as `\textit{N}`, `\ch{...}`, `\-`, `\"a`), it passes that control sequence (and its immediate braced argument, if any) through unchanged into `display`/`display-cap`, so manual `\textit` and `\-` in v1 databases print as before. For classification only, a command counts as its purified text: `\textit{tert}-butyl` has the prefix `tert-`, so capitalization and sorting skip it as they do in plain input. Commands with no text, such as `\-`, do not interrupt a token. `\ch` and `\ce` count as stem.
+    *   *Brace escape (`{...}`):* Wrapping any segment in `{...}` (e.g., `{S}-block`, `{p}-type`, `{o}-ring`, `{D}-labeled`) suppresses all transformations inside that group, strips the guard braces in `display`/`display-cap`/`pdfstring`, and marks the tokens as `STEM` (capitalizable and sortable). Exception: a group that starts with a command, such as `{\itshape N}`, is existing markup. It keeps its braces and is classified by its purified text.
+    *   *Existing TeX control sequences:* Whenever the scanner encounters a backslash command (such as `\textit{N}`, `\ch{...}`, `\-`, `\"a`), it passes that control sequence (and all directly following braced arguments; for `\ch` and `\ce` also an optional argument) through unchanged into `display`/`display-cap`, so manual `\textit` and `\-` in v1 databases print as before. For classification only, a command counts as its purified text: `\textit{tert}-butyl` has the prefix `tert-`, so capitalization and sorting skip it as they do in plain input. Commands with no text, such as `\-`, do not interrupt a token. `\ch` and `\ce` count as stem. `$...$`, `\ensuremath{...}` and `\text<greek>` count as `PREFIX_GREEK`, and `\textsc{d}-` counts like `D-`. The first argument of `\textcolor`, `\color` and `\href` is not text: it is ignored for classification and sorting and is never capitalized.
     *   *Per-entry opt-out:* Setting `iupac-format = false` on a database entry skips `iupac` display rewriting for that entry while still allowing manual `name-cap` and plain sort-key generation.
 *   **Sentence-initial capitalization (`display-cap`):**
     *   During the single pass, the compiler tracks a boolean `stem_started`. Leading tokens classified as `PREFIX_*`, numeric locants (`2-`, `1,2-`), or delimiters (`(`, `[`, `-`, `,`) do not set `stem_started`.
     *   The very first `STEM` or `LITERAL_ESCAPED` token triggers `stem_started = true` and capitalizes its first letter (via `\text_titlecase_first:nn` with the field's own language suffix, or `\text_titlecase_first:n` for a field without one) inside `display-cap`, leaving all leading prefixes intact (`(Z)-N-(2-bromophenyl)...` → `(\textit{Z})-\textit{N}-(2-Bromophenyl)...`; `tert-butyl chloride` → `\textit{tert}-Butyl chloride`; `2-iodoaniline` → `2-Iodoaniline`).
     *   Explicit `name-cap` / `name-cap-<lang>` fields in the database always override computed `display-cap` (as in v1, where the capitalized form always comes from the same language as the name).
-    *   In `compounds-acronyms.def`, `\__compounds_ac_build_case_switch:nn` uses an explicit `name-cap<suf>` when the name came from `name<suf>`, and otherwise the cached `display-cap`, so `\Ac{dmf}` and `\Acl{tbu}` work without manual `name-cap`.
+    *   In `compounds-acronyms.def`, `\__compounds_ac_build_case_switch:nn` uses an explicit `name-cap<suf>` when the name came from `name<suf>`, and otherwise the cached `display-cap`, so `\Ac{dmf}` and `\Acl{tbu}` work without manual `name-cap` (together with Target File #13).
 *   **Intentional limits:**
     *   `iupac-cap` does not exist. An entry with only `iupac` and `iupac-format = false` is capitalized by `\text_titlecase_first:nn`; authors who need another form add `name` and `name-cap`.
     *   An escaped token at the start of a name counts as stem, so `\Cmpd` capitalizes it.
@@ -173,7 +175,7 @@ This section and §3 are the only normative list of recognized tokens.
     *   `text`: `\text<greek>` commands with `\textsuperscript` / `\textsubscript`, such as `\texteta\textsuperscript{5}` and `\textmugreek\textsubscript{2}`. Without `textgreek`, `XeLaTeX` and `LuaLaTeX` print the UTF-8 letter, and `pdfLaTeX` issues the warning `iupac-greek-text-unavailable` once and uses `math`.
 *   **PDF bookmark & sort output:**
     *   The `pdfstring` artifact is a token list, not a string: `pdfLaTeX` garbles non-ASCII characters in bookmarks when they come from a detokenized string. Each Greek letter is stored as `\ifpdfstringunicode{<UTF-8 letter>}{<ASCII name>}`, so `η5` becomes `η5` in Unicode bookmarks and `eta5` with `pdfencoding=pdfdoc` on `pdfLaTeX`. Formatting commands and guard braces are omitted.
-    *   The `sort` key is built in two steps. First, drop all prefixes, locants and delimiters before the stem starts. Then remove the characters `( ) [ ] - , '` from the rest, keep letters, digits and spaces, and fold case and diacritics. `(Z)-N-(2-bromophenyl)benzimidoyl chloride` gives `bromophenylbenzimidoyl chloride`, and `(η5-cyclopentadienyl)iron` gives `cyclopentadienyliron`. A name with no stem keeps its full folded text as the sort key and its display form as `display-cap`.
+    *   The `sort` key is built in two steps. First, drop all prefixes, locants and delimiters before the stem starts. Then remove the characters `( ) [ ] - , '` from the rest, and fold case and diacritics; other characters, such as the dots in `[2.2.1]`, stay. `(Z)-N-(2-bromophenyl)benzimidoyl chloride` gives `bromophenylbenzimidoyl chloride`, and `(η5-cyclopentadienyl)iron` gives `cyclopentadienyliron`. A name with no stem keeps its full folded text as the sort key and its display form as `display-cap`.
 
 ### 4. Extended Scalar Database Schema & TOML Booleans
 
@@ -214,7 +216,7 @@ The domain decides how a value is stored: `display` values are typeset, `verbati
 
 #### A. `\printcompoundsoverview` (`overview/sort = number | name`)
 
-*   New preamble key `overview/sort = number | name` (default `number`) and call-site key `sort = number | name` on `\printcompoundsoverview[...]`.
+*   New key `overview/sort = number | name` (default `number`) and call-site key `sort = number | name` on `\printcompoundsoverview[...]`.
 *   When `sort = number`: unchanged hierarchical tree (main compound → sub-compound → variant, such as `22` → `22a` → a salt of `22a`) with bottom-up `phantom-parents` pruning.
 *   When `sort = name`:
     *   Flattens the rendered list to depth `0` (skipping `phantom-parents` synthesis, since siblings under one `main` can have unrelated alphabetical names).
@@ -293,7 +295,7 @@ The domain decides how a value is stored: `display` values are typeset, `verbati
     *   `acronyms-acro` sort keys produced by `iupac` MUST be pre-computed during protected materialization so `acro` v3's `e`-expanded `\acro_list_sort:` executes zero runtime scanning.
 *   **Cross-Engine & UTF-8 Correctness:**
     *   Identical logical output across `pdfLaTeX`, `XeLaTeX`, and `LuaLaTeX` on LaTeX2e `2023-11-01`+ (TeX Live 2024+), including 2-byte UTF-8 Greek and accented Latin character handling under `pdfLaTeX`.
-    *   Zero `hyperref` `Token not allowed in a PDF string` warnings for names processed by `iupac`, including Greek prefixes and `style=iupac`, on all three engines.
+    *   Zero `hyperref` `Token not allowed in a PDF string` warnings for names processed by `iupac`, including Greek prefixes and `style=iupac`, on all three engines. Exception: `acro` provides no bookmark form for some of its commands, such as `\Acf`.
 *   **Security & Sandbox Compliance:**
     *   `src/compounds-toml.lua` boolean support MUST remain read-only, write zero Lua globals (`luacheck` 0 warnings), and invoke no `--shell-escape` commands.
 *   **Backward Compatibility & Rollback:**
@@ -305,7 +307,7 @@ The domain decides how a value is stored: `display` values are typeset, `verbati
 
 | Risk | Failure Mode | Mitigation |
 | :--- | :--- | :--- |
-| **Scanner coverage limits** | Alphanumeric ring-fusion stereo (`(3aR,7aS)`), added hydrogen (`2(1H)-`, `4aH-`), primed or colon fusion locants (`[1,2-b:3,4-b']`), kappa donor suffixes (`kappa2N,N'`), and Unicode primes, minus signs and non-breaking hyphens are not recognized and print unformatted. | Document the constructs in the manual. Authors mark them up with `\textit{...}`, which the scanner passes through. |
+| **Scanner coverage limits** | Added hydrogen (`2(1H)-`, `4aH-`), primed or colon fusion locants (`[1,2-b:3,4-b']`), kappa donor suffixes (`kappa2N,N'`), and Unicode primes, minus signs and non-breaking hyphens are not recognized and print unformatted. | Document the constructs in the manual. Authors mark them up with `\textit{...}`, which the scanner passes through. |
 | **False positives on ordinary words** | A token such as `N-terminal`, `S-block` or `P-type` matches a locant rule and is italicized. | Keep the closed allowlist in Technical Plan §2, exclude `B`, `C` and `H` as bare element locants, and support `{...}` escapes and `iupac-format = false`. |
 | **TeX hash and string-pool growth** | Three extra control sequences per processed field exhaust `pdfLaTeX` memory on large databases. | Compile on first access only, store display tokens in the existing registry slot, limit the eager bookmark pass to documents that load `hyperref`, and run the 1,000-entry benchmark in every release check. |
 | **Bookmark encoding** | With `pdfencoding=pdfdoc`, `pdfLaTeX` cannot represent Greek. Raw UTF-8 Greek inside a standalone `\iupac{...}` in a heading, and raw UTF-8 accented letters in any name, are garbled there. | Database names fall back to ASCII (`eta5`). For standalone use, document `\texorpdfstring` or ASCII input; for accented letters, commands such as `\"a`. The default Unicode encoding is unaffected. |
@@ -376,6 +378,7 @@ Files changed in two phases carry the suffixes `a` and `b`.
     *   Add the expandable predicate `\compounds_registry_is_iupac_disabled_p:n {<hash>}`, which is true when that entry's raw `iupac-format` value is `false`. It does not mark the entry as accessed.
     *   Wrap the body of the `begindocument` hook `[compounds/registry-pdf]` (which copies fields of `.aux`-known entries into the `regpdf` bookmark cache) in `\IfPackageLoadedTF { hyperref } { ... } { }`. In `\__compounds_reg_populate_pdf_entry:nn`, copy only `name*`, `iupac*` (not `iupac-format`), `acronym*`, `formula` and `pdfstring*`.
     *   Add `\compounds_registry_fold_sort:nN`. Move `\__compounds_ac_chem_passthrough:w` here from `compounds-acronyms.def`, rename it `\__compounds_reg_chem_passthrough:w`, and use it in both files.
+    *   To meet the scan budget with the extended fields, dispatch `\__compounds_reg_put_fast:nnnn` through one handler per domain (`\__compounds_reg_put_<domain>:nnnn`), and call the acronym index check only for field names that start with `a`.
 
 #### 3. `./src/compounds-loader-bib.def` (`Modify`)
 *   **Type / Scope:** Cross-Engine `.bib` Loader
@@ -402,7 +405,7 @@ Files changed in two phases carry the suffixes `a` and `b`.
 #### 12. `./.github/workflows/ci.yml` (`Modify`)
 
 *   **Type / Scope:** Continuous Integration
-*   **Proposed Changes:** Add `acro` and `textgreek` to the TeX Live package list.
+*   **Proposed Changes:** Add `acro` and `textgreek` to the TeX Live package list, with `greek-inputenc`, `cbfonts` and `cbfonts-fd` for the LGR-encoded Greek fonts.
 
 **Checkpoint:** `l3build check` passes with no changes to the 24 existing `.tlg` files, `luacheck src/compounds-toml.lua` is clean, and `l3build doc` produces a PDF.
 
@@ -481,12 +484,18 @@ Files changed in two phases carry the suffixes `a` and `b`.
 *   **Proposed Changes:**
     *   Extend `\__compounds_ac_is_bridged_display_field:n` to accept `iupac` and `iupac-<lang>`, but not `iupac-format`.
     *   In `\__compounds_ac_cache_field:nnn`, first undefine the target's `cap` and `acsort` entries for this field. The fallback chain runs from parent to child, so a child that overrides the field with `iupac-format = false` must not keep its parent's values. Then, when `iupac` has compiled the source field (under `<src-hash>`):
-        *   Copy its `cap_tl` to `g__compounds_ac_cap_<hash>_<field>_tl` under the target hash. This makes capitalization work with `parent-fallback`.
+        *   Copy its `cap_tl` to `g__compounds_ac_cap_<hash>_<field>_tl` under the target hash. This makes capitalization work with `parent-fallback`. Copy `pdf_tl` to `g__compounds_ac_pdf_<hash>_<field>_tl`, and drop and alias it like `cap`.
         *   For `name*` and `iupac*` fields, and for `acronym` / `acronym-<lang>` when `iupac/format-acronyms = true`, build the `plain` and `fold` strings from `pdf_tl` instead of the display tokens, with `\ifpdfstringunicode` locally set to `\use_i:nn` inside the group of `\__compounds_ac_purify_and_fold:cNN`.
         *   For `acronym` and `acronym-<lang>`, copy `sort_str` to `g__compounds_ac_acsort_<hash>_<field>_str`. Do this whether or not `acronym-sort` is set, because fields arrive in file order.
     *   In `\compounds_acronyms_materialize:n`, after the fallback-chain loop and before the mandatory name check, backfill: for every suffix `<suf>` that has `iupac<suf>` but no `name<suf>`, alias the `tok`, `plain`, `fold` and (if present) `cap` entries of `iupac<suf>` to `name<suf>`, add `<suf>` to `\l__compounds_ac_name_sufs_seq`, set `\l__compounds_ac_has_name_bool` to true, and record the suffix as backfilled. All expandable dispatchers then work unchanged. The `acronym-missing-name` message text stays as it is.
     *   In `\__compounds_ac_build_case_switch:nn`, take the capitalized form from `name-cap<suf>` if it exists and the suffix was not backfilled, otherwise from `g__compounds_ac_cap_<hash>_name<suf>_tl`. If neither exists, build nothing, as in v1.
     *   In `\compounds_acronyms_sort_exp:n`, use this order: `acronym-sort`, then the `acsort` string, then the `plain` string. Keep the fast path for entries without a localized acronym.
+
+#### 13. `./src/compounds-acronyms-acro.def` (`Modify`)
+*   **Type / Scope:** `acro` v3 Backend
+*   **Proposed Changes:**
+    *   When `iupac` is loaded, let the `long` and `first-long` properties expand to the name through `\compounds_acronyms_long_noexp:n`; `acro` otherwise hides them behind `\exp_not:n`, and `\Ac` / `\Acl` cannot capitalize them. Without `iupac`, the v1 output stays unchanged, so `\Ac` and `\Acl` ignore `name-cap` there.
+    *   Inside `\pdfstringdef`, use the `iupac` bookmark tokens of the long name (`\compounds_acronyms_long_pdf_exp:n`) and skip `acro`'s capitalization for bridged entries, because it would turn a leading `η` into `Η`. Bookmarks therefore show the uncapitalized name, as for `\Cmpd`.
 
 #### 10b. `./docs/ctan/compounds.tex` & `./README.md` (`Modify`)
 *   **Type / Scope:** User Manual & Package Overview

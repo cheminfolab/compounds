@@ -207,7 +207,7 @@ local function parse_table_header(s)
   return id_key, nil
 end
 
--- Parse a scalar value (string or numeric); returns (val_str, next_pos, err)
+-- Parse a scalar value (string, numeric or boolean); returns (val_str, next_pos, err)
 local function parse_scalar(s, i)
   i = skip_ws(s, i)
   if i > #s then
@@ -236,6 +236,13 @@ local function parse_scalar(s, i)
       return nil, i, "invalid numeric scalar '" .. raw .. "'"
     end
     return cleaned, i, nil
+  elseif c:match("^%a$") then
+    -- TOML booleans are strictly lowercase and end at whitespace, '#' or EOL
+    local word = s:match("^[^%s#]+", i)
+    if word == "true" or word == "false" then
+      return word, i + #word, nil
+    end
+    return nil, i, "invalid bare value '" .. word .. "' (expected true, false, a number or a quoted string)"
   else
     return nil, i, "unsupported value starting with '" .. c .. "'"
   end

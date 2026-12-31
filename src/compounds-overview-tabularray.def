@@ -1,5 +1,5 @@
 % compounds-overview-tabularray.def — Opt-in tabularray longtblr overview renderer
-\ProvidesExplFile{compounds-overview-tabularray.def}{2026-12-22}{0.1.0}
+\ProvidesExplFile{compounds-overview-tabularray.def}{2026-12-31}{0.2.0}
   {Tabularray longtblr compound overview renderer for compounds}
 
 \__compounds_load_module_file:n { overview-list }

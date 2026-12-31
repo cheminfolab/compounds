@@ -1,0 +1,29 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{polyglossia}
+\setdefaultlanguage{english}
+\setotherlanguage{german}
+\usepackage[loader-bib,names,iupac]{compounds}
+
+\LoadCompoundsBib{compounds-iupac.bib}
+\input{m6-iupac-db.tex}
+
+\START
+\OMIT
+\begin{document}
+\TIMO
+
+\TYPE{=== ENGLISH ===}
+\ShowName{full}{}{bza|||}
+\ShowName{full}{}{mixed|||}
+\ShowName{full}{}{ferrocene|||}
+\ShowName{full}{}{muutf|||}
+\OMIT\selectlanguage{german}\TIMO
+\TYPE{=== GERMAN ===}
+\ShowName{full}{}{bza|||}
+\ShowName{full}{}{mixed|||}
+\ShowName{full}{}{mesitylene|||}
+\ShowName{full}{}{ferrocene|||}
+
+\OMIT
+\end{document}

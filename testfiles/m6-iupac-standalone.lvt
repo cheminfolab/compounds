@@ -1,0 +1,123 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{hyperref}
+\usepackage[iupac]{compounds}
+\input{m6-iupac-show.tex}
+\providecommand\ch[2][]{#2}
+\providecommand\textcolor[2]{#2}
+
+\START
+\OMIT
+\begin{document}
+\TIMO
+
+\TYPE{=== STANDALONE: NO REGISTRY, NO NAMES ===}
+\ExplSyntaxOn
+\typeout{REGISTRY=\cs_if_exist:NTF \compounds_registry_get:nnNTF {YES} {NO}}
+\typeout{NAMES=\cs_if_exist:NTF \cname {YES} {NO}}
+\ExplSyntaxOff
+
+\TYPE{=== ITALIC PREFIXES AND ELEMENT LOCANTS ===}
+\ShowIupac{tert-butyl chloride}
+\ShowIupac{potassium tert-butoxide}
+\ShowIupac{cis-but-2-ene}
+\ShowIupac{N,N'-dimethylformamide}
+\ShowIupac{N1-Se-Te-x}
+\ShowIupac{1H,3H-quinazoline-2,4-dione}
+\ShowIupac{isopropyl iso-octane}
+
+\TYPE{=== STEREODESCRIPTORS ===}
+\ShowIupac{(Z)-N-(2-bromophenyl)benzimidoyl chloride}
+\ShowIupac{(1R,2S)-cyclohexane-1,2-diol}
+\ShowIupac{(1R*,2S*)-diol}
+\ShowIupac{(aR)-binol}
+\ShowIupac{(3aR,7aS)-indene}
+\ShowIupac{(+)-(R)-limonene}
+\ShowIupac{(-)-menthol}
+\ShowIupac{(+/-)-ibuprofen}
+
+\TYPE{=== FUSION LOCANTS AND BRACKETS ===}
+\ShowIupac{2-arylbenzo[d][1,3]tellurazole}
+\ShowIupac{pyrrolo[1,2-a]pyrazine}
+\ShowIupac{dibenzo[b,d]furan}
+\ShowIupac{bicyclo[2.2.1]heptane}
+\ShowIupac{[d6]-DMSO}
+\ShowIupac{[Rh(cod)Cl]2}
+
+\TYPE{=== SMALL CAPS ===}
+\ShowIupac{D-glucose}
+\ShowIupac{N-acetyl-L-alanine}
+\ShowIupac{DL-lactide}
+\ShowIupac{D,L-lactide}
+
+\TYPE{=== GREEK ===}
+\ShowIupac{(eta5-cyclopentadienyl)iron}
+\ShowIupac{(kappa2-bipyridine)nickel}
+\ShowIupac{(mu2-chloro)dirhodium}
+\ShowIupac{mu-oxo}
+\ShowIupac{alpha-pinene}
+\ShowIupac{Delta-tris(ethylenediamine)cobalt}
+
+\TYPE{=== UNCHANGED ORDINARY WORDS AND LOCANTS ===}
+\ShowIupac{bromo-chloro-oxo-acetate metal betaine muriatic}
+\ShowIupac{B-ring C-terminal H-bond 2D-nmr}
+\ShowIupac{4aH-fluorene}
+\ShowIupac{(kappa2N,N'-bipyridine)nickel}
+\ShowIupac{2(1H)-pyridone}
+\ShowIupac{cobalt(III) acetate}
+
+\TYPE{=== ESCAPES AND EXISTING MARKUP ===}
+\ShowIupac{{S}-block reagent}
+\ShowIupac{{D}-labeled water}
+\ShowIupac{{p}-type {o}-ring}
+\ShowIupac{\textit{tert}-butyl\-lithium}
+\ShowIupac{(\textit{Z})-\textit{N,N}-dimethyl}
+\ShowIupac{($\eta^5$-cyclopentadienyl)iron}
+\ShowIupac{{\itshape N}-methyl}
+\ShowIupac{\textcolor{red}{N}-methyl}
+\ShowIupac{\"athyl-S-oxid}
+\ShowIupac{\ch[a=b]{CO2} gas}
+\ShowIupac{}
+
+\TYPE{=== UTF-8 GREEK EQUALS ASCII GREEK ===}
+\ExplSyntaxOn
+\cs_new_protected:Npn \SameDisplay #1#2
+  {
+    \group_begin:
+      \str_clear:N \l__compounds_iupac_lang_str
+      \bool_set_false:N \l__compounds_iupac_acro_bool
+      \__compounds_iupac_compile:n {#1}
+      \tl_set_eq:NN \l_tmpa_tl \l__compounds_iupac_disp_tl
+      \tl_set_eq:NN \l_tmpb_tl \l__compounds_iupac_pdf_tl
+      \__compounds_iupac_compile:n {#2}
+      \typeout
+        {
+          SAME(\tl_to_str:n {#1})=
+          \tl_if_eq:NNTF \l_tmpa_tl \l__compounds_iupac_disp_tl { YES } { NO } /
+          \tl_if_eq:NNTF \l_tmpb_tl \l__compounds_iupac_pdf_tl { YES } { NO }
+        }
+    \group_end:
+  }
+\ExplSyntaxOff
+\SameDisplay{eta5-x}{η5-x}
+\SameDisplay{kappa2-x}{κ2-x}
+\SameDisplay{mu3-x}{μ3-x}
+\SameDisplay{alpha-x}{α-x}
+\SameDisplay{Lambda-x}{Λ-x}
+\SameDisplay{(+/-)-x}{(±)-x}
+
+\TYPE{=== CASE PROTECTION ===}
+\setbox0=\hbox{\MakeUppercase{\iupac{tert-butyl} and \Iupac{D-glucose}}}
+\ExplSyntaxOn
+\typeout{UPPER=\text_uppercase:n { a~\iupac{tert-butyl} } }
+\ExplSyntaxOff
+
+\TYPE{=== BOOKMARKS ===}
+\ExplSyntaxOn
+\pdfstringdef \l_tmpa_tl { \iupac{(Z)-N-methyl}~\Iupac{tert-butyl} }
+\pdfstringdef \l_tmpb_tl { (Z)-N-methyl~tert-butyl }
+\typeout{BOOKMARK=\tl_if_eq:NNTF \l_tmpa_tl \l_tmpb_tl {PLAIN} {DIFFERENT}}
+\ExplSyntaxOff
+
+\OMIT
+\end{document}

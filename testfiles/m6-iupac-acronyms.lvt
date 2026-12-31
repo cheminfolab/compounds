@@ -1,0 +1,113 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[ngerman,english]{babel}
+\usepackage{hyperref}
+\usepackage{acro}
+\usepackage[loader-bib,names,acronyms-acro,iupac]{compounds}
+
+\LoadCompoundsBib{compounds-iupac.bib}
+\LoadCompoundsBib{compounds-iupac-acronyms.bib}
+\cmpdsetup{
+  registry/parent-fallback = true,
+  iupac/format-acronyms = false,
+}
+
+\DeclareAcronym{manual}{short=MA,long=manual thing}
+\ExplSyntaxOn
+\cs_new_protected:Npn \ShowAcro #1#2
+  {
+    \str_set:Ne \l_tmpa_str { \str_mdfive_hash:n {#1} }
+    \typeout { ACRO~#1 }
+    \typeout { ~SHORT~\compounds_acronyms_short_exp:n { \l_tmpa_str } }
+    \typeout { ~SORT~~\compounds_acronyms_sort_exp:n { \l_tmpa_str } }
+    \str_if_eq:nnF {#2} { greek }
+      { \typeout { ~PDF~~~\compounds_acronyms_pdfstring_exp:n { \l_tmpa_str } } }
+    \str_if_eq:nnT {#2} { long }
+      {
+        \typeout { ~LONG~~\compounds_acronyms_long_exp:n { \l_tmpa_str } }
+        \typeout
+          {
+            ~CAP~~~
+            \exp_args:Ne \text_titlecase_first:n
+              { \exp_not:N \compounds_acronyms_long_exp:n { \l_tmpa_str } }
+          }
+        \typeout { ~PLAIN~\compounds_acronyms_plain_long_exp:n { \l_tmpa_str } }
+      }
+  }
+\ExplSyntaxOff
+
+\START
+\OMIT
+\begin{document}
+\ac{tbuok}, \ac{iproh}, \ac{nbuli}, \ac{mcpba}, \ac{oxalyl}, \ac{labcode},
+\ac{dcm}, \ac{thf}, \ac{sorted}, \ac{markup}, \ac{noformat}, \ac{onlyiupac},
+\ac{capkept}, \ac{pfam.a}, \ac{pfam.b}, \ac{gk}, \ac{etalong}, \ac{manual}.
+\Ac{dmf}, \Acl{tbuok}, \Acl{onlyiupac}, \Acl{pfam.a}, \Acl{capkept}.
+\printacronyms
+\TIMO
+
+\TYPE{=== SHORT FORMS AND SORT KEYS ===}
+\ShowAcro{tbuok|||}{long}
+\ShowAcro{iproh|||}{}
+\ShowAcro{nbuli|||}{}
+\ShowAcro{mcpba|||}{}
+\ShowAcro{oxalyl|||}{}
+\ShowAcro{labcode|||}{}
+\ShowAcro{dcm|||}{}
+\ShowAcro{thf|||}{}
+\ShowAcro{sorted|||}{}
+\ShowAcro{markup|||}{}
+\ShowAcro{noformat|||}{long}
+
+\TYPE{=== ENTRY WITH ONLY IUPAC ===}
+\ShowAcro{onlyiupac|||}{long}
+\OMIT\selectlanguage{ngerman}\TIMO
+\ShowAcro{onlyiupac|||}{long}
+\OMIT\selectlanguage{english}\TIMO
+
+\TYPE{=== NAME-CAP AND PARENT FALLBACK ===}
+\ShowAcro{capkept|||}{long}
+\ShowAcro{pfam|a||}{long}
+\ShowAcro{pfam|b||}{long}
+\OMIT\selectlanguage{ngerman}\TIMO
+\ShowAcro{pfam|a||}{}
+\OMIT\selectlanguage{english}\TIMO
+
+\TYPE{=== LONG FORMS AS CAPITALIZED BY ACRO ===}
+\ExplSyntaxOn
+\clist_map_inline:nn { tbuok , onlyiupac , noformat , capkept , pfam.a , pfam.b , dcm }
+  {
+    \typeout
+      { ~#1~=>~\text_titlecase_first:n { \acro_property_get:nn {#1} { long } } }
+  }
+\ExplSyntaxOff
+
+\TYPE{=== BOOKMARKS (NO WARNINGS EXPECTED) ===}
+\newcommand\ShowBookmark[1]{\pdfstringdef\BookmarkText{#1}\typeout{ \BookmarkText}}
+\ShowBookmark{\Acl{tbuok}}
+\ShowBookmark{\acl{onlyiupac}}
+\ShowBookmark{\Acl{etalong}}
+\ShowBookmark{\acl{etalong}}
+\ShowBookmark{\Acl{manual}}
+
+\TYPE{=== LIST ORDER ===}
+\ExplSyntaxOn
+\seq_clear:N \l_tmpa_seq
+\clist_map_inline:nn
+  { tbuok , iproh , nbuli , mcpba , oxalyl , labcode , dcm , thf , sorted , markup , noformat }
+  {
+    \seq_put_right:Ne \l_tmpa_seq
+      {
+        \compounds_acronyms_sort_exp:n { \str_mdfive_hash:n { #1 ||| } } ~ < #1 >
+      }
+  }
+\seq_sort:Nn \l_tmpa_seq
+  {
+    \str_compare:eNeTF { \str_casefold:n {#1} } > { \str_casefold:n {#2} }
+      { \sort_return_swapped: } { \sort_return_same: }
+  }
+\seq_map_inline:Nn \l_tmpa_seq { \typeout {~#1} }
+\ExplSyntaxOff
+
+\OMIT
+\end{document}
