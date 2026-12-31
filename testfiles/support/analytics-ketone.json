@@ -9,8 +9,7 @@
       ] },
     { "technique": "nmr", "nucleus": "13C", "freq": "101", "solvent": "CDCl3",
       "peaks": [
-        { "shift": "162.3", "m": "d",
-          "J": [ { "value": "248.1", "bonds": "1", "nuclei": ["C", "F"] } ] }
+        { "shift": "162.3", "m": "d", "J": [ { "value": "248.1", "bonds": "1", "nuclei": ["C", "F"] } ] }
       ] }
   ]
 }

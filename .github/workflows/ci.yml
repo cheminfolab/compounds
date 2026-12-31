@@ -119,6 +119,11 @@ jobs:
       - name: Run luacheck on Lua modules
         run: luacheck src/*.lua
 
+      # Writing part of the MestReNova script; texlua (from TeX Live) checks that
+      # analytics-json translates the script's JSON into the script's text.
+      - name: Test the MestReNova script with Node.js
+        run: node testfiles/mnova/test-mnova.js
+
       - name: Run static security and non-regex invariants
         run: |
           python3 - <<'EOF'

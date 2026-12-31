@@ -348,8 +348,7 @@ Only `J` uses this fast path, because it is the only value with a unit inside a 
       ] },
     { "technique": "nmr", "nucleus": "13C", "freq": "101", "solvent": "CDCl3",
       "peaks": [
-        { "shift": "162.3", "m": "d",
-          "J": [ { "value": "248.1", "bonds": "1", "nuclei": ["C", "F"] } ] }
+        { "shift": "162.3", "m": "d", "J": [ { "value": "248.1", "bonds": "1", "nuclei": ["C", "F"] } ] }
       ] }
   ]
 }
@@ -415,18 +414,20 @@ Missing signal values cause the same warnings as typed input. Fields marked as r
     *   Spectrum: `new NMRSpectrum(mainWindow.activeDocument.getActiveItem("NMR Spectrum"))`; nucleus `spectrum.nucleus(false)`, such as `1H`; frequency `Math.round(spectrum.frequency())`; solvent `spectrum.solventName(false)`.
     *   Signals: `new Multiplets(spectrum.multiplets())`, sorted descending. For each valid entry, `new Multiplet(...)` gives `delta`, `rangeMin`, `rangeMax`, `category` and `nH`. The couplings come from `new JList(multiplet.jList(true))`, sorted descending. Entries with an empty `category` are skipped, as in the bundled reporter.
     *   Assignments come from the inherited `assignmentString(multiplet, spectrum)`. Coupling partners come from the inherited `getCoupledAssignedAtomsInfo(multiplet, spectrum, jList)`, which returns the partner atom and its element for each coupling that matches exactly one assignment. The number of bonds is not available and stays empty.
-    *   Rounding: shifts of <sup>1</sup>H with 2 decimals, other nuclei with 1, couplings with 1, frequency as an integer. Every category that starts with `m` is written as `m`. The solvent is written as MestReNova returns it, and §6 decides how it prints.
-*   **Writing part** (no MestReNova calls): `compoundsWriteText(data)` returns the `\technique` text, and `compoundsWriteJson(data)` returns the JSON text. Both escape `\ { } $ & # ^ _ % ~` in assignments and remarks. `data` has this form, with every number as a string that is already rounded:
+    *   Rounding: shifts of <sup>1</sup>H with 2 decimals, other nuclei with 1, couplings with 1, frequency as an integer. Every category that starts with `m` is written as `m`, and such a signal is written as a range from `rangeMax` to `rangeMin`. The solvent is written as MestReNova returns it, and §6 decides how it prints.
+    *   As in the bundled reporters, the number of nuclei is written only for <sup>1</sup>H and <sup>19</sup>F, and a singlet of another nucleus is written without `m`. A coupling partner of the observed element (an H–H coupling in a <sup>1</sup>H spectrum) gives a plain value; a partner of another element gives `nuclei`.
+*   **Writing part** (no MestReNova calls): `compoundsWriteText(data)` returns the `\technique` text, one line per spectrum, and `compoundsWriteJson(data, compound)` returns the JSON text, with `compound` only if it is given. `data` is one spectrum or a list of spectra. The JSON layout is the one of the example in §8. Both escape `\ { } $ & # ^ _ % ~` in assignments and remarks. `data` has this form, with every number as a string that is already rounded:
 
     ```js
     { nucleus: "1H", freq: "400", solvent: "CDCl3",
-      peaks: [ { shift: "7.42", range: null, m: "d", int: "2", assign: "Ar-H",
+      temperature: null,
+      peaks: [ { shift: "7.42", range: null, m: "d", int: "2", assign: "Ar-H", note: null,
                  J: [ { value: "8.2", bonds: null, nuclei: null } ] },
                { shift: null, range: ["7.31", "7.20"], m: "m", int: "4", assign: "",
                  J: [] } ] }
     ```
 
-    `bonds` and `nuclei` are `null` if unknown. The reading part always leaves `bonds` empty, because MestReNova does not give the number of bonds; the writing functions write it when it is given, so that they can also write the JSON of §8.
+    `temperature`, `note`, `bonds` and `nuclei` are `null` if unknown; the reading part leaves `temperature` and `note` empty. The reading part always leaves `bonds` empty, because MestReNova does not give the number of bonds; the writing functions write it when it is given, so that they can also write the JSON of §8.
 
 *   **Registration:** `CompoundsMultipletReporter` inherits from `MultipletReporter` (`MultipletReporter.call(this)` and `prototype = new MultipletReporter()`). It sets `name = "LaTeX (compounds)"` and `useHtml = false`, overrides `report(spectrum, createItem)` and adds itself with `Env.MultipletReportersArray.push(...)`. It then appears in the multiplet report dialog, and the report is placed on the page as a text item. `compoundsSaveJson()` and `compoundsSaveTex()` ask for a file name with `FileDialog.getSaveFileName` and write it with `File` and `TextStream`; the author runs them from the Scripts menu or a toolbar button.
 *   **Messages:** If a value cannot be read, `MessageBox.warning` names the signal and the value. The number of bonds is excepted.
@@ -744,7 +745,7 @@ New interfaces between modules:
 #### 12. `testfiles/mnova/test-mnova.js` and sample data (Create)
 
 *   **Why:** The writing part can be tested without MestReNova.
-*   **Changes:** Load the script in Node.js, pass sample signals to the writing part, and compare text and JSON with stored files. The test compares the script's output with `testfiles/support/analytics-ketone.tex` and `analytics-ketone.json`, which `m7-analytics-json` reads, so script and package are tested against the same files. The samples include a <sup>13</sup>C spectrum, a range, a C–F coupling, a signal without assignment and trailing zeros.
+*   **Changes:** Load the script in Node.js, pass sample signals to the writing part, and compare text and JSON with stored files. The test compares the script's output with `testfiles/support/analytics-ketone.tex` and `analytics-ketone.json`, which `m7-analytics-json` reads, so script and package are tested against the same files. The samples include a <sup>13</sup>C spectrum, a range, a C–F coupling, a signal without assignment and trailing zeros. A second sample (`sample-special.json`, expected in `expected-special.tex` and `.json`) has every LaTeX special character, a note, a temperature, a coupling with bonds only, a <sup>13</sup>C signal without `m` and a spectrum without signals. If `texlua` is available, `translate.lua` runs the reader of `analytics-json` on each JSON output, and the result must equal the text output. `--save` rewrites the expected files in `testfiles/mnova`.
 
 #### 14c. `.github/workflows/ci.yml` (Modify)
 

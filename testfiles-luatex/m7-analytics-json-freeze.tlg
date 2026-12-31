@@ -6,7 +6,7 @@ Don't change this file in any respect.
 \g__compounds_anajson_iow=\write...
 ===frozen file after the run===
 FROZEN: %% compounds-analytics-frozen 1
-FROZEN: %% file analytics-ketone.json md5 A61745A0B9D4834F144F498DFD387AC9
+FROZEN: %% file analytics-ketone.json md5 06FA9307BF9C03479553F54DC861DD78
 FROZEN: %% compound ketone
 FROZEN: %% technique nmr
 FROZEN: \technique[nucleus={1H}, freq=400, solvent={CDCl3}]{nmr}{\peak[m={d}, J={8.20}, int=2, assign={Ar-H}]{7.42}\peak[m={m}, int=4]{7.31--7.20}}

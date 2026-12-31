@@ -1,0 +1,16 @@
+{
+  "compounds-analytics": 1,
+  "techniques": [
+    { "technique": "nmr", "nucleus": "19F", "freq": "376", "solvent": "DMSO-d6", "temperature": "298",
+      "peaks": [
+        { "shift": "-110.20", "m": "dt", "J": [ "8.5", "5.0", { "value": "248.1", "nuclei": ["F", "C"] }, { "value": "21.0", "bonds": "2" } ], "int": "1", "assign": "C\\_6H\\_4 \\& 50\\% \\{a\\} \\#3 \\$x\\$ \\~{} \\^{} \\textbackslash{} é", "note": "br" },
+        { "shift": ["-70.5", "-71.5"], "m": "m", "int": "3" }
+      ] },
+    { "technique": "nmr", "nucleus": "13C", "freq": "101", "solvent": "CDCl3",
+      "peaks": [
+        { "shift": "128.4", "assign": "C-2" }
+      ] },
+    { "technique": "nmr", "nucleus": "1H", "freq": "400",
+      "peaks": [] }
+  ]
+}

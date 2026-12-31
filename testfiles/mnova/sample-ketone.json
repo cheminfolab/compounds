@@ -1,0 +1,14 @@
+[
+  { "nucleus": "1H", "freq": "400", "solvent": "CDCl3", "temperature": null,
+    "peaks": [
+      { "shift": "7.42", "range": null, "m": "d", "int": "2", "assign": "Ar-H", "note": null,
+        "J": [ { "value": "8.20", "bonds": null, "nuclei": null } ] },
+      { "shift": null, "range": ["7.31", "7.20"], "m": "m", "int": "4", "assign": "", "note": null,
+        "J": [] }
+    ] },
+  { "nucleus": "13C", "freq": "101", "solvent": "CDCl3", "temperature": null,
+    "peaks": [
+      { "shift": "162.3", "range": null, "m": "d", "int": null, "assign": "", "note": null,
+        "J": [ { "value": "248.1", "bonds": "1", "nuclei": ["C", "F"] } ] }
+    ] }
+]
