@@ -1,0 +1,32 @@
+% Benchmark for the analytics-json module (Non-Functional Requirements):
+% one environment reads fixtures/bench-analytics-1000.json (10 spectra with
+% 100 signals each). Run with LuaLaTeX:
+%   lualatex bench-analytics-json
+% "read and translate" is the time of the Lua reader alone (limit 0.2 s);
+% "total" adds typesetting the 1,000 signals.
+\documentclass{article}
+\usepackage[analytics-json]{compounds}
+\cmpdsetup{analytics-json/frozen-file=\jobname.compounds-analytics.tex}
+\begin{document}
+\cnr{c1}
+\ExplSyntaxOn
+\int_new:N \g_bench_start_int
+\begin{characterization}{c1}
+  \int_gset:Nn \g_bench_start_int { \sys_timer: }
+  \__compounds_anajson_load:n { fixtures/bench-analytics-1000.json }
+  \iow_term:e
+    {
+      BENCH~analytics-json~read~and~translate:~
+      \fp_eval:n { round ( ( \sys_timer: - \g_bench_start_int ) / 65536 , 3 ) } ~ s~
+      for~1000~signals
+    }
+  \int_gset:Nn \g_bench_start_int { \sys_timer: }
+  \inputcharacterization { fixtures/bench-analytics-1000.json }
+  \iow_term:e
+    {
+      BENCH~analytics-json~typesetting~(file~already~read):~
+      \fp_eval:n { round ( ( \sys_timer: - \g_bench_start_int ) / 65536 , 3 ) } ~ s
+    }
+\end{characterization}
+\ExplSyntaxOff
+\end{document}

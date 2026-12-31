@@ -73,7 +73,7 @@ end
 
 function runtest_tasks(name, run)
   if run == checkruns then
-    for _, suffix in ipairs({".compounds.json", ".compounds.bib"}) do
+    for _, suffix in ipairs({".compounds.json", ".compounds.bib", ".compounds-analytics.tex"}) do
       local target = name .. suffix
       if fileexists(testdir .. "/" .. target) then
         rmfile(testdir, target)

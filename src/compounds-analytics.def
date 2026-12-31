@@ -981,40 +981,42 @@
         \bool_set_true:N \l__compounds_ana_first_bool
         \bool_set_true:N \l__compounds_ana_nmr_open_bool
         \cs_set_eq:NN \__compounds_ana_nmr_done: \__compounds_ana_nmr_print:
-        \tl_set:Nn \l__compounds_ana_rest_tl {#1}
-        \__compounds_ana_nmr_next:
+        \__compounds_ana_nmr_scan: #1 \q__compounds_ana_end
       }
   }
 
 \cs_new_protected:Npn \__compounds_ana_nmr_done: { }
 
-\cs_new_protected:Npn \__compounds_ana_nmr_next:
+% The signals are read from the input stream, which ends with
+% \q__compounds_ana_end, so that each step costs the same however long the
+% spectrum is
+\quark_new:N \q__compounds_ana_end
+\cs_new_protected:Npn \__compounds_ana_nmr_scan:
+  { \peek_remove_spaces:n { \__compounds_ana_nmr_scan_aux: } }
+\cs_new_protected:Npn \__compounds_ana_nmr_scan_aux:
   {
-    \tl_trim_spaces:N \l__compounds_ana_rest_tl
-    \tl_if_empty:NTF \l__compounds_ana_rest_tl
-      { \__compounds_ana_nmr_done: }
+    \peek_meaning:NTF \q__compounds_ana_end
+      { \__compounds_ana_nmr_finish:N }
       {
-        \tl_if_head_is_N_type:VTF \l__compounds_ana_rest_tl
+        \peek_meaning:NTF \peak
+          { \__compounds_ana_nmr_peak:N }
           {
-            \tl_if_head_eq_meaning:VNTF \l__compounds_ana_rest_tl \par
-              {
-                \tl_set:Ne \l__compounds_ana_rest_tl { \exp_not:e { \tl_tail:V \l__compounds_ana_rest_tl } }
-                \__compounds_ana_nmr_next:
-              }
-              {
-                \tl_if_head_eq_meaning:VNTF \l__compounds_ana_rest_tl \peak
-                  {
-                    \tl_set:Ne \l__compounds_ana_rest_tl { \exp_not:e { \tl_tail:V \l__compounds_ana_rest_tl } }
-                    \exp_last_unbraced:NV \__compounds_ana_peak_collect
-                      \l__compounds_ana_rest_tl \s__compounds_ana_stop
-                  }
-                  { \__compounds_ana_nmr_stray: }
-              }
+            \peek_meaning:NTF \par
+              { \__compounds_ana_nmr_par:N }
+              { \__compounds_ana_nmr_stray:w \q_mark }
           }
-          { \__compounds_ana_nmr_stray: }
       }
   }
-\cs_generate_variant:Nn \tl_if_head_is_N_type:nTF { VTF }
+\cs_new_protected:Npn \__compounds_ana_nmr_finish:N #1 { \__compounds_ana_nmr_done: }
+\cs_new_protected:Npn \__compounds_ana_nmr_par:N #1 { \__compounds_ana_nmr_scan: }
+\cs_new_protected:Npn \__compounds_ana_nmr_peak:N #1 { \__compounds_ana_peak_collect }
+% #1 starts with \q_mark, which keeps the braces of a single braced group
+\cs_new_protected:Npn \__compounds_ana_nmr_stray:w #1 \q__compounds_ana_end
+  {
+    \tl_set:No \l__compounds_ana_rest_tl { \use_none:n #1 }
+    \tl_trim_spaces:N \l__compounds_ana_rest_tl
+    \__compounds_ana_nmr_stray:
+  }
 
 \cs_new_protected:Npn \__compounds_ana_nmr_stray:
   {
@@ -1028,20 +1030,15 @@
 
 \NewDocumentCommand \__compounds_ana_peak_collect { +O{} +m }
   {
-    \tl_if_eq:nnTF {#2} { \s__compounds_ana_stop }
+    \tl_if_eq:nnTF {#2} { \q__compounds_ana_end }
       {
         \tl_set:Nn \l__compounds_ana_rest_tl { \peak }
         \__compounds_ana_nmr_stray:
       }
       {
         \__compounds_ana_peak:nn {#1} {#2}
-        \__compounds_ana_peak_rest:w
+        \__compounds_ana_nmr_scan:
       }
-  }
-\cs_new_protected:Npn \__compounds_ana_peak_rest:w #1 \s__compounds_ana_stop
-  {
-    \tl_set:Nn \l__compounds_ana_rest_tl {#1}
-    \__compounds_ana_nmr_next:
   }
 
 \cs_new_protected:Npn \__compounds_ana_nmr_print:

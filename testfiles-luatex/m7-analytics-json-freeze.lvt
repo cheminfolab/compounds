@@ -1,0 +1,46 @@
+\input{regression-test.tex}
+% An old frozen file under the default name; it is replaced with the files
+% read in this run
+\begin{filecontents*}[overwrite]{\jobname.compounds-analytics.tex}
+%% compounds-analytics-frozen 1
+%% file old.json md5 0123456789ABCDEF0123456789ABCDEF
+%% technique nmr
+\technique[nucleus={1H}]{nmr}{\peak[m={s}, int=3]{2.10}}
+%% end
+\end{filecontents*}
+\documentclass{article}
+\usepackage[analytics-json]{compounds}
+\input{analytics-trace.tex}
+
+\ExplSyntaxOn
+\AddToHook { enddocument / afteraux } [ test ]
+  {
+    \TYPE { === frozen~file~after~the~run === }
+    \ior_open:Nn \g_tmpa_ior { \c_sys_jobname_str .compounds-analytics.tex }
+    \ior_str_map_inline:Nn \g_tmpa_ior { \typeout { FROZEN:~#1 } }
+    \ior_close:N \g_tmpa_ior
+    % The sample that m7-analytics-frozen reads must equal this file
+    \str_clear:N \l_tmpa_str
+    \ior_open:Nn \g_tmpa_ior { \c_sys_jobname_str .compounds-analytics.tex }
+    \ior_str_map_inline:Nn \g_tmpa_ior { \str_put_right:Nn \l_tmpa_str { #1 | } }
+    \ior_close:N \g_tmpa_ior
+    \str_clear:N \l_tmpb_str
+    \ior_open:Nn \g_tmpa_ior { analytics-frozen-sample.tex }
+    \ior_str_map_inline:Nn \g_tmpa_ior { \str_put_right:Nn \l_tmpb_str { #1 | } }
+    \ior_close:N \g_tmpa_ior
+    \typeout { SAMPLE-EQUAL= \str_if_eq:NNTF \l_tmpa_str \l_tmpb_str { true } { false } }
+  }
+\DeclareHookRule { enddocument / afteraux } { test } { after } { compounds/analytics-json }
+\ExplSyntaxOff
+
+\begin{document}
+\START
+\TYPE{=== two files, one of them twice ===}
+\OMIT
+\begin{characterization}[heading=none]{ketone}
+\inputcharacterization{analytics-ketone.json}
+\inputcharacterization{analytics-allfields.json}
+\inputcharacterization{analytics-ketone.json}
+\end{characterization}
+\TIMO
+\end{document}

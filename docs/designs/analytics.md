@@ -355,7 +355,7 @@ Only `J` uses this fast path, because it is the only value with a unit inside a 
 }
 ```
 
-*   `compound` is optional. If it differs from the ID of the environment, a warning names both.
+*   `compound` is optional. If it differs from the ID of the environment, a warning names both. The frozen file keeps it, so the warning also appears on pdfLaTeX and XeLaTeX.
 *   `technique` must be `nmr` in version 1. Other techniques, including user-defined ones, unknown fields and a higher format version are errors.
 *   Strings are LaTeX text, as if typed in the source. A string with unbalanced braces or an unescaped `%` is an error.
 *   The translation writes every text value in braces and numbers without braces: `solvent={CDCl3}`. A remark is written in braces: `note={br}`. The decoder keeps the order of object members.
@@ -392,6 +392,7 @@ Missing signal values cause the same warnings as typed input. Fields marked as r
 ```latex
 %% compounds-analytics-frozen 1
 %% file ketone.json md5 5F2B...
+%% compound ketone
 %% technique nmr
 \technique[nucleus={1H}, freq=400, solvent={CDCl3}]{nmr}{\peak[m={d}, J={8.20}, int=2, assign={Ar-H}]{7.42}}
 %% end
@@ -621,7 +622,7 @@ The work is split into five phases. Each ends with a checkpoint. All paths are r
 | `analytics/lang` | language tag | document language |
 | `analytics/siunitx` | siunitx options; applied after the document's siunitx settings and before the environment's `siunitx` option | empty |
 | `analytics/check` | `true`, `false` | `true` |
-| `analytics-json/frozen-file` (preamble only) | file name | `<jobname>.compounds-analytics.tex` |
+| `analytics-json/frozen-file` (preamble only) | file name, expanded, so that `\jobname` can be used | `<jobname>.compounds-analytics.tex` |
 
 New interfaces between modules:
 
@@ -702,7 +703,7 @@ New interfaces between modules:
     *   JSON decoder according to RFC 8259 that keeps the text of numbers and records the line and column of every value. It rejects duplicate names in an object and text after the end.
     *   One table with the fields, types and required fields of Technical Plan §8 and the matching LaTeX options.
     *   Translation into one line per technique. Line breaks in strings become spaces. Strings are checked for balanced braces and unescaped `%`.
-    *   Entry: `require("compounds-analytics-json").load_file(<name>)`. Results go to TeX through `\compoundsAnalyticsJsonBegin{<file>}{<md5>}`, `\compoundsAnalyticsJsonPut{<technique>}{<line>}`, `\compoundsAnalyticsJsonErr{<file>}{<line>}{<column>}{<text>}` and `\compoundsAnalyticsJsonFileErr{<file>}{<text>}`, as in the TOML loader.
+    *   Entry: `require("compounds-analytics-json").load_file(<name>)`. Results go to TeX through `\compoundsAnalyticsJsonBegin{<file>}{<compound>}`, `\compoundsAnalyticsJsonPut{<technique>}{<line>}`, `\compoundsAnalyticsJsonErr{<file>}{<line>}{<column>}{<text>}` and `\compoundsAnalyticsJsonFileErr{<file>}{<text>}`, as in the TOML loader.
 
 #### 9. `src/compounds-analytics-json.def` (Create)
 
@@ -716,12 +717,12 @@ New interfaces between modules:
 
 #### 10. Test suites for this phase (Create)
 
-*   In `testfiles-luatex/`: `m7-analytics-json`, `m7-analytics-json-errors`, `m7-analytics-json-freeze`. In `testfiles/`: `m7-analytics-frozen`. Fixtures in `testfiles/support/`: `analytics-ketone.json` (the example of §8), `analytics-ketone.tex` (the same data as typed commands, which is also the expected text output of the script), `analytics-broken.json` (a missing comma) and `analytics-frozen-sample.tex`.
+*   In `testfiles-luatex/`: `m7-analytics-json`, `m7-analytics-json-errors`, `m7-analytics-json-freeze`. In `testfiles/`: `m7-analytics-frozen`, with its own result for LuaLaTeX (`m7-analytics-frozen.luatex.tlg`), where the module reads the JSON files instead of the frozen file, and for XeLaTeX (`m7-analytics-frozen.xetex.tlg`), whose log writes a non-ASCII letter differently. Fixtures in `testfiles/support/`: `analytics-ketone.json` (the example of §8), `analytics-ketone.tex` (the same data as typed commands, which is also the expected text output of the script), `analytics-allfields.json` (every field and coupling form), `analytics-broken.json` (a missing comma) and `analytics-frozen-sample.tex` (the frozen file that `m7-analytics-json-freeze` writes). The small invalid files of `m7-analytics-json-errors` are written by the test with `filecontents`.
 
 #### 10b. `benchmarks/bench-analytics-json.tex` and `benchmarks/fixtures/bench-analytics-1000.json` (Create)
 
 *   **Why:** It checks the JSON time limit in Non-Functional Requirements.
-*   **Changes:** One environment that reads a JSON file with 1,000 signals; the time of `\inputcharacterization` is measured with `\sys_timer:`.
+*   **Changes:** One environment that reads a JSON file with 1,000 signals in 10 spectra. `\sys_timer:` measures reading and translating (the limit) and, separately, typesetting the signals. CI runs it with LuaLaTeX in the benchmark step and prints its `BENCH` lines.
 
 #### 13a. `build.lua` and `.gitignore` (Modify)
 
@@ -729,7 +730,7 @@ New interfaces between modules:
 
 #### 14b. `.github/workflows/ci.yml` (Modify)
 
-*   **Changes:** Run `luacheck` on all Lua files. Change the static check to exactly one `io.open`, in read mode, in all Lua files together, in `compounds-fileio.lua`.
+*   **Changes:** Run `luacheck` on all Lua files. Change the static check to exactly one `io.open`, in read mode, in all Lua files together, in `compounds-fileio.lua`. Add `bench-analytics-json.tex` to the benchmark step, with `LUAINPUTS` set to `src`.
 
 **Checkpoint:** `l3build check` passes. The frozen file written by `m7-analytics-json-freeze` equals the sample file that `m7-analytics-frozen` reads. `benchmarks/bench-analytics-json.tex` meets the JSON limit on the reference machine.
 
@@ -792,9 +793,9 @@ The prefix `m7-` marks the test suites of this release; 0.2.0 used `m6-`.
 | `m7-analytics-coexist` | an `\NMR` and a `\data` defined by the author before the environment are unchanged outside it; siunitx with `forbid-literal-units` |
 | `m7-analytics-polyglossia` | German and French labels and decimal markers under polyglossia |
 | `m7-analytics-json` | every NMR field, signal and coupling form; same output as typed commands; trailing zeros; the fixtures that the script test also uses |
-| `m7-analytics-json-errors` | missing file; invalid JSON with line and column; unknown field; wrong type; higher version; a technique other than `nmr`; unescaped `%` |
-| `m7-analytics-json-freeze` | exact content of the frozen file; only files read; JSON file missing (error); a failed import keeps the old file |
-| `m7-analytics-frozen` | output on pdfTeX and XeTeX from a stored sample file, named with `frozen-file`; file not frozen; changed checksum; on LuaTeX the stored JSON file is missing, which gives the error (`m7-analytics-frozen.luatex.tlg`) |
+| `m7-analytics-json-errors` | missing file; invalid JSON with line and column; unknown field; wrong type; higher version; a technique other than `nmr`; unescaped `%`; missing required fields; column in characters; a failed import keeps the old frozen file |
+| `m7-analytics-json-freeze` | exact content of the frozen file; only files read, each once; the frozen file equals `analytics-frozen-sample.tex` |
+| `m7-analytics-frozen` | output on pdfTeX and XeTeX from a stored sample file, named with `frozen-file`; file not frozen; changed checksum; JSON file missing, so the frozen data is used; on LuaTeX the stored JSON file is missing, which gives the error (`m7-analytics-frozen.luatex.tlg`) |
 
 ### Verification Plan
 

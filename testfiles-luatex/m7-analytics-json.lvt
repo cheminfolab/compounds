@@ -1,0 +1,40 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[loader-bib,analytics-json]{compounds}
+\LoadCompoundsBib{analytics-db.bib}
+\input{analytics-trace.tex}
+
+\begin{document}
+\START
+
+\TYPE{=== JSON file (the example of the design) ===}
+\begin{characterization}[heading=none]{ketone}
+\inputcharacterization{analytics-ketone.json}
+\end{characterization}
+
+\TYPE{=== the same data as typed commands: same output ===}
+\begin{characterization}[heading=none]{ketone}
+\input{analytics-ketone.tex}
+\end{characterization}
+
+\TYPE{=== every field, signal and coupling form; empty peak list ===}
+\begin{characterization}[heading=none]{}
+\inputcharacterization{analytics-allfields.json}
+\end{characterization}
+
+\TYPE{=== read once: a second use prints the same; other template ===}
+\begin{characterization}[template=acs, heading=none]{ketone}
+\inputcharacterization{ analytics-ketone.json }
+\end{characterization}
+
+\TYPE{=== compound of the file differs from the environment ===}
+\begin{characterization}[heading=none]{approx}
+\inputcharacterization{analytics-ketone.json}
+\end{characterization}
+
+\TYPE{=== German: decimal comma from siunitx ===}
+\begin{characterization}[lang=de, heading=none]{ketone}
+\inputcharacterization{analytics-ketone.json}
+\end{characterization}
+
+\end{document}

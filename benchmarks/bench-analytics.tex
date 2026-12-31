@@ -33,13 +33,17 @@
       }
     \tl_use:N \l_tmpa_tl
   }
-\iow_term:e
+% With empty environments the time below means nothing
+\cs_if_exist:NF \analyticsoff
   {
-    BENCH~analytics:~
-    \fp_eval:n { round ( ( \sys_timer: - \g_bench_start_int ) / 65536 , 3 ) } ~ s~for~
-    1800~signals,~
-    \fp_eval:n { round ( ( \sys_timer: - \g_bench_start_int ) / 65536 / 1800 * 1000 , 3 ) } ~
-    ms~per~signal
+    \iow_term:e
+      {
+        BENCH~analytics:~
+        \fp_eval:n { round ( ( \sys_timer: - \g_bench_start_int ) / 65536 , 3 ) } ~ s~for~
+        1800~signals,~
+        \fp_eval:n { round ( ( \sys_timer: - \g_bench_start_int ) / 65536 / 1800 * 1000 , 3 ) } ~
+        ms~per~signal
+      }
   }
 \ExplSyntaxOff
 \end{document}

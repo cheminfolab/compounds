@@ -1,0 +1,113 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== key is preamble only ===
+! Package compounds Error: Option 'analytics-json/frozen-file' may only be set in the preamble.
+Type <return> to continue.
+ ...                                              
+l. ......etup{analytics-json/frozen-file=other.tex}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== outside the environment ===
+! Package compounds Error: \inputcharacterization is only allowed inside the characterization environment.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{analytics-ketone.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== missing file ===
+! Package compounds Error: File 'ej-missing.json': file not found.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{ej-missing.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== invalid JSON: missing comma ===
+! Package compounds Error: File 'analytics-broken.json', line 4, column 3: expected ',' or '}', found '"'.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{analytics-broken.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== unknown field ===
+! Package compounds Error: File 'ej-unknown.json', line 2, column 58: unknown field 'colour' in an nmr technique.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{ej-unknown.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== wrong type: bare JSON number ===
+! Package compounds Error: File 'ej-type.json', line 3, column 27: field 'shift' must be a number in a string, such as "8.20", not a number.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{ej-type.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== higher format version ===
+! Package compounds Error: File 'ej-version.json', line 1, column 26: format version 2 is not supported; this version of compounds reads version 1.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{ej-version.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== technique other than nmr ===
+! Package compounds Error: File 'ej-ir.json', line 2, column 34: technique 'ir' is not supported in format version 1; only 'nmr' is.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{ej-ir.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== unescaped percent ===
+! Package compounds Error: File 'ej-percent.json', line 3, column 45: field 'assign' contains an unescaped '%'; write '\%'.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{ej-percent.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== text ending with a backslash ===
+! Package compounds Error: File 'ej-backslash.json', line 3, column 45: field 'assign' ends with a backslash.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{ej-backslash.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== missing required fields ===
+! Package compounds Error: File 'ej-required.json', line 2, column 52: missing field 'shift' in a signal.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{ej-required.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== column counts characters, not bytes ===
+! Package compounds Error: File 'ej-utf8.json', line 3, column 50: field 'int' must be a number in a string, such as "8.20", not '2x'.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{ej-utf8.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== a failed file is reported once ===
+=== a valid file still prints ===
+TECH [\textsuperscript {1}H NMR] []
+ [(\siunitx_quantity:nn {400}{\mega \hertz }, CDCl\textsubscript {3}) $\delta $ \siunitx_print_number:n {7.42} (d, \textit {J} = \siunitx_print_number:n {8.20}\,\siunitx_print_unit:n {\mathrm {Hz}}, 2H, Ar-H), \siunitx_print_number:n {7.31}\textendash \siunitx_print_number:n {7.20} (m, 4H)]
+TECH [\textsuperscript {13}C NMR] []
+ [(\siunitx_quantity:nn {101}{\mega \hertz }, CDCl\textsubscript {3}) $\delta $ \siunitx_print_number:n {162.3} (d, \textsuperscript {1}\textit {J}\textsubscript {C,F} = \siunitx_print_number:n {248.1}\,\siunitx_print_unit:n {\mathrm {Hz}})]
+[1
+] (m7-analytics-json-errors.aux)
+Package compounds Warning: An import failed; 'ej-frozen.tex' was not rewritten.
+===frozen file after the run===
+FROZEN: %% compounds-analytics-frozen 1
+FROZEN: %% file old.json md5 0123456789ABCDEF0123456789ABCDEF
+FROZEN: %% technique nmr
+FROZEN: \technique[nucleus={1H}]{nmr}{\peak[m={s}, int=3]{2.10}}
+FROZEN: %% end

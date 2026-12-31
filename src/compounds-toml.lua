@@ -1,5 +1,6 @@
 -- compounds-toml.lua — Read-only pure-Lua TOML subset parser for compounds
--- Zero global writes; all file opens route through one checked kpse helper.
+-- Zero global writes; all file opens route through the checked helper in
+-- compounds-fileio.lua.
 
 local M = {}
 
@@ -43,31 +44,7 @@ local function emit_put_field(field_name, value)
   tex.sprint("}")
 end
 
--- Single checked read-only file opener enforcing kpse + openin_any + recorder
-local function open_checked_toml(path)
-  local resolved = kpse.find_file(path, "other text files", true)
-  if not resolved then
-    resolved = kpse.find_file(path, "tex", true)
-  end
-  if not resolved then
-    return nil, nil, "file not found via kpse"
-  end
-
-  local ok_check = kpse.in_name_ok_silent_extended or kpse.in_name_ok
-  if ok_check and not ok_check(resolved) then
-    return nil, resolved, "file read denied by openin_any policy"
-  end
-
-  if kpse.record_input_file then
-    kpse.record_input_file(resolved)
-  end
-
-  local fh, err = io.open(resolved, "r")
-  if not fh then
-    return nil, resolved, err or "unable to open file"
-  end
-  return fh, resolved, nil
-end
+local open_checked = require("compounds-fileio").open_checked
 
 local function skip_ws(s, i)
   local n = #s
@@ -293,7 +270,7 @@ local function parse_inline_table(s, i)
 end
 
 function M.load_file(path)
-  local fh, _, open_err = open_checked_toml(path)
+  local fh, _, open_err = open_checked(path)
   if not fh then
     emit_file_error(path, open_err)
     return false

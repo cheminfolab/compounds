@@ -1,0 +1,65 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[loader-bib,analytics-json]{compounds}
+\LoadCompoundsBib{analytics-db.bib}
+\input{analytics-trace.tex}
+
+% The frozen file of this test: the sample written by m7-analytics-json-freeze,
+% followed by two entries for the cases that the sample cannot hold
+\ExplSyntaxOn
+\iow_open:Nn \g_tmpa_iow { \c_sys_jobname_str -frozen.tex }
+\ior_open:Nn \g_tmpa_ior { analytics-frozen-sample.tex }
+\ior_str_map_inline:Nn \g_tmpa_ior { \iow_now:Nn \g_tmpa_iow {#1} }
+\ior_close:N \g_tmpa_ior
+\iow_now:Ne \g_tmpa_iow
+  {
+    \c_percent_str \c_percent_str \c_space_tl file~analytics-broken.json~md5~
+      0123456789ABCDEF0123456789ABCDEF \iow_newline:
+    \c_percent_str \c_percent_str \c_space_tl technique~nmr \iow_newline:
+    \c_backslash_str technique[nucleus={1H}]{nmr}{\c_backslash_str peak[m={s},~int=1]{1.00}}
+      \iow_newline:
+    \c_percent_str \c_percent_str \c_space_tl end \iow_newline:
+    \c_percent_str \c_percent_str \c_space_tl file~analytics-gone.json~md5~
+      0123456789ABCDEF0123456789ABCDEF \iow_newline:
+    \c_percent_str \c_percent_str \c_space_tl compound~intermediate \iow_newline:
+    \c_percent_str \c_percent_str \c_space_tl technique~nmr \iow_newline:
+    \c_backslash_str technique[nucleus={1H}]{nmr}{\c_backslash_str peak[m={s},~int=3,~assign={50\c_backslash_str\c_percent_str{}~\#1}]{2.10}}
+      \iow_newline:
+    \c_percent_str \c_percent_str \c_space_tl end
+  }
+\iow_close:N \g_tmpa_iow
+\cmpdsetup { analytics-json/frozen-file = \c_sys_jobname_str -frozen.tex }
+\ExplSyntaxOff
+
+\begin{document}
+\START
+
+\TYPE{=== from the frozen file; JSON file unchanged ===}
+\begin{characterization}[heading=none]{ketone}
+\inputcharacterization{analytics-ketone.json}
+\end{characterization}
+
+\TYPE{=== every field, signal and coupling form, with a non-ASCII letter ===}
+\begin{characterization}[heading=none]{}
+\inputcharacterization{analytics-allfields.json}
+\end{characterization}
+
+\TYPE{=== JSON file changed since it was frozen ===}
+\begin{characterization}[heading=none]{ketone}
+\inputcharacterization{analytics-broken.json}
+\end{characterization}
+
+\TYPE{=== JSON file missing: frozen data with special characters ===}
+\begin{characterization}[heading=none]{intermediate}
+\inputcharacterization{analytics-gone.json}
+\end{characterization}
+
+\TYPE{=== not in the frozen file ===}
+\begin{characterization}[heading=none]{ketone}
+\inputcharacterization{analytics-nowhere.json}
+\end{characterization}
+
+\TYPE{=== outside the environment ===}
+\inputcharacterization{analytics-ketone.json}
+
+\end{document}

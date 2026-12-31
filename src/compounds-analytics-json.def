@@ -1,0 +1,395 @@
+% compounds-analytics-json.def — Opt-in JSON import for the analytics module
+\ProvidesExplFile{compounds-analytics-json.def}{2026-12-31}{0.2.0}
+  {JSON import of characterization data for compounds}
+
+% Under LuaLaTeX, \inputcharacterization{<file>} reads a JSON file through
+% compounds-analytics-json.lua, which checks it and translates it into one
+% line of analytics commands per technique. TeX stores these lines as
+% strings, typesets them with the document's character meanings and, at the
+% end of the document, writes them to the frozen file. pdfLaTeX and XeLaTeX
+% read only the frozen file.
+
+\__compounds_load_module_file:n { analytics }
+% analytics stops loading without siunitx v3; then this module stops as well
+\cs_if_exist:NF \compounds_analytics_typeset_string:n { \file_input_stop: }
+
+% =============================================================================
+% Messages (§10)
+% =============================================================================
+
+\msg_new:nnn { compounds } { analytics-json-error }
+  { File~'#1'#2:~#3. }
+\msg_new:nnn { compounds } { analytics-json-not-frozen }
+  { File~'#1'~is~not~in~the~frozen~file~'#2'.~Run~LuaLaTeX~once. }
+\msg_new:nnn { compounds } { analytics-json-stale }
+  { File~'#1'~has~changed~since~it~was~frozen. }
+\msg_new:nnn { compounds } { analytics-json-export-skipped }
+  { An~import~failed;~'#1'~was~not~rewritten. }
+\msg_new:nnn { compounds } { analytics-json-compound }
+  { File~'#1'~is~for~compound~'#2',~the~environment~for~'#3'. }
+
+% =============================================================================
+% Options
+% =============================================================================
+
+\str_new:N \g__compounds_anajson_frozen_str
+\str_gset:Ne \g__compounds_anajson_frozen_str
+  { \c_sys_jobname_str .compounds-analytics.tex }
+
+\keys_define:nn { compounds }
+  {
+    analytics-json/frozen-file .code:n =
+      {
+        \bool_if:NTF \g__compounds_in_document_bool
+          { \msg_error:nnn { compounds } { key-preamble-only } { analytics-json/frozen-file } }
+          {
+            % expanded, so that \jobname can be used
+            \str_gset:Ne \g__compounds_anajson_frozen_str { \tl_trim_spaces:e {#1} }
+          }
+      } ,
+  }
+
+% =============================================================================
+% Storage
+% =============================================================================
+% For each file name <f> given in the source, with <h> = MD5 of <f>:
+%   \g__compounds_anajson_<h>_seq   items {<technique>}{<line>}
+%   \g__compounds_anajson_<h>_state_str   ok or failed (exists once loaded)
+% \g__compounds_anajson_mdfive_prop and \g__compounds_anajson_compound_prop map
+% <f> to the checksum of the JSON file and to its "compound" field.
+% The frozen data uses the same layout with the prefix anajson_fz_.
+
+\seq_new:N  \g__compounds_anajson_files_seq   % file names read in this run
+\prop_new:N \g__compounds_anajson_mdfive_prop
+\prop_new:N \g__compounds_anajson_compound_prop
+\prop_new:N \g__compounds_anajson_fz_mdfive_prop
+\prop_new:N \g__compounds_anajson_fz_compound_prop
+\bool_new:N \g__compounds_anajson_failed_bool
+\bool_new:N \g__compounds_anajson_fz_read_bool
+\str_new:N  \l__compounds_anajson_file_str
+\str_new:N  \l__compounds_anajson_hash_str
+\str_new:N  \l__compounds_anajson_a_str
+\str_new:N  \l__compounds_anajson_b_str
+\tl_new:N   \l__compounds_anajson_a_tl
+
+\cs_new_protected:Npn \__compounds_anajson_set_hash:n #1
+  { \str_set:Ne \l__compounds_anajson_hash_str { \str_mdfive_hash:n {#1} } }
+
+% =============================================================================
+% Callbacks from Lua (arguments are strings)
+% =============================================================================
+
+\cs_new_protected:Npn \compoundsAnalyticsJsonFileErr #1#2
+  {
+    \bool_gset_true:N \g__compounds_anajson_failed_bool
+    \msg_error:nnnnn { compounds } { analytics-json-error } {#1} { } {#2}
+  }
+\cs_new_protected:Npn \compoundsAnalyticsJsonErr #1#2#3#4
+  {
+    \bool_gset_true:N \g__compounds_anajson_failed_bool
+    \msg_error:nnnnn { compounds } { analytics-json-error } {#1}
+      { ,~line~#2,~column~#3 } {#4}
+  }
+% The checksum is computed by TeX, as on the other engines, so that both
+% read the file the same way
+\cs_new_protected:Npn \compoundsAnalyticsJsonBegin #1#2
+  {
+    \__compounds_anajson_set_hash:n {#1}
+    \seq_gclear_new:c { g__compounds_anajson_ \l__compounds_anajson_hash_str _seq }
+    \str_gset:cn { g__compounds_anajson_ \l__compounds_anajson_hash_str _state_str } { ok }
+    \prop_gput:Nne \g__compounds_anajson_mdfive_prop {#1} { \file_mdfive_hash:n {#1} }
+    \prop_gput:Nnn \g__compounds_anajson_compound_prop {#1} {#2}
+  }
+\cs_generate_variant:Nn \prop_gput:Nnn { Nne }
+\cs_new_protected:Npn \compoundsAnalyticsJsonPut #1#2
+  {
+    \seq_gput_right:cn { g__compounds_anajson_ \l__compounds_anajson_hash_str _seq }
+      { {#1} {#2} }
+  }
+
+% =============================================================================
+% Loading a file
+% =============================================================================
+
+% #1 = file name as a string; sets the state of the file once per run
+\cs_new_protected:Npn \__compounds_anajson_load:n #1
+  {
+    \__compounds_anajson_set_hash:n {#1}
+    \str_if_exist:cF { g__compounds_anajson_ \l__compounds_anajson_hash_str _state_str }
+      {
+        \str_new:c { g__compounds_anajson_ \l__compounds_anajson_hash_str _state_str }
+        \str_gset:cn { g__compounds_anajson_ \l__compounds_anajson_hash_str _state_str } { failed }
+        \sys_if_engine_luatex:TF
+          { \__compounds_anajson_load_lua:n {#1} }
+          { \__compounds_anajson_load_frozen:n {#1} }
+        \__compounds_anajson_set_hash:n {#1}
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_anajson_load_lua:n #1
+  {
+    \seq_gput_right:Nn \g__compounds_anajson_files_seq {#1}
+    \group_begin:
+      \ExplSyntaxOn
+      \lua_now:e
+        { require("compounds-analytics-json").load_file("\lua_escape:n {#1}") }
+    \group_end:
+  }
+
+% pdfLaTeX and XeLaTeX: the data of the file comes from the frozen file
+\cs_new_protected:Npn \__compounds_anajson_load_frozen:n #1
+  {
+    \__compounds_anajson_read_frozen:
+    \__compounds_anajson_set_hash:n {#1}
+    \seq_if_exist:cTF { g__compounds_anajson_fz_ \l__compounds_anajson_hash_str _seq }
+      {
+        \seq_gset_eq:cc
+          { g__compounds_anajson_ \l__compounds_anajson_hash_str _seq }
+          { g__compounds_anajson_fz_ \l__compounds_anajson_hash_str _seq }
+        \str_gset:cn { g__compounds_anajson_ \l__compounds_anajson_hash_str _state_str } { ok }
+        \prop_get:NnNF \g__compounds_anajson_fz_compound_prop {#1} \l__compounds_anajson_a_tl
+          { \tl_clear:N \l__compounds_anajson_a_tl }
+        \prop_gput:NnV \g__compounds_anajson_compound_prop {#1} \l__compounds_anajson_a_tl
+        \file_if_exist:nT {#1}
+          {
+            \prop_get:NnN \g__compounds_anajson_fz_mdfive_prop {#1} \l__compounds_anajson_a_tl
+            \str_set:Ne \l__compounds_anajson_b_str { \file_mdfive_hash:n {#1} }
+            \str_if_eq:VVF \l__compounds_anajson_a_tl \l__compounds_anajson_b_str
+              { \msg_warning:nnn { compounds } { analytics-json-stale } {#1} }
+          }
+      }
+      {
+        \msg_error:nnnV { compounds } { analytics-json-not-frozen } {#1}
+          \g__compounds_anajson_frozen_str
+      }
+  }
+\cs_generate_variant:Nn \prop_gput:Nnn { NnV }
+\cs_generate_variant:Nn \msg_error:nnnn { nnnV }
+
+% =============================================================================
+% Reading the frozen file (line by line, as strings)
+% =============================================================================
+% %% compounds-analytics-frozen 1
+% %% file <name> md5 <checksum>
+% %% compound <id>                      (only if the JSON file names one)
+% %% technique <technique>
+% <line>
+% %% end
+
+\ior_new:N \g__compounds_anajson_ior
+\str_new:N \l__compounds_anajson_line_str
+\str_new:N \l__compounds_anajson_cur_str      % current file name
+\str_new:N \l__compounds_anajson_tech_str     % technique of the next line
+\bool_new:N \l__compounds_anajson_in_file_bool
+\str_const:Ne \c__compounds_anajson_mark_str { \c_percent_str \c_percent_str \c_space_tl }
+
+% #1 = prefix such as "file ", #2 = code with the rest of the line as ##1
+\cs_new_protected:Npn \__compounds_anajson_if_prefix:nTF #1#2#3
+  {
+    \str_set:Ne \l__compounds_anajson_a_str { \c__compounds_anajson_mark_str \tl_to_str:n {#1} }
+    \str_if_eq:eeTF
+      { \str_range:Nnn \l__compounds_anajson_line_str { 1 } { \str_count:N \l__compounds_anajson_a_str } }
+      { \l__compounds_anajson_a_str }
+      {
+        \str_set:Ne \l__compounds_anajson_b_str
+          {
+            \str_range:Nnn \l__compounds_anajson_line_str
+              { \int_eval:n { \str_count:N \l__compounds_anajson_a_str + 1 } } { -1 }
+          }
+        #2
+      }
+      {#3}
+  }
+
+\cs_new_protected:Npn \__compounds_anajson_read_frozen:
+  {
+    \bool_if:NF \g__compounds_anajson_fz_read_bool
+      {
+        \bool_gset_true:N \g__compounds_anajson_fz_read_bool
+        \ior_open:NVT \g__compounds_anajson_ior \g__compounds_anajson_frozen_str
+          {
+            \bool_set_false:N \l__compounds_anajson_in_file_bool
+            \str_clear:N \l__compounds_anajson_tech_str
+            \ior_str_map_variable:NNn \g__compounds_anajson_ior
+              \l__compounds_anajson_line_str
+              { \__compounds_anajson_frozen_line: }
+            \ior_close:N \g__compounds_anajson_ior
+          }
+      }
+  }
+\cs_generate_variant:Nn \ior_open:NnT { NVT }
+
+\cs_new_protected:Npn \__compounds_anajson_frozen_line:
+  {
+    \str_if_empty:NTF \l__compounds_anajson_tech_str
+      {
+        \__compounds_anajson_if_prefix:nTF { file~ }
+          { \__compounds_anajson_frozen_file:V \l__compounds_anajson_b_str }
+          {
+            \bool_if:NT \l__compounds_anajson_in_file_bool
+              {
+                \__compounds_anajson_if_prefix:nTF { technique~ }
+                  {
+                    \str_set_eq:NN \l__compounds_anajson_tech_str
+                      \l__compounds_anajson_b_str
+                  }
+                  {
+                    \__compounds_anajson_if_prefix:nTF { compound~ }
+                      {
+                        \prop_gput:NVV \g__compounds_anajson_fz_compound_prop
+                          \l__compounds_anajson_cur_str \l__compounds_anajson_b_str
+                      }
+                      {
+                        \__compounds_anajson_if_prefix:nTF { end }
+                          { \bool_set_false:N \l__compounds_anajson_in_file_bool }
+                          { }
+                      }
+                  }
+              }
+          }
+      }
+      {
+        % the line after "%% technique <technique>"
+        \seq_gput_right:ce
+          { g__compounds_anajson_fz_ \str_mdfive_hash:V \l__compounds_anajson_cur_str _seq }
+          {
+            { \exp_not:V \l__compounds_anajson_tech_str }
+            { \exp_not:V \l__compounds_anajson_line_str }
+          }
+        \str_clear:N \l__compounds_anajson_tech_str
+      }
+  }
+\cs_generate_variant:Nn \prop_gput:Nnn { NVV }
+\cs_generate_variant:Nn \seq_gput_right:Nn { ce }
+
+% #1 = "<name> md5 <checksum>"; the checksum has 32 characters
+\cs_new_protected:Npn \__compounds_anajson_frozen_file:n #1
+  {
+    \str_set:Nn \l__compounds_anajson_a_str {#1}
+    \int_compare:nNnTF { \str_count:N \l__compounds_anajson_a_str } > { 37 }
+      {
+        \str_set:Ne \l__compounds_anajson_cur_str
+          { \str_range:Nnn \l__compounds_anajson_a_str { 1 } { -38 } }
+        \prop_gput:Nee \g__compounds_anajson_fz_mdfive_prop
+          { \l__compounds_anajson_cur_str }
+          { \str_range:Nnn \l__compounds_anajson_a_str { -32 } { -1 } }
+        \seq_gclear_new:c
+          { g__compounds_anajson_fz_ \str_mdfive_hash:V \l__compounds_anajson_cur_str _seq }
+        \bool_set_true:N \l__compounds_anajson_in_file_bool
+      }
+      { \bool_set_false:N \l__compounds_anajson_in_file_bool }
+  }
+\cs_generate_variant:Nn \__compounds_anajson_frozen_file:n { V }
+\cs_generate_variant:Nn \prop_gput:Nnn { Nee }
+
+% =============================================================================
+% \inputcharacterization
+% =============================================================================
+
+\NewDocumentCommand \inputcharacterization { m }
+  {
+    \compounds_analytics_if_inside:TF
+      {
+        \str_set:Ne \l__compounds_anajson_file_str { \tl_trim_spaces:e { \tl_to_str:n {#1} } }
+        \__compounds_anajson_load:V \l__compounds_anajson_file_str
+        \str_if_eq:veT
+          { g__compounds_anajson_ \l__compounds_anajson_hash_str _state_str } { ok }
+          { \__compounds_anajson_typeset: }
+      }
+      {
+        \msg_error:nnnn { compounds } { analytics-misplaced-command }
+          { inputcharacterization } { inside~the~characterization~environment }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_anajson_load:n { V }
+\cs_generate_variant:Nn \str_if_eq:nnT { veT }
+
+\cs_new_protected:Npn \__compounds_anajson_typeset:
+  {
+    % "compound" of the file against the ID of the environment
+    \prop_get:NVNT \g__compounds_anajson_compound_prop \l__compounds_anajson_file_str
+      \l__compounds_anajson_a_tl
+      {
+        \tl_if_empty:NF \l__compounds_anajson_a_tl
+          {
+            \str_set:Ne \l__compounds_anajson_a_str
+              { \tl_trim_spaces:e { \tl_to_str:V \l__compounds_anajson_a_tl } }
+            \str_set:Ne \l__compounds_anajson_b_str
+              { \tl_trim_spaces:e { \tl_to_str:V \l__compounds_ana_id_str } }
+            \str_if_eq:VVF \l__compounds_anajson_a_str \l__compounds_anajson_b_str
+              {
+                \msg_warning:nnVVV { compounds } { analytics-json-compound }
+                  \l__compounds_anajson_file_str \l__compounds_anajson_a_tl
+                  \l__compounds_ana_id_str
+              }
+          }
+      }
+    \seq_map_inline:cn { g__compounds_anajson_ \l__compounds_anajson_hash_str _seq }
+      { \__compounds_anajson_typeset_item:nn ##1 }
+  }
+\cs_new_protected:Npn \__compounds_anajson_typeset_item:nn #1#2
+  { \compounds_analytics_typeset_string:n {#2} }
+\cs_generate_variant:Nn \prop_get:NnNT { NVNT }
+\cs_generate_variant:Nn \msg_warning:nnnnn { nnVVV }
+
+% =============================================================================
+% Export (LuaLaTeX only)
+% =============================================================================
+
+\iow_new:N \g__compounds_anajson_iow
+
+\cs_new_protected:Npn \__compounds_anajson_export:
+  {
+    \bool_if:NTF \g__compounds_anajson_failed_bool
+      {
+        \msg_warning:nnV { compounds } { analytics-json-export-skipped }
+          \g__compounds_anajson_frozen_str
+      }
+      {
+        \seq_if_empty:NF \g__compounds_anajson_files_seq
+          {
+            \iow_open:NV \g__compounds_anajson_iow \g__compounds_anajson_frozen_str
+            \iow_now:Ne \g__compounds_anajson_iow
+              { \c__compounds_anajson_mark_str compounds-analytics-frozen ~ 1 }
+            \seq_map_function:NN \g__compounds_anajson_files_seq
+              \__compounds_anajson_export_file:n
+            \iow_close:N \g__compounds_anajson_iow
+          }
+      }
+  }
+\cs_generate_variant:Nn \iow_open:Nn { NV }
+
+\cs_new_protected:Npn \__compounds_anajson_export_file:n #1
+  {
+    \__compounds_anajson_set_hash:n {#1}
+    \iow_now:Ne \g__compounds_anajson_iow
+      {
+        \c__compounds_anajson_mark_str file ~ \tl_to_str:n {#1} ~ md5 ~
+        \prop_item:Nn \g__compounds_anajson_mdfive_prop {#1}
+      }
+    \prop_get:NnNT \g__compounds_anajson_compound_prop {#1} \l__compounds_anajson_a_tl
+      {
+        \tl_if_empty:NF \l__compounds_anajson_a_tl
+          {
+            \iow_now:Ne \g__compounds_anajson_iow
+              { \c__compounds_anajson_mark_str compound ~ \exp_not:V \l__compounds_anajson_a_tl }
+          }
+      }
+    \seq_map_inline:cn { g__compounds_anajson_ \l__compounds_anajson_hash_str _seq }
+      { \__compounds_anajson_export_item:nn ##1 }
+    \iow_now:Ne \g__compounds_anajson_iow { \c__compounds_anajson_mark_str end }
+  }
+\cs_new_protected:Npn \__compounds_anajson_export_item:nn #1#2
+  {
+    \iow_now:Ne \g__compounds_anajson_iow
+      { \c__compounds_anajson_mark_str technique ~ \exp_not:n {#1} }
+    \iow_now:Nn \g__compounds_anajson_iow {#2}
+  }
+
+\sys_if_engine_luatex:T
+  {
+    \AddToHook { enddocument / afteraux } [ compounds/analytics-json ]
+      { \__compounds_anajson_export: }
+  }
+
+\endinput
