@@ -1,5 +1,5 @@
 % compounds-analytics-json.def — Opt-in JSON import for the analytics module
-\ProvidesExplFile{compounds-analytics-json.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-analytics-json.def}{2026-12-31}{0.3.0}
   {JSON import of characterization data for compounds}
 
 % Under LuaLaTeX, \inputcharacterization{<file>} reads a JSON file through

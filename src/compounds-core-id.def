@@ -1,5 +1,5 @@
 % compounds-core-id.def — Hybrid path/KV parser, canonical identity & O(1) store
-\ProvidesExplFile{compounds-core-id.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-core-id.def}{2026-12-31}{0.3.0}
   {Hybrid path/KV parser and canonical identity for compounds}
 
 % -----------------------------------------------------------------------------

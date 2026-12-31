@@ -480,7 +480,7 @@ End of Document Hooks:
 
 ## Future Improvements
 
-*   **v2 Analytical Characterization Module (`analytics`):** Structured formatting for 1D/2D NMR, IR, MS/HRMS, elemental analysis, melting/boiling points, `R_f`, and optical rotation.
+*   **v2 Analytical Characterization Module (`analytics`):** Structured formatting for 1D NMR, IR, MS/HRMS, elemental analysis, melting/boiling points, `R_f`, and optical rotation. Specified in [analytics.md](./analytics.md); 2D NMR is left for later.
 *   **v2 IUPAC Typographic Preprocessor (`iupac`):** Automated locant/stereodescriptor italicization, hyphenation hints for narrow two-column journal layouts, prefix-stripped sorting, and automated sentence-initial capitalization without manual `name-cap` entries.
 *   **v2 Lua `.bib` Fast-Path:** Optional `LuaLaTeX` acceleration for `loader-bib` if cross-engine `l3build` profiling demonstrates a bottleneck in non-regex `expl3` `.bib` scanning, gated behind a byte-identical parity test suite.
 

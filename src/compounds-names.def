@@ -1,5 +1,5 @@
 % compounds-names.def — Opt-in localized inline naming module (zero siunitx dependency)
-\ProvidesExplFile{compounds-names.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-names.def}{2026-12-31}{0.3.0}
   {Localized inline compound naming module for compounds}
 
 \__compounds_load_module_file:n { registry }

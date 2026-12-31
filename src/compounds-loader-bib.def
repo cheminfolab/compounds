@@ -1,5 +1,5 @@
 % compounds-loader-bib.def — Cross-engine non-regex expl3 .bib loader
-\ProvidesExplFile{compounds-loader-bib.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-loader-bib.def}{2026-12-31}{0.3.0}
   {Cross-engine non-regex expl3 .bib loader for compounds}
 
 \__compounds_load_module_file:n { registry }

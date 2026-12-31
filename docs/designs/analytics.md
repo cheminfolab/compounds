@@ -757,7 +757,7 @@ New interfaces between modules:
 
 #### 13b. `build.lua` (Modify)
 
-*   **Changes:** Add `docfiles = {"compounds-mnova.qs"}`.
+*   **Changes:** Add `docfiles = {"compounds-mnova.qs"}`, so that `l3build ctan` puts the script next to the manual in the CTAN and TDS archives.
 
 #### 15. `docs/ctan/compounds.tex` (Modify)
 
@@ -774,7 +774,7 @@ New interfaces between modules:
 
 #### 18. Version numbers in `src/*.sty`, `src/*.def`, `README.md` and `docs/ctan/compounds.tex` (Modify)
 
-*   **Changes:** Set version 0.3.0 and the release date. `l3build tag` updates only `compounds.sty` and the manual, so the other files are changed by hand.
+*   **Changes:** Run `l3build tag 0.3.0`. Its `tagfiles` (`build.lua`) cover every `.sty` and `.def` file, the manual and `README.md`, and the release job in `ci.yml` checks the same stamps. The Lua files and the MestReNova script carry no version.
 
 **Checkpoint:** All checks in the Verification Plan pass.
 

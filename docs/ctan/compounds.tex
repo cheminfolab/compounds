@@ -16,10 +16,10 @@
 
 \title{%
   The \texttt{compounds} Package\\
-  \large Composable Chemical Compound Numbering, Metadata, Quantities, and Overviews
+  \large Composable Chemical Compound Numbering, Metadata, Quantities, Overviews, and Characterization Data
 }
 \author{compounds package authors}
-\date{2026-12-31 \quad v0.2.0}
+\date{2026-12-31 \quad v0.3.0}
 
 \begin{document}
 \maketitle
@@ -27,7 +27,7 @@
 
 \section{Overview}
 
-\texttt{compounds} is a modular \LaTeX3 (\texttt{expl3}) package for chemical compound numbering, cross-referencing, multilingual metadata, inline reagent quantities, and hierarchical compound overviews.
+\texttt{compounds} is a modular \LaTeX3 (\texttt{expl3}) package for chemical compound numbering, cross-referencing, multilingual metadata, inline reagent quantities, hierarchical compound overviews, and characterization data.
 It supports \texttt{pdfLaTeX}, \texttt{XeLaTeX}, and \texttt{LuaLaTeX} on \LaTeX2e{} \texttt{2023-11-01} or newer (TeX Live 2024+).
 
 Core numbering (\texttt{compounds.sty}) is always loaded and has zero external package dependencies.
@@ -47,6 +47,8 @@ Module & Purpose & Extra Dependencies \\
 \texttt{overview-list} & Hierarchical tree aggregator \& list/KOMA overview & None \\
 \texttt{overview-tabularray} & \texttt{longtblr} overview with multi-column fallback & \texttt{tabularray} 2024A+ \\
 \texttt{acronyms-acro} & Lazy database acronym bridge to \texttt{acro} v3 & \texttt{acro} v3 \\
+\texttt{analytics} & Characterization data (Section~\ref{sec:analytics}) & \texttt{siunitx} v3 \\
+\texttt{analytics-json} & Characterization data from JSON files & \texttt{LuaLaTeX} (JSON) \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -381,6 +383,341 @@ Unused database keys never collide with manual \verb|\DeclareAcronym| declaratio
 For \texttt{tabularray} tables containing \verb|\ac| or \verb|\cname[style=acronym]|, load \texttt{\textbackslash UseTblrLibrary\{\allowbreak varwidth\}} with \texttt{measure=vstore} (or fixed-width \texttt{X} columns, or \texttt{\textbackslash UseTblrLibrary\{\allowbreak hook\}} with \texttt{before-measure}) so \texttt{tabularray} marks its trial pass.
   \item \textbf{Bilingual abstracts, shorthands, and accessibility:} First-use tracking is global across languages; insert \verb|\acresetall| between separate German and English abstracts if you want first-use expansions in both.
 Note that \verb|\acuseall| affects only already-materialized entries; avoid active \texttt{babel} shorthands inside database \texttt{name}/\texttt{acronym} fields (use standard \LaTeX{} accents/macros); \texttt{accsupp} \texttt{list-acc} maps to the plain localized long form without the parenthesized foreign gloss; and inside \verb|\MakeUppercase| running headers, prefer \verb|\ac|/\verb|\acs| or \verb|\cname[style=acronym]| over manually uppercased arguments.
+\end{itemize}
+
+\section{Characterization Data (\texttt{analytics} and \texttt{analytics-json})}
+\label{sec:analytics}
+
+The \texttt{analytics} module prints the analytical data of a compound, such as NMR signals, IR bands, mass spectra, elemental analysis and melting points.
+The data is entered once and printed either as an aligned block for a thesis or as a run-in paragraph in the style of ACS, RSC or Wiley journals; changing one option switches between them.
+The module works on all three engines and loads \texttt{siunitx}, which must be v3 or newer.
+The \texttt{analytics-json} module reads the same data from JSON files under \texttt{LuaLaTeX} (Section~\ref{sec:analytics-json}).
+
+\begin{lstlisting}[language={[LaTeX]TeX}]
+\usepackage[loader-bib,names,analytics]{compounds}
+\cmpdsetup{analytics/template = acs}
+...
+\begin{characterization}{ketone}
+  \data{appearance, formula, mp}
+  \technique[nucleus=1H, freq=400, solvent=CDCl3]{nmr}{
+    \peak[m=d, J=8.2, int=2, assign=Ar-H]{7.42}
+    \peak[m=m, int=4]{7.31--7.20}
+  }
+  \technique[method=ATR]{ir}{1715 (s), 1602}
+  \technique{hrms}{method=ESI, ion={[M+H]+}, formula=C17H13O4,
+    calcd=289.0597, found=289.0601}
+\end{characterization}
+\end{lstlisting}
+
+\subsection{The Environment}
+
+\verb|\begin{characterization}[<opts>]{<id>}| prints the data of one compound.
+Its body is typeset as \TeX{} reads it: techniques print in source order, free text is allowed between them, and \verb|\input{<file>}| works inside the body.
+The ID may contain slot roles and annotations (\verb|cat.b+BArF4@rac|).
+An empty ID \verb|{}| prints data without a database entry and without a number.
+
+\begin{itemize}
+  \item \texttt{template=<name>}: the template for this compound (Section~\ref{sec:analytics-templates}).
+  \item \texttt{heading=number|none}: with \texttt{number} (the default), the block starts with the compound number; with \texttt{none}, nothing is printed before the data.
+  \item \texttt{lang=<tag>}: the language of labels and decimal markers, such as \texttt{de}.
+  \item \texttt{siunitx=\{<opts>\}}: \texttt{siunitx} options for this compound.
+\end{itemize}
+
+\textbf{The environment never assigns a number.}
+It prints the number like \verb|\cnr[ref-only]{<id>}|, with a link, but without recording an occurrence, so it never changes the numbering of the document.
+A compound that has no number prints \texttt{??}, and a warning at the end of the run names two fixes:
+\begin{enumerate}
+  \item Set \texttt{heading=none} and write your own heading with \verb|\cnr{<id>}| above the block.
+The compound is then numbered in document order and gets an overview entry and a link target.
+This is usually the right fix for Supporting Information.
+  \item Write \verb|\cnrinit{<id>}| in the document body directly before the environment.
+The compound gets a number there, but no link target, and appears in the overview only with \texttt{include-unprinted}.
+\end{enumerate}
+Do not use \verb|\cnrinit| in the preamble for this: it gives the compound the first number and shifts all others.
+The warning disappears once the number exists, also when the \verb|\cnr| was added in the same run.
+\verb|\cnr|, \verb|\cmpd| and \verb|\ac| typed in the body work as everywhere else.
+
+\subsection{Techniques}
+
+\verb|\technique[<opts>]{<name>}{<data>}| prints one technique.
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{8.4cm}@{}}
+\toprule
+Name & Options & Data \\
+\midrule
+\texttt{nmr} & \texttt{nucleus} (required), \texttt{freq}, \texttt{solvent}, \texttt{temperature} & \verb|\peak| commands only (Section~\ref{sec:analytics-nmr}) \\
+\texttt{ir} & \texttt{method} & wavenumbers, each with an optional remark: \texttt{1715 (s), 1602} \\
+\texttt{ms} & \texttt{method} & $m/z$ values, each with an optional remark: \texttt{156 (100), 141 (35)} \\
+\texttt{hrms} & & keys \texttt{method}, \texttt{ion}, \texttt{formula}, \texttt{calcd}, \texttt{found} \\
+\texttt{ea} & & keys \texttt{formula}, \texttt{calcd}, \texttt{found}: \texttt{calcd=\{C=65.2, H=4.3\}} \\
+\texttt{mp}, \texttt{bp} & \texttt{dec}, \texttt{pressure} & a value, a range or a bound: \texttt{142-{}-144}, \texttt{> 300} \\
+\texttt{rf} & \texttt{eluent} & a number \\
+\texttt{rotation} & \texttt{temperature}, \texttt{wavelength}, \texttt{conc}, \texttt{solvent} & a number with sign \\
+\texttt{uvvis} & \texttt{solvent} & wavelengths, each with an optional $\varepsilon$: \texttt{254 (12000), 310} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{8.3cm}>{\raggedright\arraybackslash}p{7.0cm}@{}}
+\toprule
+Input & Output (English) \\
+\midrule
+\verb|\technique[method=ATR]{ir}{1715 (s), 1602}| & IR (ATR): $\tilde{\nu}$ = 1715 (s), 1602\,cm$^{-1}$ \\
+\verb|\technique[method=EI]{ms}{156 (100), 141 (35)}| & MS (EI): $m/z$ = 156 (100), 141 (35) \\
+\verb|\technique{hrms}{method=ESI, ion={[M+H]+},| \verb|  formula=C17H13O4, calcd=289.0597,| \verb|  found=289.0601}| & HRMS (ESI): $m/z$ [M+H]$^{+}$ calcd for C$_{17}$H$_{13}$O$_{4}$ 289.0597, found 289.0601 \\
+\verb|\technique{ea}{formula=C17H12O4,| \verb|  calcd={C=72.85, H=4.32},| \verb|  found={C=72.61, H=4.40}}| & Anal.: calcd for C$_{17}$H$_{12}$O$_{4}$: C 72.85, H 4.32; found: C 72.61, H 4.40 \\
+\verb|\technique[dec]{mp}{142--144}| & mp: 142--144\,\textdegree C (dec.) \\
+\verb|\technique[pressure=12 mbar]{bp}{85}| & bp: 85\,\textdegree C (12 mbar) \\
+\verb|\technique[eluent={hexane/EtOAc 4:1}]{rf}{0.35}| & $R_\mathrm{f}$ = 0.35 (hexane/EtOAc 4:1) \\
+\verb|\technique[temperature=20, wavelength=D,| \verb|  conc=1.00, solvent=MeOH]{rotation}{12.3}| & $[\alpha]_\mathrm{D}^{20}$ = +12.3 ($c$ 1.00, MeOH) \\
+\verb|\technique[solvent=MeCN]{uvvis}{254 (12000), 310}| & UV-Vis (MeCN): $\lambda_\mathrm{max}$ ($\varepsilon$) = 254 (12\,000), 310\,nm \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Remarks} follow a value in parentheses. A remark that contains a comma is braced: \verb|1715 ({s, br}), 1602|.
+A value with a decimal comma is braced too: \verb|{8,2}|.
+  \item \textbf{Ions} print as given, except that a final \texttt{+} or \texttt{-}, optionally after a number (\texttt{2+}), is set as a superscript.
+  \item \textbf{Calculated masses} are never filled in. The database field \texttt{exact-mass} is the mass of the neutral molecule and is never used as the mass of an ion; a missing \texttt{calcd} gives a warning.
+  \item \textbf{Formulas} (\texttt{hrms}, \texttt{ea}, \verb|\data{formula}| and solvents from the database) use \texttt{names/formula-cmd} if the \texttt{names} module is loaded and the key is set, and otherwise print as given. The examples assume \verb|names/formula-cmd=\ch|.
+  \item Options in parentheses after the label, such as \texttt{method}, are left out with their parentheses if not given.
+\end{itemize}
+
+\textbf{Labels} exist in English, German and French; other languages use English.
+\texttt{lang} on the environment or \texttt{analytics/lang} overrides the document language for the module's own output (labels, decimal markers, \texttt{appearance}, \texttt{iupac}).
+In German, for example, \texttt{nmr} prints as $^{1}$H-NMR, \texttt{mp} as Schmp.\ and \texttt{ea} as Elementaranalyse; in French as RMN $^{1}$H, F and Anal.\ \'el\'em.
+Input works when French \texttt{babel} makes \texttt{;} and \texttt{:} active.
+
+\textbf{Shortcuts} such as \verb|\NMR| and \verb|\HRMS| exist only on request and only inside the environment:
+\verb|\cmpdsetup{analytics/shortcuts={nmr, hrms}}| (preamble only).
+The shortcut names are \verb|\NMR|, \verb|\IR|, \verb|\MS|, \verb|\HRMS|, \verb|\EA|, \verb|\MP|, \verb|\BP|, \verb|\Rf|, \verb|\OptRot| and \verb|\UV|; each takes \verb|[<opts>]{<data>}|.
+Outside the environment, definitions by the author or another package are unchanged.
+
+\textbf{User techniques} are declared in the preamble:
+\begin{lstlisting}[language={[LaTeX]TeX}]
+\NewDocumentCommand\xrdformat{m m}{2$\theta$ = #2 (#1)}
+\DeclareCompoundTechnique{xrd}{
+  label = XRD, label-de = R\"ontgen, label-fr = DRX,
+  shortcut = \XRD,
+  format = \xrdformat,
+}
+\end{lstlisting}
+\texttt{format} is a command with two arguments: the options as written and the data.
+Without \texttt{format}, the data prints as given.
+Like the built-in shortcuts, \texttt{shortcut} takes effect only if the technique is listed in \texttt{analytics/shortcuts}.
+Built-in techniques cannot be redefined.
+
+\subsection{NMR Signals}
+\label{sec:analytics-nmr}
+
+\verb|\peak[<keys>]{<shift>}| stores one signal; the shift is a number or a range \verb|7.31--7.20|.
+At the end of the \texttt{nmr} data, the template prints all signals.
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{6.6cm}>{\raggedright\arraybackslash}p{5.7cm}@{}}
+\toprule
+Key & Meaning & Warning if missing \\
+\midrule
+\texttt{m} & multiplicity as printed: \texttt{d}, \texttt{dd}, \texttt{br s} & for $^{1}$H \\
+\texttt{J} & coupling constants in Hz & if \texttt{m} consists of the letters \texttt{d}, \texttt{t}, \texttt{q} \\
+\texttt{int} & number of nuclei & for $^{1}$H \\
+\texttt{assign} & assignment, any \LaTeX{} text & never \\
+\texttt{note} & free text at the end of the signal & never \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{itemize}
+  \item \textbf{Couplings to named nuclei:} \verb|J={8.2, \J[2;C,F]{14.2}}| prints the second value as $^{2}J_\mathrm{C,F}$ = 14.2\,Hz.
+The number of bonds may be empty (\verb|\J[;C,F]{14.2}|), and nuclei may carry a mass number (\verb|\J[1;13C,19F]{248.1}|).
+A single such coupling needs no braces: \verb|J=\J[2;C,F]{14.2}|; a list of several values does.
+  \item \textbf{Empty values} such as \verb|int={}| count as missing.
+Missing values give one warning per signal; \verb|\cmpdsetup{analytics/check=false}| turns these warnings off.
+  \item \textbf{Only \texttt{\textbackslash peak}} may appear in the \texttt{nmr} data, apart from spaces and blank lines.
+Other text is an error that shows the text, and the rest of the spectrum is skipped.
+Put a whole \verb|\technique| in a separate file if you want to \verb|\input| it.
+  \item Without \texttt{nucleus}, the spectrum is not printed, and an error names the compound.
+\end{itemize}
+
+\subsection{Templates}
+\label{sec:analytics-templates}
+
+\verb|\cmpdsetup{analytics/template=<name>}| selects the template for the document; the built-in templates are \texttt{thesis} (the default), \texttt{acs}, \texttt{wiley} and \texttt{rsc}.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{11.6cm}@{}}
+\toprule
+Template & $^{1}$H NMR output \\
+\midrule
+\texttt{thesis} & label column: $^{1}$H NMR; text: (400\,MHz, CDCl$_3$) $\delta$ 7.42 (d, $J$ = 8.2\,Hz, 2H, Ar-H) \\
+\texttt{acs} & $^{1}$H NMR (400\,MHz, CDCl$_3$) $\delta$ 7.42 (d, $J$ = 8.2\,Hz, 2H, Ar-H) \\
+\texttt{wiley} & $^{1}$H NMR (400\,MHz, CDCl$_3$) $\delta$ = 7.42 (d, $J$=8.2\,Hz, 2H, Ar-H) \\
+\texttt{rsc} & $\delta_\mathrm{H}$ (400\,MHz, CDCl$_3$) 7.42 (2~H, d, $J$ 8.2, Ar-H) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\texttt{thesis} uses block layout: each technique is a paragraph with its label in a column on the left, and free text may stand before the first technique.
+The other templates use run-in layout: the techniques form one paragraph, each followed by a full stop, as long as the source has no blank line between them.
+Both layouts break across pages, also in two-column documents.
+The order of values and the headers follow the JACS, Angewandte and RSC reporters bundled with MestReNova 17.0.1; \texttt{wiley} adds the unit Hz, which the Angewandte reporter leaves out.
+Check the result against the current guidelines of your journal, and adjust the template if needed.
+
+\verb|\DeclareCompoundCharacterizationTemplate{<name>}{<keys>}| (preamble only) declares a template; \texttt{inherit=<name>} starts from an existing one.
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{10.9cm}@{}}
+\toprule
+Key & Meaning \\
+\midrule
+\texttt{layout} & \texttt{block} or \texttt{run-in} \\
+\texttt{label-width}, \texttt{label-format} & width and font of the label column (block layout; \texttt{thesis}: \texttt{7em}, \verb|\normalfont|) \\
+\texttt{heading-format} & the compound number, with the placeholder \texttt{\{number\}}; \texttt{thesis}: \verb|\textbf{{number}}\par|, others: \verb|\textbf{{number}}:~| \\
+\texttt{technique-end} & text after each technique and after \verb|\data| (\texttt{.} in run-in templates) \\
+\texttt{nmr-header} & start of an NMR spectrum, with \texttt{\{label\}} (such as $^{1}$H NMR), \texttt{\{conditions\}} and \texttt{\{element\}} (such as H); \texttt{acs}: \verb|{label} ({conditions}) $\delta$| \\
+\texttt{peak-order} & list of \texttt{m}, \texttt{J}, \texttt{int}, \texttt{assign}; \texttt{rsc}: \texttt{int, m, J, assign} \\
+\texttt{peak-sep}, \texttt{value-sep} & text between two signals, and between two values of a signal (\verb|,~|) \\
+\texttt{j-format} & one group of couplings, with \texttt{\{symbol\}}, \texttt{\{values\}} and \texttt{\{unit\}}; \texttt{acs}: \verb|{symbol} = {values}\,{unit}|, \texttt{rsc}: \verb|{symbol} {values}| \\
+\texttt{int-format} & number of nuclei, with \texttt{\{n\}} and \texttt{\{element\}}; \texttt{rsc}: \verb|{n}~{element}| \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\texttt{\{conditions\}} lists the frequency (MHz), the solvent and the temperature (K) that are given, separated by commas; if none is given, it is left out together with the parentheses directly around it.
+Missing signal values are left out with their separators.
+\texttt{\{symbol\}} is $J$ for the plain couplings; each coupling to named nuclei forms its own group.
+
+\begin{lstlisting}[language={[LaTeX]TeX}]
+\DeclareCompoundCharacterizationTemplate{mythesis}{
+  inherit     = thesis,
+  label-width = 9em,
+  j-format    = {{symbol}~=~{values}~{unit}},
+}
+\end{lstlisting}
+
+\subsection{Database Properties and Solvents}
+
+\verb|\data{<list>}| prints stored properties in the order given, with localized labels.
+Allowed names are \texttt{appearance}, \texttt{formula}, \texttt{mw}, \texttt{exact-mass}, \texttt{mp}, \texttt{bp}, \texttt{cas} and \texttt{iupac} (Section~\ref{sec:fields}).
+\verb|\data{mp=142--144}| prints the given value instead of the stored one; the stored \texttt{mp-dec} and \texttt{mp-pressure} are then ignored, because they belong to the stored value (likewise for \texttt{bp}).
+A property that the database lacks gives a warning; with an empty ID, every property needs a value.
+Properties that are not listed are not printed, so adding a field to the database never changes the output.
+A property printed by \verb|\data| and by a technique prints twice.
+
+A \texttt{solvent} value that is a compound ID in the database prints its \texttt{formula}, else its \texttt{acronym}, else its name, and gets no number.
+Otherwise, these deuterated solvents print with subscripts without any setup:
+\texttt{CDCl3}, \texttt{DMSO-d6}, \texttt{C6D6}, \texttt{CD2Cl2}, \texttt{MeOD} (CD$_3$OD), \texttt{THF-d8}, \texttt{acetone-d6}, \texttt{toluene-d8}, \texttt{CD3CN} and \texttt{D2O}.
+Any other text prints as given.
+A database entry takes precedence over this table: an entry \texttt{CDCl3} prints its \texttt{formula} with subscripts only if \texttt{names/formula-cmd} is set.
+
+\subsection{Numbers, Units and Options}
+
+\texttt{siunitx} prints all numbers, with the decimal marker of the document language; trailing zeros are kept.
+A value is a number, a range \verb|<number>--<number>| or a bound \verb|>|/\verb|<| followed by a number; any other text, such as a stored \texttt{mp} of \texttt{ca.~142}, prints as given, without unit.
+The units are fixed: MHz for \texttt{freq}, Hz for \texttt{J}, K for the NMR temperature and \textdegree C for the rotation temperature, cm$^{-1}$ for IR, \textdegree C for \texttt{mp} and \texttt{bp}, nm for UV-Vis and g\,mol$^{-1}$ for \texttt{mw}; \texttt{conc} is in g per 100\,mL and \texttt{pressure} prints as written.
+The unit of \texttt{J} is formatted once per spectrum and placed at \texttt{\{unit\}} of \texttt{j-format}, so \texttt{siunitx} unit options affect it only if they are set before the spectrum.
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{9.5cm}@{}}
+\toprule
+Key for \verb|\cmpdsetup| & Meaning \\
+\midrule
+\texttt{analytics/template} & template name; default \texttt{thesis} \\
+\texttt{analytics/heading} & \texttt{number} (default) or \texttt{none} \\
+\texttt{analytics/shortcuts} & techniques whose shortcuts are defined; preamble only; default empty \\
+\texttt{analytics/lang} & language of the module's output; default: the document language \\
+\texttt{analytics/siunitx} & \texttt{siunitx} options for all environments, applied before the \texttt{siunitx} option of the environment \\
+\texttt{analytics/check} & \texttt{false} turns off the warnings for missing signal values; default \texttt{true} \\
+\texttt{analytics-json/frozen-file} & file name of the frozen data (Section~\ref{sec:analytics-json}); preamble only \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{JSON Import (\texttt{analytics-json})}
+\label{sec:analytics-json}
+
+\verb|\inputcharacterization{<file>}| inside the environment prints the techniques of a JSON file in file order.
+The module loads \texttt{analytics}.
+For the same data, JSON input and typed commands give identical output.
+
+\begin{lstlisting}
+{
+  "compounds-analytics": 1,
+  "compound": "ketone",
+  "techniques": [
+    { "technique": "nmr", "nucleus": "1H", "freq": "400", "solvent": "CDCl3",
+      "peaks": [
+        { "shift": "7.42", "m": "d", "J": ["8.2"], "int": "2", "assign": "Ar-H" },
+        { "shift": ["7.31", "7.20"], "m": "m", "int": "4" }
+      ] },
+    { "technique": "nmr", "nucleus": "13C", "freq": "101", "solvent": "CDCl3",
+      "peaks": [
+        { "shift": "162.3", "m": "d",
+          "J": [ { "value": "248.1", "bonds": "1", "nuclei": ["C", "F"] } ] }
+      ] }
+  ]
+}
+\end{lstlisting}
+
+\begin{itemize}
+  \item \texttt{"compounds-analytics"} is the format version.
+Version~1 covers 1D NMR only: \texttt{technique} must be \texttt{nmr}.
+  \item \textbf{Fields} (required ones marked *): \texttt{technique}*, \texttt{nucleus}*, \texttt{solvent}, \texttt{freq}, \texttt{temperature} and \texttt{peaks}*; per signal \texttt{shift}* (a number or a list of two), \texttt{m}, \texttt{int}, \texttt{assign}, \texttt{note} and \texttt{J}, a list of numbers or of couplings with \texttt{value}*, \texttt{bonds} and \texttt{nuclei} (a list of two texts).
+  \item \textbf{Numbers are strings,} such as \texttt{"8.20"}: a bare JSON number is an error, because many programs drop trailing zeros.
+  \item \textbf{Text is \LaTeX{} source,} as if typed in the document; unbalanced braces, an unescaped \texttt{\%} and a final backslash are errors.
+Treat JSON files from other people like \texttt{.tex} files.
+  \item \textbf{Errors} name the file, line and column (counted in characters), and nothing from a broken file is printed.
+Unknown fields, missing required fields, wrong types and a higher format version are errors.
+  \item \texttt{compound} is optional; if it differs from the ID of the environment, a warning names both.
+\end{itemize}
+
+\textbf{Submitting to a journal that uses pdfLaTeX.}
+JSON files are read only under \texttt{LuaLaTeX}.
+At the end of each \texttt{LuaLaTeX} run, the module writes the translated data of every JSON file read in that run, with its MD5 checksum, to \texttt{<jobname>.compounds-analytics.tex}.
+On \texttt{pdfLaTeX} and \texttt{XeLaTeX}, \verb|\inputcharacterization| reads this frozen file instead, so the source needs no change: send it together with the frozen file, without the JSON files.
+\begin{itemize}
+  \item If the JSON file is present but has changed since it was frozen, a warning says so; run \texttt{LuaLaTeX} again.
+  \item A file that is not in the frozen file is an error that asks for a \texttt{LuaLaTeX} run.
+  \item If an import failed in a \texttt{LuaLaTeX} run, the frozen file is not rewritten, and a warning says so.
+  \item Only \texttt{LuaLaTeX} writes the frozen file, so a journal's run never overwrites it.
+To use another name, for example if the journal renames the main file, set \texttt{analytics-json/frozen-file} with \verb|\cmpdsetup| in the preamble; the value is expanded, so \verb|\jobname| may be used.
+\end{itemize}
+The Lua code opens files only through \TeX's file search and its access checks, writes no files and needs no \texttt{--shell-escape}.
+
+\subsection{Export from MestReNova}
+
+\texttt{compounds-mnova.qs}, which is part of this package, adds a multiplet reporter called ``LaTeX (compounds)'' to MestReNova~17.
+Older versions are not supported.
+To install it, copy the file into one of the script folders listed in the MestReNova preferences under \emph{Scripting}, and restart MestReNova.
+\begin{itemize}
+  \item \textbf{Text:} choose ``LaTeX (compounds)'' in the multiplet report dialog.
+The report is one \verb|\technique| line per spectrum, which you can paste into the environment on any engine.
+Pasted text is a copy: it does not follow later changes to the spectrum.
+  \item \textbf{Files:} the script functions \texttt{compoundsSaveTex()} and \texttt{compoundsSaveJson()}, run from the \emph{Scripts} menu or a toolbar button, ask for a file name and save the active spectrum as a \texttt{.tex} file for \verb|\input| or as a JSON file for \verb|\inputcharacterization|.
+Save the file again after the spectrum changes.
+\end{itemize}
+The script rounds shifts of $^{1}$H to two decimals and those of other nuclei and all couplings to one decimal, and writes the solvent name that MestReNova reports.
+It writes the number of nuclei only for $^{1}$H and $^{19}$F, as the reporters bundled with MestReNova do.
+A coupling to a nucleus of another element is written as \verb|\J[;C,F]{...}|; the number of bonds is left empty, because MestReNova does not report it.
+If a value cannot be read, the script shows a message that names the signal.
+
+\subsection{Limitations}
+\begin{itemize}
+  \item No value is calculated from the formula: no molecular weights, ion masses or elemental analysis percentages. \texttt{exact-mass} is the mass of the neutral molecule and is never used for ions.
+  \item 2D NMR and crystal structure tables are not supported.
+  \item Signals typed as running text, such as \texttt{7.42 (d, J = 8.2 Hz, 2H)}, are not parsed.
+  \item Labels exist only in English, German and French.
+  \item JSON files are read only under \texttt{LuaLaTeX}, and format version~1 holds only 1D NMR.
+  \item Pasted text from MestReNova does not follow later changes to the spectrum.
 \end{itemize}
 
 \section{Migration Notes (\texttt{chemnum} / \texttt{chemmacros})}

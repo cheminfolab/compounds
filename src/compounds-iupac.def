@@ -1,5 +1,5 @@
 % compounds-iupac.def — Opt-in IUPAC typographic processor (standalone-capable)
-\ProvidesExplFile{compounds-iupac.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-iupac.def}{2026-12-31}{0.3.0}
   {Opt-in IUPAC name formatter for compounds}
 
 % One scan of a name produces four synchronized artifacts:

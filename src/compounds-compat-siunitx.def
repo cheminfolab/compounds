@@ -1,5 +1,5 @@
 % compounds-compat-siunitx.def — Shared siunitx v3 setup for quantities and analytics
-\ProvidesExplFile{compounds-compat-siunitx.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-compat-siunitx.def}{2026-12-31}{0.3.0}
   {Shared siunitx v3 setup for compounds}
 
 \__compounds_load_module_file:n { compat-babel }

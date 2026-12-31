@@ -10,6 +10,8 @@ unpackfiles   = {}
 sourcefiles   = {"*.sty", "*.def", "*.lua"}
 installfiles  = {"*.sty", "*.def", "*.lua"}
 typesetfiles  = {"compounds.tex"}
+-- The MestReNova script ships next to the manual (docs/ctan).
+docfiles      = {"compounds-mnova.qs"}
 textfiles     = {"README.md"}
 ctanreadme    = "README.md"
 

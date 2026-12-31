@@ -1,5 +1,5 @@
 % compounds-analytics.def — Opt-in characterization data module
-\ProvidesExplFile{compounds-analytics.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-analytics.def}{2026-12-31}{0.3.0}
   {Characterization data module for compounds}
 
 \__compounds_load_module_file:n { registry }

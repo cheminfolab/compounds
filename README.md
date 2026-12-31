@@ -1,8 +1,8 @@
 # `compounds`
 
-Composable LaTeX3 (`expl3`) package for chemical compound numbering, cross-referencing, multilingual metadata, inline reagent quantities, and hierarchical compound overviews.
+Composable LaTeX3 (`expl3`) package for chemical compound numbering, cross-referencing, multilingual metadata, inline reagent quantities, hierarchical compound overviews, and characterization data (NMR, IR, MS, …).
 
-**Version:** `0.2.0` (`2026-12-31`)
+**Version:** `0.3.0` (`2026-12-31`)
 **Engines:** `pdfLaTeX`, `XeLaTeX`, `LuaLaTeX`
 **Baseline:** LaTeX2e `2023-11-01`+ (TeX Live 2024+)
 
@@ -24,6 +24,8 @@ Composable LaTeX3 (`expl3`) package for chemical compound numbering, cross-refer
 | `overview-list` | Hierarchical tree aggregator with bottom-up phantom-parent pruning & KOMA-Script/list renderer | Core |
 | `overview-tabularray` | `longtblr` overview table with automatic `twocolumn`/`multicol`/`revtex4-2` fallback | `tabularray` `2024A`+ |
 | `acronyms-acro` | Lazy $O(K)$ bilingual database acronym bridge to `acro` v3 (`\printacronyms` + `\cname[style=acronym]`) | `acro` v3 |
+| `analytics` | `characterization` environment for NMR, IR, MS/HRMS, elemental analysis, mp/bp, R<sub>f</sub>, optical rotation and UV-Vis, printed as a thesis block or in ACS, RSC or Wiley style | `siunitx` v3 |
+| `analytics-json` | `\inputcharacterization{<file>.json}`: NMR data from JSON (for example from the bundled MestReNova script), frozen into `<jobname>.compounds-analytics.tex` for pdfLaTeX and XeLaTeX | `LuaLaTeX` to read JSON |
 
 ## Minimal Example
 
@@ -70,6 +72,28 @@ With the `iupac` module, names can be stored as plain text:
 - `\printcompoundsoverview[sort=name]` lists compounds alphabetically and ignores leading prefixes (*tert*-butyl chloride under B). `\printacronyms` does the same for short forms (*t*-BuOK under B).
 
 The manual (`docs/ctan/compounds.tex`) lists all recognized tokens, database fields, and limitations.
+
+## Characterization Data
+
+```latex
+\usepackage[loader-bib,names,analytics]{compounds}
+\cmpdsetup{analytics/template = acs}   % thesis (default), acs, wiley, rsc
+
+\begin{characterization}{ketone}
+  \data{appearance, mp}
+  \technique[nucleus=1H, freq=400, solvent=CDCl3]{nmr}{
+    \peak[m=d, J=8.2, int=2, assign=Ar-H]{7.42}
+    \peak[m=m, int=4]{7.31--7.20}
+  }
+  \technique[method=ATR]{ir}{1715 (s), 1602}
+\end{characterization}
+```
+
+- With `acs`, the spectrum prints as <sup>1</sup>H NMR (400 MHz, CDCl<sub>3</sub>) δ 7.42 (d, *J* = 8.2 Hz, 2H, Ar-H), 7.31–7.20 (m, 4H); `rsc` changes the signal to 7.42 (2 H, d, *J* 8.2, Ar-H).
+- The environment prints the compound's number but never assigns one; a warning explains how to number a compound that has none.
+- `\data` prints stored database fields; missing NMR values give a warning.
+- With `analytics-json`, `\inputcharacterization{ketone.json}` reads NMR data under LuaLaTeX. The data is frozen into `<jobname>.compounds-analytics.tex`, so the same source compiles on pdfLaTeX and XeLaTeX without the JSON files.
+- `docs/ctan/compounds-mnova.qs` adds a "LaTeX (compounds)" multiplet reporter to MestReNova 17 that writes the text or JSON form.
 
 ## Development & Verification
 

@@ -1,5 +1,5 @@
 % compounds-overview-list.def — Zero-dependency tree aggregator & list/KOMA overview
-\ProvidesExplFile{compounds-overview-list.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-overview-list.def}{2026-12-31}{0.3.0}
   {Hierarchical compound tree aggregator and list overview renderer for compounds}
 
 % -----------------------------------------------------------------------------

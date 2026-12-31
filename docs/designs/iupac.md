@@ -37,7 +37,7 @@ Chemists maintaining multilingual compound databases (`compounds.bib` / `compoun
 
 ## Non-Goals
 
-*   **Analytical characterization environment (`analytics` / `\begin{characterization}`):** Deferred to the dedicated v2.1 design document (`analytics.md`) and v2.2 `analytics-json` module.
+*   **Analytical characterization environment (`analytics` / `\begin{characterization}`):** Specified in [analytics.md](./analytics.md), which also covers the `analytics-json` importer; both ship together in release 0.3.0.
 *   **Computed chemical properties:** No automatic calculation of molecular weight, HRMS adduct $m/z$, or elemental analysis percentages from `formula`.
 *   **Full IUPAC nomenclature validation or grammatical parsing:** `iupac` performs deterministic typographic formatting and prefix stripping; it does not validate chemical structure validity or parse arbitrary prose sentences.
 *   **Automatic hyphenation dictionary (`\-` injection) inside `iupac`:** Deferred unless real-world narrow-column testing demonstrates that TeX's language hyphenation plus manual `\-` hints are insufficient (preserving existing manual `\-` hints untouched).
@@ -242,7 +242,7 @@ The domain decides how a value is stored: `display` values are typeset, `verbati
 
 *   **Pros:** Reconciles the extended DB schema, `iupac` formatting, and `\begin{characterization}` consumption inside a single document.
 *   **Cons:** Produces a large, multi-subsystem specification that reduces review depth per subsystem and delays v2.0 delivery of `iupac` and alphabetical sorting while 8 analytical techniques and JSON schemas are designed.
-*   **Reason for Rejection:** Staging v2.0 (`iupac` + extended scalar DB schema + `overview/sort`) ahead of separate v2.1 (`analytics`) and v2.2 (`analytics-json`) specs keeps each design review and `l3build` verification cycle focused.
+*   **Reason for Rejection:** Staging v2.0 (`iupac` + extended scalar DB schema + `overview/sort`) ahead of a separate design keeps each design review and `l3build` verification cycle focused. `analytics` and `analytics-json` are specified together in [analytics.md](./analytics.md) and ship together in release 0.3.0.
 
 ### Alternative 2: Using `l3regex` for IUPAC Pattern Matching
 
@@ -322,8 +322,8 @@ The domain decides how a value is stored: `display` values are typeset, `verbati
 
 ## Future Improvements
 
-*   **v2.1 Analytical Characterization Module (`analytics`):** Read-only `\begin{characterization}[<opts>]{<id>}` environment formatting 1D NMR (with heteronuclear `\J[n;X,Y]{...}`), IR, MS/HRMS, EA, mp/bp, $R_f$, optical rotation, and UV-Vis across localized thesis, ACS/RSC/Wiley, and custom templates, consuming the extended scalar DB fields added in v2.0 and supporting 3-engine `.tex` fragment import.
-*   **v2.2 `LuaLaTeX` JSON Characterization Importer (`analytics-json`):** Read-only `kpse`-checked Lua translator reading MestReNova/ELN JSON into canonical `analytics` macros with single-file `<jobname>.compounds-analytics.tex` freeze export.
+*   **Analytical characterization (`analytics` and `analytics-json`):** Specified in [analytics.md](./analytics.md) and released together in 0.3.0. It replaces this earlier plan: read-only `\begin{characterization}[<opts>]{<id>}` environment formatting 1D NMR (with heteronuclear `\J[n;X,Y]{...}`), IR, MS/HRMS, EA, mp/bp, $R_f$, optical rotation, and UV-Vis across localized thesis, ACS/RSC/Wiley, and custom templates, consuming the extended scalar DB fields added in v2.0 and supporting 3-engine `.tex` fragment import.
+*   **`LuaLaTeX` JSON characterization importer (`analytics-json`):** Part of the same design and release. It replaces this earlier plan, which [analytics.md](./analytics.md) changed to a JSON format of the package's own: read-only `kpse`-checked Lua translator reading MestReNova/ELN JSON into canonical `analytics` macros with single-file `<jobname>.compounds-analytics.tex` freeze export.
 *   **Post-v2.2 Extensions:** 2D NMR and XRD characterization blocks, optional hyphenation-hint injection if narrow-column testing demonstrates a need, and a profiled Lua `.bib` fast-path.
 
 --------------------------------------------------------------------------------

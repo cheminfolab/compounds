@@ -1,5 +1,5 @@
 % compounds-core-slots.def — Positional slot engine & unified text-mode script compositor
-\ProvidesExplFile{compounds-core-slots.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-core-slots.def}{2026-12-31}{0.3.0}
   {Positional slot engine and text-mode script compositor for compounds}
 
 % -----------------------------------------------------------------------------

@@ -1,5 +1,5 @@
 % compounds-quantities.def — Opt-in siunitx v3 inline reagent quantities module
-\ProvidesExplFile{compounds-quantities.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-quantities.def}{2026-12-31}{0.3.0}
   {Opt-in siunitx v3 inline reagent quantities module for compounds}
 
 \__compounds_load_module_file:n { compat-siunitx }
