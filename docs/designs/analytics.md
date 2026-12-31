@@ -225,6 +225,7 @@ In the upper part, arrows show the flow of data. In the lower part, an arrow fro
 | `note` | free text at the end of the signal | no |
 
 *   **Couplings to named nuclei:** `J={8.2, \J[2;C,F]{14.2}}` prints the second value as <sup>2</sup>*J*<sub>C,F</sub> = 14.2 Hz. The number of bonds can be empty (`[;C,F]`), and nuclei can have a mass number (`[1;13C,19F]`).
+*   **Braces around `J`:** A single coupling to named nuclei can be written without braces, `J=\J[2;C,F]{14.2}`: before the options of `\peak` are split, the module braces the bracket of every `\J` that is not inside braces. A list of several values needs braces, as every key-value list does: `J={8.2, \J[2;C,F]{14.2}}`.
 *   **Splitting the list:** The `J` list is split at commas. Parts are joined again while a `[` has no matching `]`, so the comma in `[2;C,F]` does not split. The bracket content is converted to a string before it is split at `;`. This works when French `babel` makes `;` active. A prototype confirmed it on all three engines.
 *   **Decimal commas:** Every comma-separated list of the module (`J` and the data of `ir`, `ms` and `uvvis`) is split at commas. A value with a decimal comma is braced: `J={{8,2}, {1,5}}`. siunitx prints the decimal marker of the document language in either case.
 *   **Empty values** count as missing, so generated input may contain `int={}`.
@@ -245,14 +246,14 @@ A template is a set of keys. `\DeclareCompoundCharacterizationTemplate{<name>}{<
 | `peak-order` | list of `m`, `J`, `int`, `assign` |
 | `peak-sep` | text between two signals |
 | `value-sep` | text between two values inside a signal |
-| `j-format` | one group of couplings, with the placeholders `{symbol}` and `{values}` |
+| `j-format` | one group of couplings, with the placeholders `{symbol}`, `{values}` and `{unit}` |
 | `int-format` | number of nuclei, with the placeholders `{n}` and `{element}` |
 
 *   `{label}`: the localized label of the spectrum, such as <sup>1</sup>H NMR.
 *   `{conditions}`: frequency (MHz), solvent and temperature (K), as far as they are given, separated by commas. If none is given, `{conditions}` is left out together with the parentheses directly around it.
 *   `{element}`: the element symbol of the nucleus without mass number, such as H.
 *   `{symbol}`: *J* for the group of plain couplings. Each coupling to named nuclei forms its own group with the symbol <sup>n</sup>*J*<sub>X,Y</sub>.
-*   `{values}`: the values of a group, separated by commas. `{n}`: the number of nuclei.
+*   `{values}`: the values of a group, separated by commas. `{unit}`: the unit Hz, formatted by siunitx (§7). `{n}`: the number of nuclei.
 *   A signal prints as the shift, followed by its values in parentheses. If it has no values, the parentheses are left out.
 
 | Key | `thesis` | `acs` | `wiley` | `rsc` |
@@ -265,7 +266,7 @@ A template is a set of keys. `\DeclareCompoundCharacterizationTemplate{<name>}{<
 | `nmr-header` | `({conditions}) $\delta$` | `{label} ({conditions}) $\delta$` | `{label} ({conditions}) $\delta$ =` | `$\delta$\textsubscript{{element}} ({conditions})` |
 | `peak-order` | `m, J, int, assign` | `m, J, int, assign` | `m, J, int, assign` | `int, m, J, assign` |
 | `peak-sep`, `value-sep` | `,~` | `,~` | `,~` | `,~` |
-| `j-format` | `{symbol} = {values}\,Hz` | `{symbol} = {values}\,Hz` | `{symbol}={values}\,Hz` | `{symbol} {values}` |
+| `j-format` | `{symbol} = {values}\,{unit}` | `{symbol} = {values}\,{unit}` | `{symbol}={values}\,{unit}` | `{symbol} {values}` |
 | `int-format` | `{n}{element}` | `{n}{element}` | `{n}{element}` | `{n}~{element}` |
 
 In block layout the label column holds `{label}` for NMR and the label of the table in §3 for the other techniques. In run-in layout the NMR label comes only from `nmr-header`, so `rsc` prints δ<sub>H</sub> instead of a label.
@@ -325,9 +326,9 @@ siunitx formats and prints all numbers, so its options for numbers and the local
 
 The units are fixed.
 
-Printing a number with its unit through the siunitx quantity function is slow, and most of the time goes into processing the unit. The module therefore formats the unit of `J` once at the start of the environment and prints it after each `J` value. The measurements are in Non-Functional Requirements.
+Printing a number with its unit through the siunitx quantity function is slow, and most of the time goes into processing the unit. The module therefore formats the unit of `J` once at the start of each NMR spectrum and inserts it at the placeholder `{unit}` of `j-format`. The measurements are in Non-Functional Requirements.
 
-Only `J` uses this fast path, because it is the only value with a unit inside a signal. For `J` the space between number and unit is a thin space, and unit options take effect only if they are set before the environment or in its `siunitx` option. All other values use the siunitx quantity function, so `quantity-product` applies to them, including the shared percent units.
+Only `J` uses this fast path, because it is the only value with a unit inside a signal. For `J` the space between number and unit is the one written in `j-format` (a thin space, `\,`, in the built-in templates), and unit options take effect only if they are set before the spectrum: in the document, in `analytics/siunitx` or in the `siunitx` option of the environment. All other values use the siunitx quantity function, so `quantity-product` applies to them, including the shared percent units.
 
 ### 8. JSON Import and Export
 
@@ -419,10 +420,12 @@ Missing signal values cause the same warnings as typed input. Fields marked as r
     ```js
     { nucleus: "1H", freq: "400", solvent: "CDCl3",
       peaks: [ { shift: "7.42", range: null, m: "d", int: "2", assign: "Ar-H",
-                 J: [ { value: "8.2", nuclei: null } ] },
+                 J: [ { value: "8.2", bonds: null, nuclei: null } ] },
                { shift: null, range: ["7.31", "7.20"], m: "m", int: "4", assign: "",
                  J: [] } ] }
     ```
+
+    `bonds` and `nuclei` are `null` if unknown. The reading part always leaves `bonds` empty, because MestReNova does not give the number of bonds; the writing functions write it when it is given, so that they can also write the JSON of §8.
 
 *   **Registration:** `CompoundsMultipletReporter` inherits from `MultipletReporter` (`MultipletReporter.call(this)` and `prototype = new MultipletReporter()`). It sets `name = "LaTeX (compounds)"` and `useHtml = false`, overrides `report(spectrum, createItem)` and adds itself with `Env.MultipletReportersArray.push(...)`. It then appears in the multiplet report dialog, and the report is placed on the page as a text item. `compoundsSaveJson()` and `compoundsSaveTex()` ask for a file name with `FileDialog.getSaveFileName` and write it with `File` and `TextStream`; the author runs them from the Scripts menu or a toolbar button.
 *   **Messages:** If a value cannot be read, `MessageBox.warning` names the signal and the value. The number of bonds is excepted.
@@ -631,7 +634,7 @@ New interfaces between modules:
 #### 1. `src/compounds-compat-siunitx.def` (Create)
 
 *   **Why:** `quantities` and `analytics` need the same siunitx setup.
-*   **Changes:** Add `\__compounds_siunitx_check_version:nTF {<module>}`, which tests the siunitx version on every call and raises `siunitx-v3-required` with the module name in both places of its text, so the text for `quantities` stays the same. Move here the units `\compoundsUnitPctTight` and `\compoundsUnitPctSpaced` with their `Nen` variant, the loading of `compat-babel`, and the decimal marker setting with its language detection (`\__compounds_siunitx_resolve_lang:N`). Add `\__compounds_siunitx_unit_format:nN` (formats a unit into a token list) and `\__compounds_siunitx_print_number_unit:nN`. The file defines the units only if siunitx is new enough.
+*   **Changes:** Add `\__compounds_siunitx_check_version:nTF {<module>}`, which tests the siunitx version on every call and raises `siunitx-v3-required` with the module name in both places of its text, so the text for `quantities` stays the same. Move here the units `\compoundsUnitPctTight` and `\compoundsUnitPctSpaced` with their `Nen` variant, the loading of `compat-babel`, and the decimal marker setting with its language detection (`\__compounds_siunitx_resolve_lang:N`). Add `\__compounds_siunitx_unit_format:nN` (formats a unit into a token list, printed later with `\siunitx_print_unit:n`). The file defines the units only if siunitx is new enough.
 
 #### 2. `src/compounds-quantities.def` (Modify)
 
@@ -780,8 +783,8 @@ The prefix `m7-` marks the test suites of this release; 0.2.0 used `m6-`.
 | Suite | Covers |
 | :--- | :--- |
 | `m7-analytics-core` | numbers before and after an environment are the same; `??` and the warning; no warning if `\cnr` or `\cnrinit` was added in the same run; warning with a complete ID that names the heading fix before `\cnrinit`; `heading = none`; empty ID; an ID with a slot role and an annotation; `\ac` in the body is recorded; free text first; `\input` in the body |
-| `m7-analytics-nmr` | single shift and range; one and several couplings; `\J` with and without bond number and mass number; empty and missing values; `check = false` |
-| `m7-analytics-templates` | one <sup>1</sup>H spectrum in all four templates; own template with `inherit`; missing values without leftover separators; two-column page break |
+| `m7-analytics-nmr` | single shift and range; one and several couplings; `\J` with and without bond number and mass number; a single `\J` without braces; empty and missing values; `check = false` |
+| `m7-analytics-templates` | one <sup>1</sup>H spectrum in all four templates; own template with `inherit` and `{unit}` in `j-format`; missing values without leftover separators; two-column page break |
 | `m7-analytics-techniques` | every technique with all options; shortcuts; a user-defined technique |
 | `m7-analytics-data` | every property; replaced value without the stored `dec` and `pressure`; missing property; solvents from the database, the built-in table and plain text; no number for solvents; a stored `mp` that is not a number |
 | `m7-analytics-errors` | every error in Technical Plan §10 that does not need JSON |

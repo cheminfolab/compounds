@@ -42,8 +42,6 @@
 % Without siunitx v3 the modules raise `siunitx-v3-required` themselves.
 \IfPackageAtLeastTF { siunitx } { 2021-05-17 }
   {
-    \cs_generate_variant:Nn \siunitx_print_number:n { V }
-    \cs_generate_variant:Nn \siunitx_print_unit:n { V }
     \cs_generate_variant:Nn \siunitx_declare_unit:Nnn { Nen }
     \siunitx_declare_unit:Nen \compoundsUnitPctTight  { \cs_to_str:N \% } { quantity-product = }
     \siunitx_declare_unit:Nen \compoundsUnitPctSpaced { \cs_to_str:N \% } { quantity-product = \, }
@@ -83,24 +81,10 @@
 % Fast path: format a unit once, then print numbers followed by it
 % -----------------------------------------------------------------------------
 
-\tl_new:N \l__compounds_siunitx_number_tl
-
-% #1 = unit (siunitx input), #2 = tl variable that receives the formatted unit
+% #1 = unit (siunitx input), #2 = tl variable that receives the formatted
+% unit, to be printed with \siunitx_print_unit:n; the unit options in force
+% now apply
 \cs_new_protected:Npn \__compounds_siunitx_unit_format:nN #1#2
   { \siunitx_unit_format:nN {#1} #2 }
-
-% #1 = number, #2 = tl variable holding a unit formatted by
-% \__compounds_siunitx_unit_format:nN; number and unit are separated by a
-% thin space
-\cs_new_protected:Npn \__compounds_siunitx_print_number_unit:nN #1#2
-  {
-    \siunitx_number_format:nN {#1} \l__compounds_siunitx_number_tl
-    \siunitx_print_number:V \l__compounds_siunitx_number_tl
-    \tl_if_empty:NF #2
-      {
-        \,
-        \siunitx_print_unit:V #2
-      }
-  }
 
 \endinput

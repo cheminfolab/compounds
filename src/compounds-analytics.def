@@ -423,7 +423,7 @@
 %                   \..._nmr-header-nocond:nnn  the same without
 %                   "({conditions})" and one space next to it
 %   int-format      \..._int-format:nn       {n} {element}
-%   j-format        \..._j-format:nn         {symbol} {values}
+%   j-format        \..._j-format:nnn        {symbol} {values} {unit}
 % Other keys are stored in \g__compounds_ana_tpl_<name>_prop.
 
 \str_new:N \l__compounds_ana_cmp_str
@@ -487,7 +487,7 @@
 \clist_const:Nn \c__compounds_ana_tpl_cs_clist
   {
     heading-format:n , nmr-header:nnn , nmr-header-nocond:nnn ,
-    int-format:nn , j-format:nn
+    int-format:nn , j-format:nnn
   }
 
 % Copy template #1 into template #2
@@ -526,7 +526,7 @@
     peak-sep       .code:n = { \__compounds_ana_tpl_put_raw:nn { peak-sep } {#1} } ,
     value-sep      .code:n = { \__compounds_ana_tpl_put_raw:nn { value-sep } {#1} } ,
     j-format       .code:n =
-      { \__compounds_ana_tpl_put_cs:nnnn { j-format } { nn } { symbol , values } {#1} } ,
+      { \__compounds_ana_tpl_put_cs:nnnn { j-format } { nnn } { symbol , values , unit } {#1} } ,
     int-format     .code:n =
       { \__compounds_ana_tpl_put_cs:nnnn { int-format } { nn } { n , element } {#1} } ,
   }
@@ -567,7 +567,7 @@
     peak-order = { m , J , int , assign } ,
     peak-sep = { ,~ } ,
     value-sep = { ,~ } ,
-    j-format = { {symbol}~=~{values}\,Hz } ,
+    j-format = { {symbol}~=~{values}\,{unit} } ,
     int-format = { {n}{element} } ,
   }
 \__compounds_ana_declare_template:nn { thesis } { }
@@ -582,7 +582,7 @@
   {
     inherit = acs ,
     nmr-header = { {label}~({conditions})~$\delta$~= } ,
-    j-format = { {symbol}={values}\,Hz } ,
+    j-format = { {symbol}={values}\,{unit} } ,
   }
 \__compounds_ana_declare_template:nn { rsc }
   {
@@ -598,7 +598,7 @@
 \cs_new:Npn \__compounds_ana_t_header:nnn #1#2#3 { }
 \cs_new:Npn \__compounds_ana_t_header_nocond:nnn #1#2#3 { }
 \cs_new:Npn \__compounds_ana_t_int:nn #1#2 { }
-\cs_new:Npn \__compounds_ana_t_j:nn #1#2 { }
+\cs_new:Npn \__compounds_ana_t_j:nnn #1#2#3 { }
 
 \cs_new_protected:Npn \__compounds_ana_load_template:
   {
@@ -626,8 +626,8 @@
       { __compounds_ana_tpl_ \l__compounds_ana_template_str _nmr-header-nocond:nnn }
     \cs_set_eq:Nc \__compounds_ana_t_int:nn
       { __compounds_ana_tpl_ \l__compounds_ana_template_str _int-format:nn }
-    \cs_set_eq:Nc \__compounds_ana_t_j:nn
-      { __compounds_ana_tpl_ \l__compounds_ana_template_str _j-format:nn }
+    \cs_set_eq:Nc \__compounds_ana_t_j:nnn
+      { __compounds_ana_tpl_ \l__compounds_ana_template_str _j-format:nnn }
   }
 \cs_new_protected:Npn \__compounds_ana_tpl_get:nN #1#2
   {
@@ -647,7 +647,7 @@
 \cs_new_protected:Npn \__compounds_ana_fill:NNnnn #1#2#3#4#5
   { \tl_set:No #1 { #2 {#3} {#4} {#5} } }
 \cs_generate_variant:Nn \__compounds_ana_fill:NNnn { NNVV , NNeV , NNnV }
-\cs_generate_variant:Nn \__compounds_ana_fill:NNnnn { NNVVV }
+\cs_generate_variant:Nn \__compounds_ana_fill:NNnnn { NNVVV , NNnVV }
 
 % =============================================================================
 % Settings keys
@@ -937,8 +937,14 @@
 \tl_new:N \l__compounds_ana_cond_tl
 \bool_new:N \l__compounds_ana_nmr_open_bool
 
+\tl_new:N \l__compounds_ana_j_unit_tl
 \cs_new_protected:cpn { __compounds_ana_tech_nmr:n } #1
   {
+    % The unit of J is formatted once per spectrum, after the siunitx
+    % options of the template, the document and the environment are set
+    \__compounds_siunitx_unit_format:nN { \hertz } \l__compounds_ana_c_tl
+    \tl_set:Ne \l__compounds_ana_j_unit_tl
+      { \exp_not:N \siunitx_print_unit:n { \exp_not:V \l__compounds_ana_c_tl } }
     \tl_if_blank:VTF \l__compounds_ana_o_nucleus_tl
       { \msg_error:nnV { compounds } { analytics-missing-nucleus } \l__compounds_ana_id_str }
       {
@@ -1081,11 +1087,40 @@
 \seq_new:N \l__compounds_ana_p_missing_seq
 \tl_new:N  \l__compounds_ana_p_out_tl
 
+% Brace the optional argument of each \J at brace depth 0, so that
+% J=\J[2;C,F]{14.2} keeps its comma when the key list is split.
+% \q_mark in front of each part keeps the braces of a part that is a
+% single group.
+\tl_new:N \l__compounds_ana_pj_tl
+\cs_new_protected:Npn \__compounds_ana_protect_j:N #1
+  {
+    \tl_if_in:NnT #1 { \J [ }
+      {
+        \tl_clear:N \l__compounds_ana_pj_tl
+        \exp_after:wN \__compounds_ana_pj_loop:w \exp_after:wN \q_mark
+          #1 \J [ \q_nil ] \s__compounds_ana_stop
+        \tl_set_eq:NN #1 \l__compounds_ana_pj_tl
+      }
+  }
+\cs_new_protected:Npn \__compounds_ana_pj_loop:w
+  #1 \J [ #2 ] #3 \s__compounds_ana_stop
+  {
+    \tl_put_right:No \l__compounds_ana_pj_tl { \use_none:n #1 }
+    \quark_if_nil:nF {#2}
+      {
+        \tl_put_right:Nn \l__compounds_ana_pj_tl { \J [ {#2} ] }
+        \__compounds_ana_pj_loop:w \q_mark #3 \s__compounds_ana_stop
+      }
+  }
+\tl_new:N \l__compounds_ana_popts_tl
+
 \cs_new_protected:Npn \__compounds_ana_peak:nn #1#2
   {
     \clist_map_inline:Nn \c__compounds_ana_peak_keys_clist
       { \tl_clear:c { l__compounds_ana_p_ ##1 _tl } }
-    \keys_set:nn { compounds/analytics-peak } {#1}
+    \tl_set:Nn \l__compounds_ana_popts_tl {#1}
+    \__compounds_ana_protect_j:N \l__compounds_ana_popts_tl
+    \keys_set:nV { compounds/analytics-peak } \l__compounds_ana_popts_tl
     \tl_set:Nn \l__compounds_ana_p_shift_tl {#2}
     \bool_if:NT \l__compounds_ana_check_bool { \__compounds_ana_peak_check: }
     % shift
@@ -1252,8 +1287,8 @@
     % plain group first, then one group per coupling to named nuclei
     \tl_if_empty:NF \l__compounds_ana_j_plain_tl
       {
-        \__compounds_ana_fill:NNnV \l__compounds_ana_c_tl \__compounds_ana_t_j:nn
-          { \textit{J} } \l__compounds_ana_j_plain_tl
+        \__compounds_ana_fill:NNnVV \l__compounds_ana_c_tl \__compounds_ana_t_j:nnn
+          { \textit{J} } \l__compounds_ana_j_plain_tl \l__compounds_ana_j_unit_tl
         \seq_put_right:NV \l__compounds_ana_p_values_seq \l__compounds_ana_c_tl
       }
     \seq_map_inline:Nn \l__compounds_ana_j_named_seq
@@ -1333,8 +1368,8 @@
       }
     \tl_clear:N \l__compounds_ana_j_vals_tl
     \__compounds_ana_put_number:Nn \l__compounds_ana_j_vals_tl {#1}
-    \__compounds_ana_fill:NNVV \l__compounds_ana_c_tl \__compounds_ana_t_j:nn
-      \l__compounds_ana_j_symbol_tl \l__compounds_ana_j_vals_tl
+    \__compounds_ana_fill:NNVVV \l__compounds_ana_c_tl \__compounds_ana_t_j:nnn
+      \l__compounds_ana_j_symbol_tl \l__compounds_ana_j_vals_tl \l__compounds_ana_j_unit_tl
     \seq_put_right:NV \l__compounds_ana_j_named_seq \l__compounds_ana_c_tl
   }
 \cs_new_eq:NN \__compounds_ana_saved_J \relax
@@ -1352,7 +1387,7 @@
     \__compounds_ana_label_with:nN { ir } \l__compounds_ana_o_method_tl
     \tl_set:Nn \l__compounds_ana_out_text_tl { $\tilde{\nu}$~=~ }
     \__compounds_ana_put_list:Nn \l__compounds_ana_out_text_tl {#1}
-    \siunitx_unit_format:nN { \per \centi \metre } \l__compounds_ana_c_tl
+    \__compounds_siunitx_unit_format:nN { \per \centi \metre } \l__compounds_ana_c_tl
     \tl_put_right:Ne \l__compounds_ana_out_text_tl
       { \exp_not:N \, \exp_not:N \siunitx_print_unit:n { \exp_not:V \l__compounds_ana_c_tl } }
     \__compounds_ana_emit:
@@ -1382,7 +1417,7 @@
       { \tl_put_right:Nn \l__compounds_ana_out_text_tl { ~($\varepsilon$) } }
     \tl_put_right:Nn \l__compounds_ana_out_text_tl { ~=~ }
     \tl_put_right:NV \l__compounds_ana_out_text_tl \l__compounds_ana_b_tl
-    \siunitx_unit_format:nN { \nano \metre } \l__compounds_ana_c_tl
+    \__compounds_siunitx_unit_format:nN { \nano \metre } \l__compounds_ana_c_tl
     \tl_put_right:Ne \l__compounds_ana_out_text_tl
       { \exp_not:N \, \exp_not:N \siunitx_print_unit:n { \exp_not:V \l__compounds_ana_c_tl } }
     \__compounds_ana_emit:

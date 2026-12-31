@@ -10,7 +10,7 @@
   peak-order = {assign, int, J},
   peak-sep = {; },
   value-sep = {/},
-  j-format = {{symbol}:{values}},
+  j-format = {{symbol}:{values}~{unit}},
   int-format = {{n}{element}},
   technique-end = {;},
 }

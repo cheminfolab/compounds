@@ -29,6 +29,13 @@
   \peak[m=d, J={\J{5.0}}]{110.0}
 }
 
+\TYPE{=== one named coupling without braces ===}
+\technique[nucleus=13C]{nmr}{
+  \peak[m=d, J=\J[2;C,F]{14.2}]{128.4}
+  \peak[m=d, J=\J[{1;C,F}]{248.1}, assign=C-F]{162.3}
+  \peak[m=dd, assign={a}, J={8.1, \J[2;C,F]{14.2}}]{120.0}
+}
+
 \TYPE{=== nucleus with element only and other nuclei ===}
 \technique[nucleus=19F]{nmr}{\peak[m=s]{-110.2}}
 \technique[nucleus=31P, solvent=C6D6]{nmr}{\peak{25.3}}
