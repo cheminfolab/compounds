@@ -3,6 +3,9 @@ name: CI
 on:
   push:
     branches: [main]
+    # Release tags: vMAJOR.MINOR.PATCH[-prerelease]. The glob only pre-filters;
+    # the "Verify release tag" step enforces strict semantic versioning.
+    tags: ['v[0-9]*.[0-9]*.[0-9]*']
   pull_request:
 
 jobs:
@@ -11,6 +14,48 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - name: Verify release tag matches the stamped package version
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'EOF'
+          import glob, os, re, sys
+          tag = os.environ["TAG"]
+          semver = (r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+                    r"(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
+                    r"(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
+          if not re.fullmatch(semver, tag):
+              sys.exit(f"Tag '{tag}' is not a semantic version (vMAJOR.MINOR.PATCH[-pre])")
+          version = tag[1:]
+
+          # Same stamps as update_tag in build.lua: (file, pattern -> (date, version)).
+          stamps = [("src/compounds.sty",
+                     r"\\ProvidesExplPackage\{compounds\}\{([^}]*)\}\{([^}]*)\}")]
+          stamps += [(p, r"\\ProvidesExplFile\{[^}]*\}\{([^}]*)\}\{([^}]*)\}")
+                     for p in sorted(glob.glob("src/*.def"))]
+          stamps += [("docs/ctan/compounds.tex", r"\\date\{([^}\s]*) \\quad v([^}]*)\}"),
+                     ("README.md", r"\*\*Version:\*\* `([^`]*)` \(`([^`]*)`\)")]
+
+          errors, dates = [], set()
+          for path, pattern in stamps:
+              found = re.findall(pattern, open(path, encoding="utf-8").read())
+              if len(found) != 1:
+                  errors.append(f"{path}: expected one version stamp, found {len(found)}")
+                  continue
+              a, b = found[0]
+              date, ver = (b, a) if path == "README.md" else (a, b)
+              dates.add(date)
+              if ver != version:
+                  errors.append(f"{path}: version {ver}, tag says {version}")
+          if len(dates) > 1:
+              errors.append(f"Version dates disagree: {sorted(dates)}")
+          if errors:
+              print("\n".join(errors))
+              sys.exit(f"Run `l3build tag {version}`, commit, and re-tag.")
+          print(f"All {len(stamps)} files carry version {version} ({dates.pop()}).")
+          EOF
 
       - name: Install luacheck
         run: sudo apt-get update && sudo apt-get install -y lua-check
@@ -92,6 +137,7 @@ jobs:
           EOF
 
       - name: Run l3build check across all engines and checkconfigs
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         run: l3build check
 
       - name: Run pdfLaTeX scaling and pool-exhaustion benchmarks
@@ -115,4 +161,44 @@ jobs:
           EOF
 
       - name: Build package documentation
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         run: l3build doc
+
+      # `l3build ctan` runs the full `l3build check` itself, then typesets the
+      # manual and packs compounds-ctan.zip (with compounds.tds.zip inside).
+      - name: Check and build the CTAN archive
+        if: startsWith(github.ref, 'refs/tags/')
+        run: l3build ctan
+
+      - name: Upload CTAN archive
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v7
+        with:
+          name: compounds-ctan
+          path: |
+            compounds-ctan.zip
+            compounds.tds.zip
+          if-no-files-found: error
+
+  release:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download CTAN archive
+        uses: actions/download-artifact@v8
+        with:
+          name: compounds-ctan
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=()
+          if [[ "$TAG" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$TAG" compounds-ctan.zip compounds.tds.zip \
+            --verify-tag --title "compounds ${TAG#v}" --generate-notes "${prerelease[@]}"
