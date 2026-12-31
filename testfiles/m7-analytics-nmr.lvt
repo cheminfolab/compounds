@@ -1,0 +1,61 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[analytics]{compounds}
+\input{analytics-trace.tex}
+
+\begin{document}
+\START
+
+\begin{characterization}[heading=none]{}
+
+\TYPE{=== single shift and range ===}
+\technique[nucleus=1H, freq=400, solvent=CDCl3, temperature=298]{nmr}{
+  \peak[m=s, int=3, assign=CH3]{2.10}
+  \peak[m=m, int=4]{7.31--7.20}
+}
+
+\TYPE{=== one and several couplings, trailing zeros ===}
+\technique[nucleus=1H]{nmr}{
+  \peak[m=d, J=8.20, int=2]{7.42}
+  \peak[m=ddd, J={8.2, 1.5, 0.50}, int=1]{7.05}
+
+  \peak[m=dt, J={{8,2}, {1,5}}, int=1, note=br]{6.90}
+}
+
+\TYPE{=== named couplings with and without bond number and mass number ===}
+\technique[nucleus=13C, freq=101]{nmr}{
+  \peak[m=d, J={\J[1;C,F]{248.1}}]{162.3}
+  \peak[m=dd, J={21.5, \J[2;C,F]{14.2}, \J[;C,P]{3.0}, \J[3;13C,19F]{1.2}}]{128.4}
+  \peak[m=d, J={\J{5.0}}]{110.0}
+}
+
+\TYPE{=== nucleus with element only and other nuclei ===}
+\technique[nucleus=19F]{nmr}{\peak[m=s]{-110.2}}
+\technique[nucleus=31P, solvent=C6D6]{nmr}{\peak{25.3}}
+
+\TYPE{=== empty and missing values give warnings ===}
+\technique[nucleus=1H]{nmr}{
+  \peak{7.42}
+  \peak[m=d, int={}]{7.10}
+  \peak[m=br s, int=1]{5.20}
+  \peak[m={}, J={}, int=2]{4.00}
+  \peak[m=s, int=1]{}
+}
+\technique[nucleus=13C]{nmr}{\peak[m=q]{20.1}}
+
+\TYPE{=== check = false ===}
+\cmpdsetup{analytics/check=false}
+\technique[nucleus=1H]{nmr}{\peak{7.42}\peak[m=d]{7.10}}
+\cmpdsetup{analytics/check=true}
+
+\TYPE{=== empty data ===}
+\technique[nucleus=1H, freq=400]{nmr}{}
+
+\end{characterization}
+
+\TYPE{=== peak outside nmr data and J outside a J value ===}
+\begin{characterization}[heading=none]{}
+\peak{7.42}
+\typeout{J-OUTSIDE=\meaning\J}
+\end{characterization}
+\end{document}

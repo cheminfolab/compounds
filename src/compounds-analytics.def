@@ -1,0 +1,1924 @@
+% compounds-analytics.def — Opt-in characterization data module
+\ProvidesExplFile{compounds-analytics.def}{2026-12-31}{0.2.0}
+  {Characterization data module for compounds}
+
+\__compounds_load_module_file:n { registry }
+\__compounds_load_module_file:n { compat-babel }
+\__compounds_load_module_file:n { compat-siunitx }
+
+\__compounds_siunitx_check_version:nTF { analytics } { } { \file_input_stop: }
+
+% =============================================================================
+% Messages
+% =============================================================================
+
+\msg_new:nnn { compounds } { analytics-no-number }
+  {
+    Compound~'#1'~has~no~number.~Write~\token_to_str:N \cnr{#1}~in~your~own~
+    heading~and~set~heading=none,~or~add~\token_to_str:N \cnrinit{#1}~in~the~
+    document~body.
+  }
+\msg_new:nnn { compounds } { analytics-missing-value }
+  { Compound~'#1',~#2~#3:~#4~is~missing. }
+\msg_new:nnn { compounds } { analytics-missing-property }
+  { Property~'#1'~of~compound~'#2'~is~not~in~the~database. }
+\msg_new:nnn { compounds } { analytics-unknown-property }
+  {
+    '#1'~is~not~a~property~for~\token_to_str:N \data.~
+    Allowed:~appearance,~formula,~mw,~exact-mass,~mp,~bp,~cas,~iupac.
+  }
+\msg_new:nnn { compounds } { analytics-empty-id-property }
+  { \token_to_str:N \data{#1}~needs~a~value~when~the~compound~ID~is~empty. }
+\msg_new:nnn { compounds } { analytics-unknown-technique }
+  { Technique~'#1'~is~not~defined.~Known:~#2. }
+\msg_new:nnn { compounds } { analytics-technique-exists }
+  { Technique~'#1'~is~built~in~and~cannot~be~redefined. }
+\msg_new:nnn { compounds } { analytics-unknown-template }
+  { Template~'#1'~is~not~defined. }
+\msg_new:nnn { compounds } { analytics-missing-nucleus }
+  { The~nmr~data~of~compound~'#1'~has~no~nucleus;~it~is~not~printed. }
+\msg_new:nnn { compounds } { analytics-stray-peak-text }
+  {
+    Text~'#1'~between~\token_to_str:N \peak\c_space_tl commands~of~compound~
+    '#2';~the~rest~of~this~spectrum~is~skipped.
+  }
+\msg_new:nnn { compounds } { analytics-misplaced-command }
+  { \c_backslash_str #1~is~only~allowed~#2. }
+
+\cs_generate_variant:Nn \msg_warning:nnnnnn { nnVVVV , nneeee }
+\cs_generate_variant:Nn \msg_warning:nnnn { nnVV , nnee }
+\cs_generate_variant:Nn \msg_error:nnnn { nnVV , nnee }
+\cs_generate_variant:Nn \msg_error:nnn { nnV }
+
+% =============================================================================
+% Variables
+% =============================================================================
+
+% Settings (\cmpdsetup)
+\str_new:N  \l__compounds_ana_template_str
+\str_set:Nn \l__compounds_ana_template_str { thesis }
+\str_new:N  \l__compounds_ana_heading_str
+\str_set:Nn \l__compounds_ana_heading_str { number }
+\clist_new:N \g__compounds_ana_shortcuts_clist
+\str_new:N  \l__compounds_ana_lang_override_str
+\tl_new:N   \l__compounds_ana_siunitx_tl
+\tl_new:N   \l__compounds_ana_call_siunitx_tl
+\bool_new:N \l__compounds_ana_check_bool
+\bool_set_true:N \l__compounds_ana_check_bool
+
+% State of the current environment
+\bool_new:N \l__compounds_ana_inside_bool
+\str_new:N  \l__compounds_ana_id_str
+\str_new:N  \l__compounds_ana_canon_str
+\str_new:N  \l__compounds_ana_lang_str
+\tl_new:N   \l__compounds_ana_lang_tag_tl
+
+% Active template, loaded at the start of the environment
+\str_new:N  \l__compounds_ana_t_layout_str
+\dim_new:N  \l__compounds_ana_t_label_width_dim
+\tl_new:N   \l__compounds_ana_t_label_format_tl
+\tl_new:N   \l__compounds_ana_t_end_tl
+\clist_new:N \l__compounds_ana_t_peak_order_clist
+\tl_new:N   \l__compounds_ana_t_peak_sep_tl
+\tl_new:N   \l__compounds_ana_t_value_sep_tl
+
+% Output parts of one technique
+\tl_new:N \l__compounds_ana_out_label_tl
+\tl_new:N \l__compounds_ana_out_sep_tl
+\tl_new:N \l__compounds_ana_out_text_tl
+
+% Scratch
+\tl_new:N  \l__compounds_ana_a_tl
+\tl_new:N  \l__compounds_ana_b_tl
+\tl_new:N  \l__compounds_ana_c_tl
+\tl_new:N  \l__compounds_ana_fmt_tl
+\str_new:N \l__compounds_ana_a_str
+\str_new:N \l__compounds_ana_b_str
+\seq_new:N \l__compounds_ana_a_seq
+\seq_new:N \l__compounds_ana_items_seq
+\box_new:N \l__compounds_ana_label_box
+\bool_new:N \l__compounds_ana_flag_bool
+\bool_new:N \l__compounds_ana_first_bool
+
+\scan_new:N \s__compounds_ana_stop
+
+% Shared generic variants
+\cs_generate_variant:Nn \tl_if_head_eq_meaning:nNTF { VNTF }
+\cs_generate_variant:Nn \tl_if_in:nnTF { Vn }
+\cs_generate_variant:Nn \siunitx_if_number:nTF { V }
+\cs_generate_variant:Nn \siunitx_if_number:nT { V }
+\cs_generate_variant:Nn \siunitx_number_format:nN { VN }
+\cs_generate_variant:Nn \str_replace_all:Nnn { Nee }
+\cs_generate_variant:Nn \tl_put_right:Nn { Ne }
+\cs_generate_variant:Nn \clist_if_in:NnTF { NVTF }
+\cs_generate_variant:Nn \str_case:nnF { VnF }
+\cs_generate_variant:Nn \prop_gput:Nnn { cnV , cVn , cVV }
+\cs_generate_variant:Nn \prop_get:NnNTF { cnNTF , cVNTF }
+\cs_generate_variant:Nn \compounds_lang_resolve_field:nnnNTF { VnVNTF }
+\cs_generate_variant:Nn \compounds_registry_get:nnNTF { VnNTF }
+\cs_generate_variant:Nn \compounds_registry_if_exist:nTF { VTF }
+\cs_generate_variant:Nn \compounds_id_if_plain:nTF { VTF }
+\cs_generate_variant:Nn \compounds_id_normalize_syntactic:nN { VN }
+
+% =============================================================================
+% Localized labels (en, de, fr). Accents are written as LaTeX commands, so
+% that logs are the same on all engines.
+% =============================================================================
+
+\cs_new_protected:Npn \__compounds_ana_label_new:nnnn #1#2#3#4
+  {
+    \tl_const:cn { c__compounds_ana_lbl_en_ #1 _tl } {#2}
+    \tl_const:cn { c__compounds_ana_lbl_de_ #1 _tl } {#3}
+    \tl_const:cn { c__compounds_ana_lbl_fr_ #1 _tl } {#4}
+  }
+\cs_new:Npn \__compounds_ana_label:n #1
+  { \exp_not:v { c__compounds_ana_lbl_ \l__compounds_ana_lang_str _ #1 _tl } }
+
+\__compounds_ana_label_new:nnnn { ir }    { IR }    { IR }    { IR }
+\__compounds_ana_label_new:nnnn { ms }    { MS }    { MS }    { SM }
+\__compounds_ana_label_new:nnnn { hrms }  { HRMS }  { HRMS }  { SMHR }
+\__compounds_ana_label_new:nnnn { ea }    { Anal. } { Elementaranalyse } { Anal.~\'el\'em. }
+\__compounds_ana_label_new:nnnn { calcd-for } { calcd~for } { ber.~f\"ur } { calc.~pour }
+\__compounds_ana_label_new:nnnn { calcd } { calcd } { ber. } { calc. }
+\__compounds_ana_label_new:nnnn { found } { found } { gef. } { trouv\'e }
+\__compounds_ana_label_new:nnnn { mp }    { mp }    { Schmp. } { F }
+\__compounds_ana_label_new:nnnn { bp }    { bp }    { Sdp. }   { \'Eb }
+\__compounds_ana_label_new:nnnn { dec }   { dec. }  { Zers. }  { d\'ec. }
+\__compounds_ana_label_new:nnnn { rf }
+  { \textit{R}\textsubscript{f} } { \textit{R}\textsubscript{f} } { \textit{R}\textsubscript{f} }
+\__compounds_ana_label_new:nnnn { rotation } { [$\alpha$] } { [$\alpha$] } { [$\alpha$] }
+\__compounds_ana_label_new:nnnn { uvvis } { UV-Vis } { UV/Vis } { UV-Vis }
+\__compounds_ana_label_new:nnnn { appearance } { Appearance } { Aussehen } { Aspect }
+\__compounds_ana_label_new:nnnn { formula } { Formula } { Summenformel } { Formule }
+\__compounds_ana_label_new:nnnn { mw } { \textit{M} } { \textit{M} } { \textit{M} }
+\__compounds_ana_label_new:nnnn { exact-mass } { Exact~mass } { Exakte~Masse } { Masse~exacte }
+\__compounds_ana_label_new:nnnn { cas } { CAS } { CAS } { CAS }
+\__compounds_ana_label_new:nnnn { iupac } { IUPAC~name } { IUPAC-Name } { Nom~IUPAC }
+
+% NMR label: #1 = mass number, #2 = element
+\cs_new:Npn \__compounds_ana_nmr_label:nn #1#2
+  {
+    \str_case:VnF \l__compounds_ana_lang_str
+      {
+        { de } { \exp_not:n { \textsuperscript {#1} #2 -NMR } }
+        { fr } { \exp_not:n { RMN ~ \textsuperscript {#1} #2 } }
+      }
+      { \exp_not:n { \textsuperscript {#1} #2 ~ NMR } }
+  }
+
+% =============================================================================
+% Number and value formatting
+% =============================================================================
+
+% Append a number to tl #1: through siunitx if it is a number, else as given
+\cs_new_protected:Npn \__compounds_ana_put_number:Nn #1#2
+  {
+    \tl_set:Ne \l__compounds_ana_a_tl { \tl_trim_spaces:n {#2} }
+    \siunitx_if_number:VTF \l__compounds_ana_a_tl
+      {
+        \siunitx_number_format:VN \l__compounds_ana_a_tl \l__compounds_ana_fmt_tl
+        \tl_put_right:Ne #1
+          { \exp_not:N \siunitx_print_number:n { \exp_not:V \l__compounds_ana_fmt_tl } }
+      }
+      { \tl_put_right:NV #1 \l__compounds_ana_a_tl }
+  }
+\cs_generate_variant:Nn \__compounds_ana_put_number:Nn { NV , Ne }
+
+% Number or range <a>--<b> (en dash), each part through siunitx
+\cs_new_protected:Npn \__compounds_ana_put_shift:Nn #1#2
+  {
+    \tl_if_in:nnTF {#2} { -- }
+      { \__compounds_ana_put_range:Nw #1 #2 \s__compounds_ana_stop }
+      { \__compounds_ana_put_number:Nn #1 {#2} }
+  }
+\cs_new_protected:Npn \__compounds_ana_put_range:Nw #1#2 -- #3 \s__compounds_ana_stop
+  {
+    \__compounds_ana_put_number:Nn #1 {#2}
+    \tl_put_right:Nn #1 { \textendash }
+    \__compounds_ana_put_number:Nn #1 {#3}
+  }
+
+% Value with a unit (#3): number, range, bound > or <, or text printed as given
+\cs_new_protected:Npn \__compounds_ana_put_quantity:Nnn #1#2#3
+  {
+    \tl_set:Ne \l__compounds_ana_b_tl { \tl_trim_spaces:n {#2} }
+    \str_set:Ne \l__compounds_ana_a_str
+      { \str_head:e { \tl_to_str:V \l__compounds_ana_b_tl } }
+    \bool_lazy_or:nnTF
+      { \str_if_eq_p:Vn \l__compounds_ana_a_str { > } }
+      { \str_if_eq_p:Vn \l__compounds_ana_a_str { < } }
+      {
+        \tl_set:Ne \l__compounds_ana_b_tl
+          { \tl_trim_spaces:e { \tl_tail:V \l__compounds_ana_b_tl } }
+        \siunitx_if_number:VTF \l__compounds_ana_b_tl
+          {
+            \tl_put_right:Ne #1
+              {
+                \str_if_eq:VnTF \l__compounds_ana_a_str { > }
+                  { \exp_not:N \ensuremath { > } } { \exp_not:N \ensuremath { < } }
+                \c_space_tl
+                \exp_not:N \siunitx_quantity:nn
+                  { \exp_not:V \l__compounds_ana_b_tl } { \exp_not:n {#3} }
+              }
+          }
+          { \tl_put_right:Ne #1 { \tl_trim_spaces:n {#2} } }
+      }
+      {
+        \tl_if_in:VnTF \l__compounds_ana_b_tl { -- }
+          { \exp_last_unbraced:NNV \__compounds_ana_put_qrange:Nnw #1 \l__compounds_ana_b_tl \s__compounds_ana_stop {#3} }
+          {
+            \siunitx_if_number:VTF \l__compounds_ana_b_tl
+              {
+                \tl_put_right:Ne #1
+                  {
+                    \exp_not:N \siunitx_quantity:nn
+                      { \exp_not:V \l__compounds_ana_b_tl } { \exp_not:n {#3} }
+                  }
+              }
+              { \tl_put_right:NV #1 \l__compounds_ana_b_tl }
+          }
+      }
+  }
+\cs_generate_variant:Nn \str_head:n { e }
+\cs_generate_variant:Nn \tl_to_str:n { V }
+\cs_generate_variant:Nn \tl_tail:n { V }
+\cs_generate_variant:Nn \str_if_eq_p:nn { Vn }
+% #1 = tl, #2 and #3 = range parts, #4 = unit
+\cs_new_protected:Npn \__compounds_ana_put_qrange:Nnw #1#2 -- #3 \s__compounds_ana_stop #4
+  {
+    \tl_set:Ne \l__compounds_ana_a_tl { \tl_trim_spaces:n {#2} }
+    \tl_set:Ne \l__compounds_ana_c_tl { \tl_trim_spaces:n {#3} }
+    \bool_set_false:N \l__compounds_ana_flag_bool
+    \siunitx_if_number:VT \l__compounds_ana_a_tl
+      {
+        \siunitx_if_number:VT \l__compounds_ana_c_tl
+          { \bool_set_true:N \l__compounds_ana_flag_bool }
+      }
+    \bool_if:NTF \l__compounds_ana_flag_bool
+      {
+        \tl_put_right:Ne #1
+          {
+            \exp_not:N \siunitx_quantity_range:nnn
+              { \exp_not:V \l__compounds_ana_a_tl }
+              { \exp_not:V \l__compounds_ana_c_tl }
+              { \exp_not:n {#4} }
+          }
+      }
+      { \tl_put_right:Nn #1 { #2 -- #3 } }
+  }
+
+% Formula rule: names/formula-cmd if the module `names` is loaded
+\cs_new_protected:Npn \__compounds_ana_put_formula:Nn #1#2
+  {
+    \cs_if_exist:NTF \__compounds_apply_formula_cmd:n
+      { \tl_put_right:Nn #1 { \__compounds_apply_formula_cmd:n {#2} } }
+      { \tl_put_right:Nn #1 {#2} }
+  }
+\cs_generate_variant:Nn \__compounds_ana_put_formula:Nn { NV }
+
+% Ion: a final + or -, optionally with a number before it, as superscript
+\tl_new:N \l__compounds_ana_ion_tl
+\tl_new:N \l__compounds_ana_ion_sup_tl
+\cs_new_protected:Npn \__compounds_ana_put_ion:Nn #1#2
+  {
+    \tl_set:Ne \l__compounds_ana_ion_tl { \tl_trim_spaces:n {#2} }
+    \tl_clear:N \l__compounds_ana_ion_sup_tl
+    \str_set:Ne \l__compounds_ana_a_str { \str_item:en { \tl_to_str:V \l__compounds_ana_ion_tl } { -1 } }
+    \bool_lazy_or:nnT
+      { \str_if_eq_p:Vn \l__compounds_ana_a_str { + } }
+      { \str_if_eq_p:Vn \l__compounds_ana_a_str { - } }
+      {
+        % move the sign and the digits before it into the superscript
+        \tl_set:NV \l__compounds_ana_ion_sup_tl \l__compounds_ana_a_str
+        \tl_set:Ne \l__compounds_ana_ion_tl
+          { \str_range:enn { \tl_to_str:V \l__compounds_ana_ion_tl } { 1 } { -2 } }
+        \bool_set_true:N \l__compounds_ana_flag_bool
+        \bool_do_while:Nn \l__compounds_ana_flag_bool
+          {
+            \str_set:Ne \l__compounds_ana_b_str { \str_item:en { \l__compounds_ana_ion_tl } { -1 } }
+            \bool_lazy_and:nnTF
+              { ! \str_if_empty_p:N \l__compounds_ana_b_str }
+              { \__compounds_ana_if_digit_p:V \l__compounds_ana_b_str }
+              {
+                \tl_put_left:NV \l__compounds_ana_ion_sup_tl \l__compounds_ana_b_str
+                \tl_set:Ne \l__compounds_ana_ion_tl
+                  { \str_range:enn { \l__compounds_ana_ion_tl } { 1 } { -2 } }
+              }
+              { \bool_set_false:N \l__compounds_ana_flag_bool }
+          }
+        % the remaining text is rescanned so that commands in it work
+        \tl_set_rescan:Nne \l__compounds_ana_ion_tl { } { \l__compounds_ana_ion_tl }
+      }
+    \tl_put_right:NV #1 \l__compounds_ana_ion_tl
+    \tl_if_empty:NF \l__compounds_ana_ion_sup_tl
+      {
+        \tl_put_right:Ne #1
+          { \exp_not:N \textsuperscript { \exp_not:V \l__compounds_ana_ion_sup_tl } }
+      }
+  }
+\cs_generate_variant:Nn \str_item:nn { en }
+\cs_generate_variant:Nn \str_range:nnn { enn }
+\cs_generate_variant:Nn \tl_set_rescan:Nnn { Nne }
+\prg_new_conditional:Npnn \__compounds_ana_if_digit:n #1 { p }
+  {
+    \bool_lazy_and:nnTF
+      { \int_compare_p:nNn { `#1 } > { `0 - 1 } }
+      { \int_compare_p:nNn { `#1 } < { `9 + 1 } }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+\cs_generate_variant:Nn \__compounds_ana_if_digit_p:n { V }
+
+% Split a nucleus such as 13C into mass number (#2) and element (#3)
+\cs_new_protected:Npn \__compounds_ana_split_nucleus:nNN #1#2#3
+  {
+    \tl_clear:N #2
+    \tl_clear:N #3
+    \bool_set_true:N \l__compounds_ana_flag_bool
+    \str_map_inline:nn {#1}
+      {
+        \bool_lazy_and:nnTF
+          { \l__compounds_ana_flag_bool }
+          { \__compounds_ana_if_digit_p:n {##1} }
+          { \tl_put_right:Nn #2 {##1} }
+          {
+            \bool_set_false:N \l__compounds_ana_flag_bool
+            \tl_put_right:Nn #3 {##1}
+          }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ana_split_nucleus:nNN { eNN }
+
+% =============================================================================
+% Solvents (§6): database entry, else built-in table, else text as given
+% =============================================================================
+
+\prop_const_from_keyval:Nn \c__compounds_ana_solvents_prop
+  {
+    CDCl3      = { CDCl\textsubscript{3} } ,
+    DMSO-d6    = { DMSO-\textit{d}\textsubscript{6} } ,
+    C6D6       = { C\textsubscript{6}D\textsubscript{6} } ,
+    CD2Cl2     = { CD\textsubscript{2}Cl\textsubscript{2} } ,
+    MeOD       = { CD\textsubscript{3}OD } ,
+    THF-d8     = { THF-\textit{d}\textsubscript{8} } ,
+    acetone-d6 = { acetone-\textit{d}\textsubscript{6} } ,
+    toluene-d8 = { toluene-\textit{d}\textsubscript{8} } ,
+    CD3CN      = { CD\textsubscript{3}CN } ,
+    D2O        = { D\textsubscript{2}O } ,
+  }
+
+\str_new:N \l__compounds_ana_solv_str
+\str_new:N \l__compounds_ana_solv_canon_str
+\tl_new:N  \l__compounds_ana_solv_tl
+
+\cs_new_protected:Npn \__compounds_ana_put_solvent:Nn #1#2
+  {
+    \str_set:Ne \l__compounds_ana_solv_str { \tl_trim_spaces:e { \tl_to_str:n {#2} } }
+    \bool_set_false:N \l__compounds_ana_flag_bool
+    \compounds_id_if_plain:VT \l__compounds_ana_solv_str
+      {
+        \compounds_id_normalize_syntactic:VN \l__compounds_ana_solv_str
+          \l__compounds_ana_solv_canon_str
+        \compounds_registry_if_exist:VTF \l__compounds_ana_solv_canon_str
+          {
+            \bool_set_true:N \l__compounds_ana_flag_bool
+            \compounds_registry_get:VnNTF \l__compounds_ana_solv_canon_str { formula }
+              \l__compounds_ana_solv_tl
+              { \__compounds_ana_put_formula:NV #1 \l__compounds_ana_solv_tl }
+              {
+                \compounds_lang_resolve_field:VnVNTF \l__compounds_ana_solv_canon_str
+                  { acronym } \l__compounds_ana_lang_override_str \l__compounds_ana_solv_tl
+                  { \tl_put_right:NV #1 \l__compounds_ana_solv_tl }
+                  {
+                    \compounds_lang_resolve_field:VnVNTF \l__compounds_ana_solv_canon_str
+                      { name } \l__compounds_ana_lang_override_str \l__compounds_ana_solv_tl
+                      { \tl_put_right:NV #1 \l__compounds_ana_solv_tl }
+                      { \tl_put_right:Nn #1 {#2} }
+                  }
+              }
+          }
+          { }
+      }
+    \bool_if:NF \l__compounds_ana_flag_bool
+      {
+        \prop_get:NVNTF \c__compounds_ana_solvents_prop \l__compounds_ana_solv_str
+          \l__compounds_ana_solv_tl
+          { \tl_put_right:NV #1 \l__compounds_ana_solv_tl }
+          { \tl_put_right:Nn #1 {#2} }
+      }
+  }
+\cs_generate_variant:Nn \compounds_id_if_plain:nT { VT }
+\cs_generate_variant:Nn \prop_get:NnNTF { NVNTF }
+\cs_generate_variant:Nn \__compounds_ana_put_solvent:Nn { NV }
+
+% =============================================================================
+% Templates (§5)
+% =============================================================================
+
+% Keys with placeholders become macros at declaration: each placeholder group
+% such as {number} becomes a parameter. Filling a value is then one
+% expansion step, at any brace depth.
+%   heading-format  \..._heading-format:n    {number}
+%   nmr-header      \..._nmr-header:nnn      {label} {conditions} {element}
+%                   \..._nmr-header-nocond:nnn  the same without
+%                   "({conditions})" and one space next to it
+%   int-format      \..._int-format:nn       {n} {element}
+%   j-format        \..._j-format:nn         {symbol} {values}
+% Other keys are stored in \g__compounds_ana_tpl_<name>_prop.
+
+\str_new:N \l__compounds_ana_cmp_str
+\tl_new:N  \l__compounds_ana_cmp_tl
+\str_new:N \l__compounds_ana_tpl_name_str
+
+% #1 = value, #2 = placeholder names for #1, #2, ...; result in
+% \l__compounds_ana_cmp_tl, scanned with the document catcodes
+\cs_new_protected:Npn \__compounds_ana_compile:nn #1#2
+  {
+    \str_set:Nn \l__compounds_ana_cmp_str {#1}
+    \__compounds_ana_compile_str:n {#2}
+  }
+\cs_new_protected:Npn \__compounds_ana_compile_str:n #1
+  {
+    \int_zero:N \l_tmpa_int
+    \clist_map_inline:nn {#1}
+      {
+        \int_incr:N \l_tmpa_int
+        \str_replace_all:Nee \l__compounds_ana_cmp_str
+          { \c_left_brace_str ##1 \c_right_brace_str }
+          { \c_hash_str \int_use:N \l_tmpa_int }
+      }
+    \tl_set_rescan:NnV \l__compounds_ana_cmp_tl
+      {
+        \sys_if_engine_luatex:TF
+          { \tex_catcodetable:D \c_document_cctab }
+          { \cctab_select:N \c_document_cctab }
+      }
+      \l__compounds_ana_cmp_str
+  }
+\cs_generate_variant:Nn \tl_set_rescan:Nnn { NnV }
+
+% #1 = key, #2 = signature, #3 = placeholder names, #4 = value
+\cs_new_protected:Npn \__compounds_ana_tpl_put_cs:nnnn #1#2#3#4
+  {
+    \__compounds_ana_compile:nn {#4} {#3}
+    \exp_args:NcV \cs_gset:Nn
+      { __compounds_ana_tpl_ \l__compounds_ana_tpl_name_str _ #1 : #2 }
+      \l__compounds_ana_cmp_tl
+  }
+\cs_new_protected:Npn \__compounds_ana_tpl_put_header:n #1
+  {
+    \__compounds_ana_tpl_put_cs:nnnn { nmr-header } { nnn } { label , conditions , element } {#1}
+    \str_set:Nn \l__compounds_ana_cmp_str {#1}
+    \str_replace_all:Nnn \l__compounds_ana_cmp_str { ~({conditions}) } { }
+    \str_replace_all:Nnn \l__compounds_ana_cmp_str { ({conditions})~ } { }
+    \str_replace_all:Nnn \l__compounds_ana_cmp_str { ({conditions}) } { }
+    \__compounds_ana_compile_str:n { label , conditions , element }
+    \exp_args:NcV \cs_gset:Nn
+      { __compounds_ana_tpl_ \l__compounds_ana_tpl_name_str _nmr-header-nocond:nnn }
+      \l__compounds_ana_cmp_tl
+  }
+\cs_new_protected:Npn \__compounds_ana_tpl_put_raw:nn #1#2
+  {
+    \prop_gput:cnn { g__compounds_ana_tpl_ \l__compounds_ana_tpl_name_str _prop }
+      {#1} {#2}
+  }
+\cs_generate_variant:Nn \__compounds_ana_tpl_put_raw:nn { nV }
+
+\clist_const:Nn \c__compounds_ana_tpl_cs_clist
+  {
+    heading-format:n , nmr-header:nnn , nmr-header-nocond:nnn ,
+    int-format:nn , j-format:nn
+  }
+
+% Copy template #1 into template #2
+\cs_new_protected:Npn \__compounds_ana_tpl_copy:nn #1#2
+  {
+    \prop_gset_eq:cc { g__compounds_ana_tpl_ #2 _prop } { g__compounds_ana_tpl_ #1 _prop }
+    \clist_map_inline:Nn \c__compounds_ana_tpl_cs_clist
+      { \cs_gset_eq:cc { __compounds_ana_tpl_ #2 _ ##1 } { __compounds_ana_tpl_ #1 _ ##1 } }
+  }
+\cs_generate_variant:Nn \__compounds_ana_tpl_copy:nn { VV , nV }
+
+\keys_define:nn { compounds/analytics-template }
+  {
+    inherit .groups:n = { inherit } ,
+    inherit .code:n =
+      {
+        \str_set:Ne \l__compounds_ana_a_str { \tl_trim_spaces:e { \tl_to_str:n {#1} } }
+        \prop_if_exist:cTF { g__compounds_ana_tpl_ \l__compounds_ana_a_str _prop }
+          { \__compounds_ana_tpl_copy:VV \l__compounds_ana_a_str \l__compounds_ana_tpl_name_str }
+          { \msg_error:nnV { compounds } { analytics-unknown-template } \l__compounds_ana_a_str }
+      } ,
+    layout .choice: ,
+    layout / block  .code:n = { \__compounds_ana_tpl_put_raw:nn { layout } { block } } ,
+    layout / run-in .code:n = { \__compounds_ana_tpl_put_raw:nn { layout } { run-in } } ,
+    label-width    .code:n = { \__compounds_ana_tpl_put_raw:nn { label-width } {#1} } ,
+    label-format   .code:n = { \__compounds_ana_tpl_put_raw:nn { label-format } {#1} } ,
+    heading-format .code:n =
+      { \__compounds_ana_tpl_put_cs:nnnn { heading-format } { n } { number } {#1} } ,
+    technique-end  .code:n = { \__compounds_ana_tpl_put_raw:nn { technique-end } {#1} } ,
+    nmr-header     .code:n = { \__compounds_ana_tpl_put_header:n {#1} } ,
+    peak-order     .code:n =
+      {
+        \clist_set:Ne \l_tmpa_clist { \tl_to_str:n {#1} }
+        \__compounds_ana_tpl_put_raw:nV { peak-order } \l_tmpa_clist
+      } ,
+    peak-sep       .code:n = { \__compounds_ana_tpl_put_raw:nn { peak-sep } {#1} } ,
+    value-sep      .code:n = { \__compounds_ana_tpl_put_raw:nn { value-sep } {#1} } ,
+    j-format       .code:n =
+      { \__compounds_ana_tpl_put_cs:nnnn { j-format } { nn } { symbol , values } {#1} } ,
+    int-format     .code:n =
+      { \__compounds_ana_tpl_put_cs:nnnn { int-format } { nn } { n , element } {#1} } ,
+  }
+\cs_generate_variant:Nn \clist_set:Nn { Ne }
+
+\cs_new_protected:Npn \__compounds_ana_declare_template:nn #1#2
+  {
+    \str_set:Ne \l__compounds_ana_tpl_name_str { \tl_trim_spaces:e { \tl_to_str:n {#1} } }
+    \prop_gclear_new:c { g__compounds_ana_tpl_ \l__compounds_ana_tpl_name_str _prop }
+    % Start from the defaults, then from the inherited template
+    \prop_if_exist:cT { g__compounds_ana_tpl_ @defaults _prop }
+      { \__compounds_ana_tpl_copy:nV { @defaults } \l__compounds_ana_tpl_name_str }
+    \keys_set_groups:nnn { compounds/analytics-template } { inherit } {#2}
+    \keys_set_exclude_groups:nnn { compounds/analytics-template } { inherit } {#2}
+  }
+
+\NewDocumentCommand \DeclareCompoundCharacterizationTemplate { m m }
+  {
+    \bool_if:NTF \g__compounds_in_document_bool
+      {
+        \msg_error:nne { compounds } { preamble-only }
+          { \token_to_str:N \DeclareCompoundCharacterizationTemplate }
+      }
+      { \__compounds_ana_declare_template:nn {#1} {#2} }
+  }
+\cs_generate_variant:Nn \msg_error:nnn { nne }
+
+% Built-in defaults (used for templates without `inherit`) and templates.
+% Values are written in expl3 syntax: `~` is a space.
+\__compounds_ana_declare_template:nn { @defaults }
+  {
+    layout = block ,
+    label-width = 7em ,
+    label-format = \normalfont ,
+    heading-format = { \textbf{{number}}\par } ,
+    technique-end = { } ,
+    nmr-header = { ({conditions})~$\delta$ } ,
+    peak-order = { m , J , int , assign } ,
+    peak-sep = { ,~ } ,
+    value-sep = { ,~ } ,
+    j-format = { {symbol}~=~{values}\,Hz } ,
+    int-format = { {n}{element} } ,
+  }
+\__compounds_ana_declare_template:nn { thesis } { }
+\__compounds_ana_declare_template:nn { acs }
+  {
+    layout = run-in ,
+    heading-format = { \textbf{{number}}:~ } ,
+    technique-end = { . } ,
+    nmr-header = { {label}~({conditions})~$\delta$ } ,
+  }
+\__compounds_ana_declare_template:nn { wiley }
+  {
+    inherit = acs ,
+    nmr-header = { {label}~({conditions})~$\delta$~= } ,
+    j-format = { {symbol}={values}\,Hz } ,
+  }
+\__compounds_ana_declare_template:nn { rsc }
+  {
+    inherit = acs ,
+    nmr-header = { $\delta$\textsubscript{{element}}~({conditions}) } ,
+    peak-order = { int , m , J , assign } ,
+    j-format = { {symbol}~{values} } ,
+    int-format = { {n}\nobreakspace{element} } ,
+  }
+
+% Active template, set at the start of the environment
+\cs_new:Npn \__compounds_ana_t_heading:n #1 { }
+\cs_new:Npn \__compounds_ana_t_header:nnn #1#2#3 { }
+\cs_new:Npn \__compounds_ana_t_header_nocond:nnn #1#2#3 { }
+\cs_new:Npn \__compounds_ana_t_int:nn #1#2 { }
+\cs_new:Npn \__compounds_ana_t_j:nn #1#2 { }
+
+\cs_new_protected:Npn \__compounds_ana_load_template:
+  {
+    \prop_if_exist:cF { g__compounds_ana_tpl_ \l__compounds_ana_template_str _prop }
+      {
+        \msg_error:nnV { compounds } { analytics-unknown-template }
+          \l__compounds_ana_template_str
+        \str_set:Nn \l__compounds_ana_template_str { thesis }
+      }
+    \__compounds_ana_tpl_get:nN { layout } \l__compounds_ana_c_tl
+    \str_set:NV \l__compounds_ana_t_layout_str \l__compounds_ana_c_tl
+    \__compounds_ana_tpl_get:nN { label-width } \l__compounds_ana_c_tl
+    \dim_set:Nn \l__compounds_ana_t_label_width_dim { \l__compounds_ana_c_tl }
+    \__compounds_ana_tpl_get:nN { label-format } \l__compounds_ana_t_label_format_tl
+    \__compounds_ana_tpl_get:nN { technique-end } \l__compounds_ana_t_end_tl
+    \__compounds_ana_tpl_get:nN { peak-order } \l__compounds_ana_c_tl
+    \clist_set:NV \l__compounds_ana_t_peak_order_clist \l__compounds_ana_c_tl
+    \__compounds_ana_tpl_get:nN { peak-sep } \l__compounds_ana_t_peak_sep_tl
+    \__compounds_ana_tpl_get:nN { value-sep } \l__compounds_ana_t_value_sep_tl
+    \cs_set_eq:Nc \__compounds_ana_t_heading:n
+      { __compounds_ana_tpl_ \l__compounds_ana_template_str _heading-format:n }
+    \cs_set_eq:Nc \__compounds_ana_t_header:nnn
+      { __compounds_ana_tpl_ \l__compounds_ana_template_str _nmr-header:nnn }
+    \cs_set_eq:Nc \__compounds_ana_t_header_nocond:nnn
+      { __compounds_ana_tpl_ \l__compounds_ana_template_str _nmr-header-nocond:nnn }
+    \cs_set_eq:Nc \__compounds_ana_t_int:nn
+      { __compounds_ana_tpl_ \l__compounds_ana_template_str _int-format:nn }
+    \cs_set_eq:Nc \__compounds_ana_t_j:nn
+      { __compounds_ana_tpl_ \l__compounds_ana_template_str _j-format:nn }
+  }
+\cs_new_protected:Npn \__compounds_ana_tpl_get:nN #1#2
+  {
+    \prop_get:cnNF { g__compounds_ana_tpl_ \l__compounds_ana_template_str _prop } {#1} #2
+      { \prop_get:cnN { g__compounds_ana_tpl_ @defaults _prop } {#1} #2 }
+  }
+\cs_generate_variant:Nn \prop_get:NnNF { cnNF }
+\cs_generate_variant:Nn \prop_get:NnN { cnN }
+\cs_generate_variant:Nn \clist_set:Nn { NV }
+
+% Fill a template macro: #1 = tl that receives the result, #2 = template
+% macro, then its arguments; the macro is expanded once
+\cs_new_protected:Npn \__compounds_ana_fill:NNn #1#2#3
+  { \tl_set:No #1 { #2 {#3} } }
+\cs_new_protected:Npn \__compounds_ana_fill:NNnn #1#2#3#4
+  { \tl_set:No #1 { #2 {#3} {#4} } }
+\cs_new_protected:Npn \__compounds_ana_fill:NNnnn #1#2#3#4#5
+  { \tl_set:No #1 { #2 {#3} {#4} {#5} } }
+\cs_generate_variant:Nn \__compounds_ana_fill:NNnn { NNVV , NNeV , NNnV }
+\cs_generate_variant:Nn \__compounds_ana_fill:NNnnn { NNVVV }
+
+% =============================================================================
+% Settings keys
+% =============================================================================
+
+\keys_define:nn { compounds }
+  {
+    analytics/template .code:n =
+      { \str_set:Ne \l__compounds_ana_template_str { \tl_trim_spaces:e { \tl_to_str:n {#1} } } } ,
+    analytics/heading .choices:nn = { number , none }
+      { \str_set:Ne \l__compounds_ana_heading_str { \l_keys_choice_tl } } ,
+    analytics/shortcuts .code:n =
+      {
+        \bool_if:NTF \g__compounds_in_document_bool
+          { \msg_error:nnn { compounds } { key-preamble-only } { analytics/shortcuts } }
+          { \clist_gset:Ne \g__compounds_ana_shortcuts_clist { \tl_to_str:n {#1} } }
+      } ,
+    analytics/lang .code:n =
+      {
+        \str_set:Ne \l__compounds_ana_lang_override_str
+          { \str_lowercase:e { \tl_trim_spaces:e { \tl_to_str:n {#1} } } }
+      } ,
+    analytics/siunitx .tl_set:N = \l__compounds_ana_siunitx_tl ,
+    analytics/check .bool_set:N = \l__compounds_ana_check_bool ,
+  }
+\cs_generate_variant:Nn \clist_gset:Nn { Ne }
+
+\keys_define:nn { compounds/analytics-call }
+  {
+    template .code:n =
+      { \str_set:Ne \l__compounds_ana_template_str { \tl_trim_spaces:e { \tl_to_str:n {#1} } } } ,
+    heading .choices:nn = { number , none }
+      { \str_set:Ne \l__compounds_ana_heading_str { \l_keys_choice_tl } } ,
+    lang .code:n =
+      {
+        \str_set:Ne \l__compounds_ana_lang_override_str
+          { \str_lowercase:e { \tl_trim_spaces:e { \tl_to_str:n {#1} } } }
+      } ,
+    siunitx .tl_set:N = \l__compounds_ana_call_siunitx_tl ,
+  }
+
+% =============================================================================
+% Output: block and run-in layout
+% =============================================================================
+
+% Test hook: receives label, separator and text of every technique
+\cs_new_protected:Npn \__compounds_ana_trace:nnn #1#2#3 { }
+\cs_generate_variant:Nn \__compounds_ana_trace:nnn { VVV }
+
+\cs_new_protected:Npn \__compounds_ana_block_par:nn #1#2
+  {
+    \par
+    \group_begin:
+      \skip_add:Nn \leftskip { \l__compounds_ana_t_label_width_dim }
+      \noindent
+      \hbox_set:Nn \l__compounds_ana_label_box
+        { \l__compounds_ana_t_label_format_tl #1 }
+      \skip_horizontal:n { - \l__compounds_ana_t_label_width_dim }
+      \dim_compare:nNnTF
+        { \box_wd:N \l__compounds_ana_label_box + 0.5em }
+        < { \l__compounds_ana_t_label_width_dim }
+        {
+          \hbox_to_wd:nn { \l__compounds_ana_t_label_width_dim }
+            { \box_use_drop:N \l__compounds_ana_label_box \hfil }
+        }
+        { \box_use_drop:N \l__compounds_ana_label_box \c_space_tl }
+      #2
+      \par
+    \group_end:
+  }
+\cs_generate_variant:Nn \__compounds_ana_block_par:nn { VV }
+
+% Print the technique held in the out_ variables
+\cs_new_protected:Npn \__compounds_ana_emit:
+  {
+    \tl_put_right:NV \l__compounds_ana_out_text_tl \l__compounds_ana_t_end_tl
+    \__compounds_ana_trace:VVV
+      \l__compounds_ana_out_label_tl
+      \l__compounds_ana_out_sep_tl
+      \l__compounds_ana_out_text_tl
+    \str_if_eq:VnTF \l__compounds_ana_t_layout_str { block }
+      {
+        \__compounds_ana_block_par:VV
+          \l__compounds_ana_out_label_tl \l__compounds_ana_out_text_tl
+      }
+      {
+        \mode_leave_vertical:
+        \l__compounds_ana_out_label_tl
+        \l__compounds_ana_out_sep_tl
+        \l__compounds_ana_out_text_tl
+      }
+  }
+
+% siunitx setup for the module's own output, inside the group of a technique
+\cs_new_protected:Npn \__compounds_ana_siunitx_setup:
+  {
+    \keys_set:nn { siunitx }
+      {
+        range-phrase = \textendash ,
+        range-units = single ,
+        print-implicit-plus = false ,
+      }
+    \__compounds_siunitx_apply_decimal_marker:V \l__compounds_ana_lang_str
+    \tl_if_empty:NF \l__compounds_ana_siunitx_tl
+      { \keys_set:nV { siunitx } \l__compounds_ana_siunitx_tl }
+    \tl_if_empty:NF \l__compounds_ana_call_siunitx_tl
+      { \keys_set:nV { siunitx } \l__compounds_ana_call_siunitx_tl }
+  }
+
+% Append " (<items>)" with the non-empty items of seq #2, separated by ", "
+\cs_new_protected:Npn \__compounds_ana_put_paren_seq:NN #1#2
+  {
+    \seq_if_empty:NF #2
+      {
+        \tl_put_right:Nn #1 { ~( }
+        \tl_put_right:Ne #1 { \seq_use:Nn #2 { ,~ } }
+        \tl_put_right:Nn #1 { ) }
+      }
+  }
+
+% =============================================================================
+% Techniques (§3)
+% =============================================================================
+
+% Option values (cleared before every technique)
+\clist_const:Nn \c__compounds_ana_opt_clist
+  {
+    nucleus , freq , solvent , temperature , method , ion , formula ,
+    calcd , found , pressure , eluent , wavelength , conc
+  }
+\clist_map_inline:Nn \c__compounds_ana_opt_clist
+  { \tl_new:c { l__compounds_ana_o_ #1 _tl } }
+\bool_new:N \l__compounds_ana_o_dec_bool
+
+\cs_new_protected:Npn \__compounds_ana_opt_keys:nn #1#2
+  {
+    \clist_map_inline:nn {#2}
+      {
+        \keys_define:nn { compounds/analytics-tech/#1 }
+          { ##1 .tl_set:c = { l__compounds_ana_o_ ##1 _tl } }
+      }
+  }
+\__compounds_ana_opt_keys:nn { nmr } { nucleus , freq , solvent , temperature }
+\__compounds_ana_opt_keys:nn { ir } { method }
+\__compounds_ana_opt_keys:nn { ms } { method }
+\__compounds_ana_opt_keys:nn { hrms-data } { method , ion , formula , calcd , found }
+\__compounds_ana_opt_keys:nn { ea-data } { formula , calcd , found }
+\__compounds_ana_opt_keys:nn { mp } { pressure }
+\__compounds_ana_opt_keys:nn { bp } { pressure }
+\__compounds_ana_opt_keys:nn { rf } { eluent }
+\__compounds_ana_opt_keys:nn { rotation } { temperature , wavelength , conc , solvent }
+\__compounds_ana_opt_keys:nn { uvvis } { solvent }
+\keys_define:nn { compounds/analytics-tech/mp }
+  { dec .bool_set:N = \l__compounds_ana_o_dec_bool }
+\keys_define:nn { compounds/analytics-tech/bp }
+  { dec .bool_set:N = \l__compounds_ana_o_dec_bool }
+\keys_define:nn { compounds/analytics-tech/hrms } { }
+\keys_define:nn { compounds/analytics-tech/ea } { }
+
+% Stored as strings, so that they compare equal to names given by the user
+\clist_const:Ne \c__compounds_ana_builtin_clist
+  { \tl_to_str:n { nmr , ir , ms , hrms , ea , mp , bp , rf , rotation , uvvis } }
+\prop_const_from_keyval:Nn \c__compounds_ana_builtin_shortcut_prop
+  {
+    nmr = NMR , ir = IR , ms = MS , hrms = HRMS , ea = EA , mp = MP , bp = BP ,
+    rf = Rf , rotation = OptRot , uvvis = UV ,
+  }
+
+% User techniques: \g__compounds_ana_user_<name>_prop with label, label-<lang>,
+% shortcut and format
+\seq_new:N \g__compounds_ana_user_seq
+\str_new:N \l__compounds_ana_tech_str
+
+\cs_new_protected:Npn \__compounds_ana_technique:nnn #1#2#3
+  {
+    \str_set:Ne \l__compounds_ana_tech_str { \tl_trim_spaces:e { \tl_to_str:n {#2} } }
+    \clist_if_in:NVTF \c__compounds_ana_builtin_clist \l__compounds_ana_tech_str
+      { \__compounds_ana_run_builtin:nn {#1} {#3} }
+      {
+        \seq_if_in:NVTF \g__compounds_ana_user_seq \l__compounds_ana_tech_str
+          { \__compounds_ana_run_user:nn {#1} {#3} }
+          { \__compounds_ana_unknown_technique:V \l__compounds_ana_tech_str }
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_ana_unknown_technique:n #1
+  {
+    \msg_error:nnne { compounds } { analytics-unknown-technique } {#1}
+      {
+        \clist_use:Nn \c__compounds_ana_builtin_clist { ,~ }
+        \seq_if_empty:NF \g__compounds_ana_user_seq
+          { ,~ \seq_use:Nn \g__compounds_ana_user_seq { ,~ } }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ana_unknown_technique:n { V }
+\cs_generate_variant:Nn \msg_error:nnnn { nnne }
+
+\cs_new_protected:Npn \__compounds_ana_run_builtin:nn #1#2
+  {
+    \group_begin:
+      \__compounds_ana_siunitx_setup:
+      \clist_map_inline:Nn \c__compounds_ana_opt_clist
+        { \tl_clear:c { l__compounds_ana_o_ ##1 _tl } }
+      \bool_set_false:N \l__compounds_ana_o_dec_bool
+      \use:e
+        {
+          \exp_not:N \keys_set:nn
+            { compounds/analytics-tech/ \l__compounds_ana_tech_str }
+            { \exp_not:n {#1} }
+        }
+      \tl_clear:N \l__compounds_ana_out_label_tl
+      \tl_set:Nn \l__compounds_ana_out_sep_tl { :~ }
+      \tl_clear:N \l__compounds_ana_out_text_tl
+      \use:c { __compounds_ana_tech_ \l__compounds_ana_tech_str :n } {#2}
+    \group_end:
+  }
+
+\cs_new_protected:Npn \__compounds_ana_run_user:nn #1#2
+  {
+    \group_begin:
+      \__compounds_ana_siunitx_setup:
+      \tl_clear:N \l__compounds_ana_out_label_tl
+      \prop_get:cnNF { g__compounds_ana_user_ \l__compounds_ana_tech_str _prop }
+        { label- \l__compounds_ana_lang_str } \l__compounds_ana_out_label_tl
+        {
+          \prop_get:cnNF { g__compounds_ana_user_ \l__compounds_ana_tech_str _prop }
+            { label } \l__compounds_ana_out_label_tl
+            { \tl_set:NV \l__compounds_ana_out_label_tl \l__compounds_ana_tech_str }
+        }
+      \tl_set:Nn \l__compounds_ana_out_sep_tl { :~ }
+      \prop_get:cnN { g__compounds_ana_user_ \l__compounds_ana_tech_str _prop }
+        { format } \l__compounds_ana_a_tl
+      \tl_set:Ne \l__compounds_ana_out_text_tl
+        { \exp_not:V \l__compounds_ana_a_tl { \exp_not:n {#1} } { \exp_not:n {#2} } }
+      \__compounds_ana_emit:
+    \group_end:
+  }
+\cs_generate_variant:Nn \prop_get:NnN { cnN }
+
+% Label part with method or solvent in parentheses: "<label> (<x>)"
+\cs_new_protected:Npn \__compounds_ana_label_with:nN #1#2
+  {
+    \tl_set:Ne \l__compounds_ana_out_label_tl { \__compounds_ana_label:n {#1} }
+    \tl_if_blank:VF #2
+      {
+        \tl_put_right:Nn \l__compounds_ana_out_label_tl { ~( }
+        \tl_put_right:NV \l__compounds_ana_out_label_tl #2
+        \tl_put_right:Nn \l__compounds_ana_out_label_tl { ) }
+      }
+  }
+\cs_generate_variant:Nn \tl_if_blank:nF { VF }
+
+% List data "<value> (<remark>), ...": #1 = data, #2 = true if numbers
+% print through siunitx. Remarks are kept as given.
+\bool_new:N \l__compounds_ana_any_remark_bool
+\cs_new_protected:Npn \__compounds_ana_put_list:Nn #1#2
+  {
+    \seq_set_split:Nnn \l__compounds_ana_items_seq { , } {#2}
+    \seq_remove_all:Nn \l__compounds_ana_items_seq { }
+    \bool_set_true:N \l__compounds_ana_first_bool
+    \bool_set_false:N \l__compounds_ana_any_remark_bool
+    \seq_map_inline:Nn \l__compounds_ana_items_seq
+      {
+        \bool_if:NTF \l__compounds_ana_first_bool
+          { \bool_set_false:N \l__compounds_ana_first_bool }
+          { \tl_put_right:Nn #1 { ,~ } }
+        \tl_if_in:nnTF {##1} { ( }
+          { \__compounds_ana_put_item:Nw #1 ##1 \s__compounds_ana_stop }
+          { \__compounds_ana_put_number:Nn #1 {##1} }
+      }
+  }
+\cs_new_protected:Npn \__compounds_ana_put_item:Nw #1#2 ( #3 ) #4 \s__compounds_ana_stop
+  {
+    \bool_set_true:N \l__compounds_ana_any_remark_bool
+    \__compounds_ana_put_number:Nn #1 {#2}
+    \tl_put_right:Nn #1 { ~(#3) }
+  }
+
+% ---- nmr -------------------------------------------------------------------
+
+\tl_new:N \l__compounds_ana_mass_tl
+\tl_new:N \l__compounds_ana_element_tl
+\tl_new:N \l__compounds_ana_peaks_tl
+\tl_new:N \l__compounds_ana_rest_tl
+\tl_new:N \l__compounds_ana_header_tl
+\seq_new:N \l__compounds_ana_cond_seq
+\tl_new:N \l__compounds_ana_cond_tl
+\bool_new:N \l__compounds_ana_nmr_open_bool
+
+\cs_new_protected:cpn { __compounds_ana_tech_nmr:n } #1
+  {
+    \tl_if_blank:VTF \l__compounds_ana_o_nucleus_tl
+      { \msg_error:nnV { compounds } { analytics-missing-nucleus } \l__compounds_ana_id_str }
+      {
+        \__compounds_ana_split_nucleus:eNN
+          { \tl_to_str:V \l__compounds_ana_o_nucleus_tl }
+          \l__compounds_ana_mass_tl \l__compounds_ana_element_tl
+        % conditions
+        \seq_clear:N \l__compounds_ana_cond_seq
+        \tl_if_blank:VF \l__compounds_ana_o_freq_tl
+          {
+            \seq_put_right:Ne \l__compounds_ana_cond_seq
+              {
+                \exp_not:N \siunitx_quantity:nn
+                  { \exp_not:V \l__compounds_ana_o_freq_tl } { \exp_not:N \mega \exp_not:N \hertz }
+              }
+          }
+        \tl_if_blank:VF \l__compounds_ana_o_solvent_tl
+          {
+            \tl_clear:N \l__compounds_ana_c_tl
+            \__compounds_ana_put_solvent:NV \l__compounds_ana_c_tl \l__compounds_ana_o_solvent_tl
+            \seq_put_right:NV \l__compounds_ana_cond_seq \l__compounds_ana_c_tl
+          }
+        \tl_if_blank:VF \l__compounds_ana_o_temperature_tl
+          {
+            \seq_put_right:Ne \l__compounds_ana_cond_seq
+              {
+                \exp_not:N \siunitx_quantity:nn
+                  { \exp_not:V \l__compounds_ana_o_temperature_tl } { \exp_not:N \kelvin }
+              }
+          }
+        \tl_set:Ne \l__compounds_ana_cond_tl { \seq_use:Nn \l__compounds_ana_cond_seq { ,~ } }
+        % signals
+        \tl_clear:N \l__compounds_ana_peaks_tl
+        \bool_set_true:N \l__compounds_ana_first_bool
+        \bool_set_true:N \l__compounds_ana_nmr_open_bool
+        \cs_set_eq:NN \__compounds_ana_nmr_done: \__compounds_ana_nmr_print:
+        \tl_set:Nn \l__compounds_ana_rest_tl {#1}
+        \__compounds_ana_nmr_next:
+      }
+  }
+
+\cs_new_protected:Npn \__compounds_ana_nmr_done: { }
+
+\cs_new_protected:Npn \__compounds_ana_nmr_next:
+  {
+    \tl_trim_spaces:N \l__compounds_ana_rest_tl
+    \tl_if_empty:NTF \l__compounds_ana_rest_tl
+      { \__compounds_ana_nmr_done: }
+      {
+        \tl_if_head_is_N_type:VTF \l__compounds_ana_rest_tl
+          {
+            \tl_if_head_eq_meaning:VNTF \l__compounds_ana_rest_tl \par
+              {
+                \tl_set:Ne \l__compounds_ana_rest_tl { \exp_not:e { \tl_tail:V \l__compounds_ana_rest_tl } }
+                \__compounds_ana_nmr_next:
+              }
+              {
+                \tl_if_head_eq_meaning:VNTF \l__compounds_ana_rest_tl \peak
+                  {
+                    \tl_set:Ne \l__compounds_ana_rest_tl { \exp_not:e { \tl_tail:V \l__compounds_ana_rest_tl } }
+                    \exp_last_unbraced:NV \__compounds_ana_peak_collect
+                      \l__compounds_ana_rest_tl \s__compounds_ana_stop
+                  }
+                  { \__compounds_ana_nmr_stray: }
+              }
+          }
+          { \__compounds_ana_nmr_stray: }
+      }
+  }
+\cs_generate_variant:Nn \tl_if_head_is_N_type:nTF { VTF }
+
+\cs_new_protected:Npn \__compounds_ana_nmr_stray:
+  {
+    \str_set:Ne \l__compounds_ana_a_str { \tl_to_str:V \l__compounds_ana_rest_tl }
+    \int_compare:nNnT { \str_count:N \l__compounds_ana_a_str } > { 40 }
+      { \str_set:Ne \l__compounds_ana_a_str { \str_range:Nnn \l__compounds_ana_a_str { 1 } { 40 } ... } }
+    \msg_error:nnVV { compounds } { analytics-stray-peak-text }
+      \l__compounds_ana_a_str \l__compounds_ana_id_str
+    \__compounds_ana_nmr_done:
+  }
+
+\NewDocumentCommand \__compounds_ana_peak_collect { +O{} +m }
+  {
+    \tl_if_eq:nnTF {#2} { \s__compounds_ana_stop }
+      {
+        \tl_set:Nn \l__compounds_ana_rest_tl { \peak }
+        \__compounds_ana_nmr_stray:
+      }
+      {
+        \__compounds_ana_peak:nn {#1} {#2}
+        \__compounds_ana_peak_rest:w
+      }
+  }
+\cs_new_protected:Npn \__compounds_ana_peak_rest:w #1 \s__compounds_ana_stop
+  {
+    \tl_set:Nn \l__compounds_ana_rest_tl {#1}
+    \__compounds_ana_nmr_next:
+  }
+
+\cs_new_protected:Npn \__compounds_ana_nmr_print:
+  {
+    \tl_set:Ne \l__compounds_ana_b_tl
+      { \__compounds_ana_nmr_label:VV \l__compounds_ana_mass_tl \l__compounds_ana_element_tl }
+    \tl_if_empty:NTF \l__compounds_ana_cond_tl
+      {
+        \__compounds_ana_fill:NNVVV \l__compounds_ana_header_tl
+          \__compounds_ana_t_header_nocond:nnn
+          \l__compounds_ana_b_tl \l__compounds_ana_cond_tl \l__compounds_ana_element_tl
+      }
+      {
+        \__compounds_ana_fill:NNVVV \l__compounds_ana_header_tl
+          \__compounds_ana_t_header:nnn
+          \l__compounds_ana_b_tl \l__compounds_ana_cond_tl \l__compounds_ana_element_tl
+      }
+    \str_if_eq:VnTF \l__compounds_ana_t_layout_str { block }
+      { \tl_set_eq:NN \l__compounds_ana_out_label_tl \l__compounds_ana_b_tl }
+      { \tl_clear:N \l__compounds_ana_out_label_tl }
+    \tl_clear:N \l__compounds_ana_out_sep_tl
+    \tl_set_eq:NN \l__compounds_ana_out_text_tl \l__compounds_ana_header_tl
+    \tl_if_empty:NF \l__compounds_ana_peaks_tl
+      {
+        \tl_put_right:Nn \l__compounds_ana_out_text_tl { ~ }
+        \tl_put_right:NV \l__compounds_ana_out_text_tl \l__compounds_ana_peaks_tl
+      }
+    \__compounds_ana_emit:
+  }
+\cs_generate_variant:Nn \__compounds_ana_nmr_label:nn { VV }
+
+% ---- \peak -------------------------------------------------------------------
+
+\clist_const:Nn \c__compounds_ana_peak_keys_clist { m , J , int , assign , note }
+\clist_map_inline:Nn \c__compounds_ana_peak_keys_clist
+  {
+    \tl_new:c { l__compounds_ana_p_ #1 _tl }
+    \keys_define:nn { compounds/analytics-peak }
+      { #1 .tl_set:c = { l__compounds_ana_p_ #1 _tl } }
+  }
+\tl_new:N  \l__compounds_ana_p_shift_tl
+\seq_new:N \l__compounds_ana_p_values_seq
+\seq_new:N \l__compounds_ana_p_missing_seq
+\tl_new:N  \l__compounds_ana_p_out_tl
+
+\cs_new_protected:Npn \__compounds_ana_peak:nn #1#2
+  {
+    \clist_map_inline:Nn \c__compounds_ana_peak_keys_clist
+      { \tl_clear:c { l__compounds_ana_p_ ##1 _tl } }
+    \keys_set:nn { compounds/analytics-peak } {#1}
+    \tl_set:Nn \l__compounds_ana_p_shift_tl {#2}
+    \bool_if:NT \l__compounds_ana_check_bool { \__compounds_ana_peak_check: }
+    % shift
+    \tl_clear:N \l__compounds_ana_p_out_tl
+    \tl_if_blank:nF {#2}
+      { \__compounds_ana_put_shift:Nn \l__compounds_ana_p_out_tl {#2} }
+    % values in template order
+    \seq_clear:N \l__compounds_ana_p_values_seq
+    \clist_map_inline:Nn \l__compounds_ana_t_peak_order_clist
+      { \use:c { __compounds_ana_peak_value_ ##1 : } }
+    \tl_if_blank:VF \l__compounds_ana_p_note_tl
+      { \seq_put_right:NV \l__compounds_ana_p_values_seq \l__compounds_ana_p_note_tl }
+    \seq_if_empty:NF \l__compounds_ana_p_values_seq
+      {
+        \tl_put_right:Nn \l__compounds_ana_p_out_tl { ~( }
+        \tl_put_right:Ne \l__compounds_ana_p_out_tl
+          {
+            \exp_args:NNV \seq_use:Nn \l__compounds_ana_p_values_seq
+              \l__compounds_ana_t_value_sep_tl
+          }
+        \tl_put_right:Nn \l__compounds_ana_p_out_tl { ) }
+      }
+    \bool_if:NTF \l__compounds_ana_first_bool
+      { \bool_set_false:N \l__compounds_ana_first_bool }
+      { \tl_put_right:NV \l__compounds_ana_peaks_tl \l__compounds_ana_t_peak_sep_tl }
+    \tl_put_right:NV \l__compounds_ana_peaks_tl \l__compounds_ana_p_out_tl
+  }
+
+\cs_new_protected:cpn { __compounds_ana_peak_value_m: }
+  {
+    \tl_if_blank:VF \l__compounds_ana_p_m_tl
+      { \seq_put_right:NV \l__compounds_ana_p_values_seq \l__compounds_ana_p_m_tl }
+  }
+\cs_new_protected:cpn { __compounds_ana_peak_value_assign: }
+  {
+    \tl_if_blank:VF \l__compounds_ana_p_assign_tl
+      { \seq_put_right:NV \l__compounds_ana_p_values_seq \l__compounds_ana_p_assign_tl }
+  }
+\cs_new_protected:cpn { __compounds_ana_peak_value_int: }
+  {
+    \tl_if_blank:VF \l__compounds_ana_p_int_tl
+      {
+        \__compounds_ana_fill:NNeV \l__compounds_ana_c_tl \__compounds_ana_t_int:nn
+          { \tl_trim_spaces:V \l__compounds_ana_p_int_tl } \l__compounds_ana_element_tl
+        \seq_put_right:NV \l__compounds_ana_p_values_seq \l__compounds_ana_c_tl
+      }
+  }
+\cs_new_protected:cpn { __compounds_ana_peak_value_J: }
+  {
+    \tl_if_blank:VF \l__compounds_ana_p_J_tl
+      { \exp_args:NV \__compounds_ana_j:n \l__compounds_ana_p_J_tl }
+  }
+\cs_generate_variant:Nn \tl_trim_spaces:n { V }
+
+% Missing values: shift always; m and int for 1H; J if m consists of d, t, q
+\cs_new_protected:Npn \__compounds_ana_peak_check:
+  {
+    \seq_clear:N \l__compounds_ana_p_missing_seq
+    \tl_if_blank:VT \l__compounds_ana_p_shift_tl
+      { \seq_put_right:Nn \l__compounds_ana_p_missing_seq { shift } }
+    \bool_lazy_and:nnT
+      { \str_if_eq_p:Vn \l__compounds_ana_element_tl { H } }
+      { \str_if_eq_p:Vn \l__compounds_ana_mass_tl { 1 } }
+      {
+        \tl_if_blank:VT \l__compounds_ana_p_m_tl
+          { \seq_put_right:Nn \l__compounds_ana_p_missing_seq { m } }
+      }
+    \tl_if_blank:VT \l__compounds_ana_p_J_tl
+      {
+        \__compounds_ana_if_dtq:VT \l__compounds_ana_p_m_tl
+          { \seq_put_right:Nn \l__compounds_ana_p_missing_seq { J } }
+      }
+    \bool_lazy_and:nnT
+      { \str_if_eq_p:Vn \l__compounds_ana_element_tl { H } }
+      { \str_if_eq_p:Vn \l__compounds_ana_mass_tl { 1 } }
+      {
+        \tl_if_blank:VT \l__compounds_ana_p_int_tl
+          { \seq_put_right:Nn \l__compounds_ana_p_missing_seq { int } }
+      }
+    \seq_if_empty:NF \l__compounds_ana_p_missing_seq
+      {
+        \msg_warning:nneeee { compounds } { analytics-missing-value }
+          { \l__compounds_ana_id_str }
+          { \tl_to_str:V \l__compounds_ana_o_nucleus_tl \c_space_tl NMR }
+          { \tl_to_str:V \l__compounds_ana_p_shift_tl }
+          { \seq_use:Nn \l__compounds_ana_p_missing_seq { ,~ } }
+      }
+  }
+\cs_generate_variant:Nn \tl_if_blank:nT { VT }
+
+% True if #1 is not blank and consists only of the letters d, t, q
+\prg_new_protected_conditional:Npnn \__compounds_ana_if_dtq:n #1 { T }
+  {
+    \str_set:Ne \l__compounds_ana_b_str { \tl_to_str:n {#1} }
+    \str_remove_all:Nn \l__compounds_ana_b_str { ~ }
+    \str_if_empty:NTF \l__compounds_ana_b_str
+      { \prg_return_false: }
+      {
+        \bool_set_true:N \l__compounds_ana_flag_bool
+        \str_map_inline:Nn \l__compounds_ana_b_str
+          {
+            \str_case:nnF {##1} { { d } { } { t } { } { q } { } }
+              {
+                \bool_set_false:N \l__compounds_ana_flag_bool
+                \str_map_break:
+              }
+          }
+        \bool_if:NTF \l__compounds_ana_flag_bool
+          { \prg_return_true: }
+          { \prg_return_false: }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ana_if_dtq:nT { VT }
+
+% ---- couplings ---------------------------------------------------------------
+
+\seq_new:N \l__compounds_ana_j_parts_seq
+\tl_new:N  \l__compounds_ana_j_acc_tl
+\bool_new:N \l__compounds_ana_j_open_bool
+\tl_new:N  \l__compounds_ana_j_plain_tl
+\seq_new:N \l__compounds_ana_j_named_seq
+\tl_new:N  \l__compounds_ana_j_bonds_tl
+\tl_new:N  \l__compounds_ana_j_value_tl
+\str_new:N \l__compounds_ana_j_bracket_str
+\tl_new:N  \l__compounds_ana_j_symbol_tl
+\tl_new:N  \l__compounds_ana_j_vals_tl
+\tl_new:N  \l__compounds_ana_jm_tl
+\bool_new:N \l__compounds_ana_jfirst_bool
+
+% The J list is split at commas. Parts are joined again while a [ has no
+% matching ], so that the comma in \J[2;C,F] does not split.
+\cs_new_protected:Npn \__compounds_ana_j:n #1
+  {
+    \tl_clear:N \l__compounds_ana_j_plain_tl
+    \seq_clear:N \l__compounds_ana_j_named_seq
+    \seq_set_split:Nnn \l__compounds_ana_j_parts_seq { , } {#1}
+    \bool_set_false:N \l__compounds_ana_j_open_bool
+    \seq_map_inline:Nn \l__compounds_ana_j_parts_seq
+      {
+        \bool_if:NTF \l__compounds_ana_j_open_bool
+          {
+            \tl_put_right:Nn \l__compounds_ana_j_acc_tl { , ##1 }
+            \tl_if_in:nnT {##1} { ] }
+              {
+                \bool_set_false:N \l__compounds_ana_j_open_bool
+                \exp_args:NV \__compounds_ana_j_item:n \l__compounds_ana_j_acc_tl
+              }
+          }
+          {
+            \tl_if_in:nnTF {##1} { [ }
+              {
+                \tl_if_in:nnTF {##1} { ] }
+                  { \__compounds_ana_j_item:n {##1} }
+                  {
+                    \tl_set:Nn \l__compounds_ana_j_acc_tl {##1}
+                    \bool_set_true:N \l__compounds_ana_j_open_bool
+                  }
+              }
+              { \__compounds_ana_j_item:n {##1} }
+          }
+      }
+    \bool_if:NT \l__compounds_ana_j_open_bool
+      { \exp_args:NV \__compounds_ana_j_item:n \l__compounds_ana_j_acc_tl }
+    % plain group first, then one group per coupling to named nuclei
+    \tl_if_empty:NF \l__compounds_ana_j_plain_tl
+      {
+        \__compounds_ana_fill:NNnV \l__compounds_ana_c_tl \__compounds_ana_t_j:nn
+          { \textit{J} } \l__compounds_ana_j_plain_tl
+        \seq_put_right:NV \l__compounds_ana_p_values_seq \l__compounds_ana_c_tl
+      }
+    \seq_map_inline:Nn \l__compounds_ana_j_named_seq
+      { \seq_put_right:Nn \l__compounds_ana_p_values_seq {##1} }
+  }
+
+\cs_new_protected:Npn \__compounds_ana_j_item:n #1
+  {
+    \tl_if_blank:nF {#1}
+      {
+        \tl_if_head_eq_meaning:nNTF {#1} \J
+          {
+            \cs_set_eq:NN \__compounds_ana_saved_J \J
+            \cs_set_eq:NN \J \__compounds_ana_j_collect
+            #1 \s__compounds_ana_stop
+            \cs_set_eq:NN \J \__compounds_ana_saved_J
+          }
+          {
+            \tl_if_empty:NF \l__compounds_ana_j_plain_tl
+              { \tl_put_right:Nn \l__compounds_ana_j_plain_tl { ,~ } }
+            \__compounds_ana_put_number:Nn \l__compounds_ana_j_plain_tl {#1}
+          }
+      }
+  }
+
+\NewDocumentCommand \__compounds_ana_j_collect { o +m }
+  {
+    \tl_if_eq:nnTF {#2} { \s__compounds_ana_stop }
+      { }
+      {
+        \IfNoValueTF {#1}
+          { \str_clear:N \l__compounds_ana_j_bracket_str }
+          { \str_set:Nn \l__compounds_ana_j_bracket_str {#1} }
+        \__compounds_ana_j_named:n {#2}
+        \__compounds_ana_j_after:w
+      }
+  }
+\cs_new_protected:Npn \__compounds_ana_j_after:w #1 \s__compounds_ana_stop { }
+
+% Bracket content [<bonds>;<nuclei>] as a string, split at ; (works when ;
+% is active); nuclei with mass numbers print it as superscript
+\cs_new_protected:Npn \__compounds_ana_j_named:n #1
+  {
+    \str_if_in:NnTF \l__compounds_ana_j_bracket_str { ; }
+      { \exp_last_unbraced:NV \__compounds_ana_j_split:w \l__compounds_ana_j_bracket_str \s__compounds_ana_stop }
+      {
+        \tl_clear:N \l__compounds_ana_j_bonds_tl
+        \tl_set:NV \l__compounds_ana_a_tl \l__compounds_ana_j_bracket_str
+      }
+    \tl_clear:N \l__compounds_ana_j_symbol_tl
+    \tl_if_blank:VF \l__compounds_ana_j_bonds_tl
+      {
+        \tl_put_right:Ne \l__compounds_ana_j_symbol_tl
+          { \exp_not:N \textsuperscript { \tl_trim_spaces:V \l__compounds_ana_j_bonds_tl } }
+      }
+    \tl_put_right:Nn \l__compounds_ana_j_symbol_tl { \textit{J} }
+    \tl_if_blank:VF \l__compounds_ana_a_tl
+      {
+        \tl_clear:N \l__compounds_ana_c_tl
+        \seq_set_split:NnV \l__compounds_ana_a_seq { , } \l__compounds_ana_a_tl
+        \bool_set_true:N \l__compounds_ana_jfirst_bool
+        \seq_map_inline:Nn \l__compounds_ana_a_seq
+          {
+            \bool_if:NTF \l__compounds_ana_jfirst_bool
+              { \bool_set_false:N \l__compounds_ana_jfirst_bool }
+              { \tl_put_right:Nn \l__compounds_ana_c_tl { , } }
+            \__compounds_ana_split_nucleus:nNN {##1} \l__compounds_ana_jm_tl \l__compounds_ana_b_tl
+            \tl_if_empty:NF \l__compounds_ana_jm_tl
+              {
+                \tl_put_right:Ne \l__compounds_ana_c_tl
+                  { \exp_not:N \textsuperscript { \exp_not:V \l__compounds_ana_jm_tl } }
+              }
+            \tl_put_right:NV \l__compounds_ana_c_tl \l__compounds_ana_b_tl
+          }
+        \tl_put_right:Ne \l__compounds_ana_j_symbol_tl
+          { \exp_not:N \textsubscript { \exp_not:V \l__compounds_ana_c_tl } }
+      }
+    \tl_clear:N \l__compounds_ana_j_vals_tl
+    \__compounds_ana_put_number:Nn \l__compounds_ana_j_vals_tl {#1}
+    \__compounds_ana_fill:NNVV \l__compounds_ana_c_tl \__compounds_ana_t_j:nn
+      \l__compounds_ana_j_symbol_tl \l__compounds_ana_j_vals_tl
+    \seq_put_right:NV \l__compounds_ana_j_named_seq \l__compounds_ana_c_tl
+  }
+\cs_new_eq:NN \__compounds_ana_saved_J \relax
+\cs_new_protected:Npn \__compounds_ana_j_split:w #1 ; #2 \s__compounds_ana_stop
+  {
+    \tl_set:Nn \l__compounds_ana_j_bonds_tl {#1}
+    \tl_set:Nn \l__compounds_ana_a_tl {#2}
+  }
+\cs_generate_variant:Nn \seq_set_split:Nnn { NnV }
+
+% ---- ir, ms, uvvis -----------------------------------------------------------
+
+\cs_new_protected:cpn { __compounds_ana_tech_ir:n } #1
+  {
+    \__compounds_ana_label_with:nN { ir } \l__compounds_ana_o_method_tl
+    \tl_set:Nn \l__compounds_ana_out_text_tl { $\tilde{\nu}$~=~ }
+    \__compounds_ana_put_list:Nn \l__compounds_ana_out_text_tl {#1}
+    \siunitx_unit_format:nN { \per \centi \metre } \l__compounds_ana_c_tl
+    \tl_put_right:Ne \l__compounds_ana_out_text_tl
+      { \exp_not:N \, \exp_not:N \siunitx_print_unit:n { \exp_not:V \l__compounds_ana_c_tl } }
+    \__compounds_ana_emit:
+  }
+
+\cs_new_protected:cpn { __compounds_ana_tech_ms:n } #1
+  {
+    \__compounds_ana_label_with:nN { ms } \l__compounds_ana_o_method_tl
+    \tl_set:Nn \l__compounds_ana_out_text_tl { \textit{m}/\textit{z}~=~ }
+    \__compounds_ana_put_list:Nn \l__compounds_ana_out_text_tl {#1}
+    \__compounds_ana_emit:
+  }
+
+\cs_new_protected:cpn { __compounds_ana_tech_uvvis:n } #1
+  {
+    \tl_set:Ne \l__compounds_ana_out_label_tl { \__compounds_ana_label:n { uvvis } }
+    \tl_if_blank:VF \l__compounds_ana_o_solvent_tl
+      {
+        \tl_put_right:Nn \l__compounds_ana_out_label_tl { ~( }
+        \__compounds_ana_put_solvent:NV \l__compounds_ana_out_label_tl \l__compounds_ana_o_solvent_tl
+        \tl_put_right:Nn \l__compounds_ana_out_label_tl { ) }
+      }
+    \tl_clear:N \l__compounds_ana_b_tl
+    \__compounds_ana_put_list:Nn \l__compounds_ana_b_tl {#1}
+    \tl_set:Nn \l__compounds_ana_out_text_tl { $\lambda$\textsubscript{max} }
+    \bool_if:NT \l__compounds_ana_any_remark_bool
+      { \tl_put_right:Nn \l__compounds_ana_out_text_tl { ~($\varepsilon$) } }
+    \tl_put_right:Nn \l__compounds_ana_out_text_tl { ~=~ }
+    \tl_put_right:NV \l__compounds_ana_out_text_tl \l__compounds_ana_b_tl
+    \siunitx_unit_format:nN { \nano \metre } \l__compounds_ana_c_tl
+    \tl_put_right:Ne \l__compounds_ana_out_text_tl
+      { \exp_not:N \, \exp_not:N \siunitx_print_unit:n { \exp_not:V \l__compounds_ana_c_tl } }
+    \__compounds_ana_emit:
+  }
+
+% ε values in UV-Vis are numbers: "254 (12000)" prints the ε through siunitx
+\cs_set_protected:Npn \__compounds_ana_put_item:Nw #1#2 ( #3 ) #4 \s__compounds_ana_stop
+  {
+    \bool_set_true:N \l__compounds_ana_any_remark_bool
+    \__compounds_ana_put_number:Nn #1 {#2}
+    \tl_put_right:Nn #1 { ~( }
+    \str_if_eq:VnTF \l__compounds_ana_tech_str { uvvis }
+      { \__compounds_ana_put_number:Nn #1 {#3} }
+      { \tl_put_right:Nn #1 {#3} }
+    \tl_put_right:Nn #1 { ) }
+  }
+
+% ---- hrms --------------------------------------------------------------------
+
+\cs_new_protected:cpn { __compounds_ana_tech_hrms:n } #1
+  {
+    \keys_set:nn { compounds/analytics-tech/hrms-data } {#1}
+    \__compounds_ana_label_with:nN { hrms } \l__compounds_ana_o_method_tl
+    \tl_set:Nn \l__compounds_ana_out_text_tl { \textit{m}/\textit{z} }
+    \tl_if_blank:VF \l__compounds_ana_o_ion_tl
+      {
+        \tl_put_right:Nn \l__compounds_ana_out_text_tl { ~ }
+        \__compounds_ana_put_ion:NV \l__compounds_ana_out_text_tl \l__compounds_ana_o_ion_tl
+      }
+    \tl_if_blank:VTF \l__compounds_ana_o_calcd_tl
+      {
+        \bool_if:NT \l__compounds_ana_check_bool
+          {
+            \msg_warning:nneeee { compounds } { analytics-missing-value }
+              { \l__compounds_ana_id_str } { HRMS }
+              { \tl_to_str:V \l__compounds_ana_o_ion_tl } { calcd }
+          }
+      }
+      {
+        \tl_if_blank:VTF \l__compounds_ana_o_formula_tl
+          { \tl_put_right:Ne \l__compounds_ana_out_text_tl { ~ \__compounds_ana_label:n { calcd } ~ } }
+          {
+            \tl_put_right:Ne \l__compounds_ana_out_text_tl { ~ \__compounds_ana_label:n { calcd-for } ~ }
+            \__compounds_ana_put_formula:NV \l__compounds_ana_out_text_tl \l__compounds_ana_o_formula_tl
+            \tl_put_right:Nn \l__compounds_ana_out_text_tl { ~ }
+          }
+        \__compounds_ana_put_number:NV \l__compounds_ana_out_text_tl \l__compounds_ana_o_calcd_tl
+        \tl_put_right:Nn \l__compounds_ana_out_text_tl { , }
+      }
+    \tl_put_right:Ne \l__compounds_ana_out_text_tl { ~ \__compounds_ana_label:n { found } ~ }
+    \__compounds_ana_put_number:NV \l__compounds_ana_out_text_tl \l__compounds_ana_o_found_tl
+    \__compounds_ana_emit:
+  }
+\cs_generate_variant:Nn \__compounds_ana_put_ion:Nn { NV }
+\cs_generate_variant:Nn \tl_if_blank:nTF { VTF }
+
+% ---- ea ----------------------------------------------------------------------
+
+\cs_new_protected:Npn \__compounds_ana_put_elements:Nn #1#2
+  {
+    \bool_set_true:N \l__compounds_ana_first_bool
+    \cs_set_protected:Npn \__compounds_ana_put_element_one:n ##1
+      { \__compounds_ana_put_element:Nnn #1 {##1} { } }
+    \cs_set_protected:Npn \__compounds_ana_put_element_two:nn ##1##2
+      { \__compounds_ana_put_element:Nnn #1 {##1} {##2} }
+    \keyval_parse:NNn
+      \__compounds_ana_put_element_one:n
+      \__compounds_ana_put_element_two:nn
+      {#2}
+  }
+\cs_generate_variant:Nn \__compounds_ana_put_elements:Nn { NV }
+\cs_new_protected:Npn \__compounds_ana_put_element:Nnn #1#2#3
+  {
+    \bool_if:NTF \l__compounds_ana_first_bool
+      { \bool_set_false:N \l__compounds_ana_first_bool }
+      { \tl_put_right:Nn #1 { ,~ } }
+    \tl_put_right:Nn #1 { #2 ~ }
+    \__compounds_ana_put_number:Nn #1 {#3}
+  }
+
+\cs_new_protected:cpn { __compounds_ana_tech_ea:n } #1
+  {
+    \keys_set:nn { compounds/analytics-tech/ea-data } {#1}
+    \tl_set:Ne \l__compounds_ana_out_label_tl { \__compounds_ana_label:n { ea } }
+    \tl_clear:N \l__compounds_ana_out_text_tl
+    \tl_if_blank:VTF \l__compounds_ana_o_formula_tl
+      { \tl_put_right:Ne \l__compounds_ana_out_text_tl { \__compounds_ana_label:n { calcd } } }
+      {
+        \tl_put_right:Ne \l__compounds_ana_out_text_tl { \__compounds_ana_label:n { calcd-for } ~ }
+        \__compounds_ana_put_formula:NV \l__compounds_ana_out_text_tl \l__compounds_ana_o_formula_tl
+      }
+    \tl_put_right:Nn \l__compounds_ana_out_text_tl { :~ }
+    \__compounds_ana_put_elements:NV \l__compounds_ana_out_text_tl \l__compounds_ana_o_calcd_tl
+    \tl_put_right:Ne \l__compounds_ana_out_text_tl { ;~ \__compounds_ana_label:n { found } :~ }
+    \__compounds_ana_put_elements:NV \l__compounds_ana_out_text_tl \l__compounds_ana_o_found_tl
+    \__compounds_ana_emit:
+  }
+
+% ---- mp, bp ------------------------------------------------------------------
+
+% #1 = mp or bp, #2 = value, #3 = pressure, #4 = dec (true or false); sets
+% out_label and out_text
+\cs_new_protected:Npn \__compounds_ana_mpbp:nnnn #1#2#3#4
+  {
+    \tl_set:Ne \l__compounds_ana_out_label_tl { \__compounds_ana_label:n {#1} }
+    \tl_set:Nn \l__compounds_ana_out_sep_tl { :~ }
+    \tl_clear:N \l__compounds_ana_out_text_tl
+    \__compounds_ana_put_quantity:Nnn \l__compounds_ana_out_text_tl {#2} { \degreeCelsius }
+    \seq_clear:N \l__compounds_ana_a_seq
+    \tl_if_blank:nF {#3} { \seq_put_right:Nn \l__compounds_ana_a_seq {#3} }
+    \str_if_eq:eeT { \str_lowercase:n {#4} } { true }
+      { \seq_put_right:Ne \l__compounds_ana_a_seq { \__compounds_ana_label:n { dec } } }
+    \__compounds_ana_put_paren_seq:NN \l__compounds_ana_out_text_tl \l__compounds_ana_a_seq
+  }
+\cs_generate_variant:Nn \__compounds_ana_mpbp:nnnn { nnVe }
+
+\cs_new_protected:cpn { __compounds_ana_tech_mp:n } #1
+  {
+    \__compounds_ana_mpbp:nnVe { mp } {#1} \l__compounds_ana_o_pressure_tl
+      { \bool_if:NTF \l__compounds_ana_o_dec_bool { true } { false } }
+    \__compounds_ana_emit:
+  }
+\cs_new_protected:cpn { __compounds_ana_tech_bp:n } #1
+  {
+    \__compounds_ana_mpbp:nnVe { bp } {#1} \l__compounds_ana_o_pressure_tl
+      { \bool_if:NTF \l__compounds_ana_o_dec_bool { true } { false } }
+    \__compounds_ana_emit:
+  }
+
+% ---- rf, rotation ------------------------------------------------------------
+
+\cs_new_protected:cpn { __compounds_ana_tech_rf:n } #1
+  {
+    \tl_set:Ne \l__compounds_ana_out_label_tl { \__compounds_ana_label:n { rf } }
+    \tl_set:Nn \l__compounds_ana_out_sep_tl { ~=~ }
+    \__compounds_ana_put_number:Nn \l__compounds_ana_out_text_tl {#1}
+    \tl_if_blank:VF \l__compounds_ana_o_eluent_tl
+      {
+        \tl_put_right:Nn \l__compounds_ana_out_text_tl { ~( }
+        \tl_put_right:NV \l__compounds_ana_out_text_tl \l__compounds_ana_o_eluent_tl
+        \tl_put_right:Nn \l__compounds_ana_out_text_tl { ) }
+      }
+    \__compounds_ana_emit:
+  }
+
+\cs_new_protected:cpn { __compounds_ana_tech_rotation:n } #1
+  {
+    % [α] with the temperature above the wavelength
+    \tl_set:Ne \l__compounds_ana_out_label_tl { \__compounds_ana_label:n { rotation } }
+    \bool_lazy_and:nnF
+      { \tl_if_blank_p:V \l__compounds_ana_o_temperature_tl }
+      { \tl_if_blank_p:V \l__compounds_ana_o_wavelength_tl }
+      {
+        \tl_put_right:Ne \l__compounds_ana_out_label_tl
+          {
+            \exp_not:N \ensuremath
+              {
+                { }
+                \tl_if_blank:VF \l__compounds_ana_o_temperature_tl
+                  { ^ { \exp_not:N \mathrm { \tl_trim_spaces:V \l__compounds_ana_o_temperature_tl } } }
+                \tl_if_blank:VF \l__compounds_ana_o_wavelength_tl
+                  {
+                    \c_math_subscript_token
+                      { \exp_not:N \mathrm { \tl_trim_spaces:V \l__compounds_ana_o_wavelength_tl } }
+                  }
+              }
+          }
+      }
+    \tl_set:Nn \l__compounds_ana_out_sep_tl { ~=~ }
+    \keys_set:nn { siunitx } { print-implicit-plus = true }
+    \__compounds_ana_put_number:Nn \l__compounds_ana_out_text_tl {#1}
+    \keys_set:nn { siunitx } { print-implicit-plus = false }
+    \seq_clear:N \l__compounds_ana_a_seq
+    \tl_if_blank:VF \l__compounds_ana_o_conc_tl
+      {
+        \tl_set:Nn \l__compounds_ana_c_tl { \textit{c}~ }
+        \__compounds_ana_put_number:NV \l__compounds_ana_c_tl \l__compounds_ana_o_conc_tl
+        \seq_put_right:NV \l__compounds_ana_a_seq \l__compounds_ana_c_tl
+      }
+    \tl_if_blank:VF \l__compounds_ana_o_solvent_tl
+      {
+        \tl_clear:N \l__compounds_ana_c_tl
+        \__compounds_ana_put_solvent:NV \l__compounds_ana_c_tl \l__compounds_ana_o_solvent_tl
+        \seq_put_right:NV \l__compounds_ana_a_seq \l__compounds_ana_c_tl
+      }
+    \__compounds_ana_put_paren_seq:NN \l__compounds_ana_out_text_tl \l__compounds_ana_a_seq
+    \__compounds_ana_emit:
+  }
+
+% =============================================================================
+% User techniques
+% =============================================================================
+
+\str_new:N \l__compounds_ana_user_name_str
+\keys_define:nn { compounds/analytics-technique }
+  {
+    label .code:n =
+      { \prop_gput:cnn { g__compounds_ana_user_ \l__compounds_ana_user_name_str _prop } { label } {#1} } ,
+    label-en .code:n =
+      { \prop_gput:cnn { g__compounds_ana_user_ \l__compounds_ana_user_name_str _prop } { label-en } {#1} } ,
+    label-de .code:n =
+      { \prop_gput:cnn { g__compounds_ana_user_ \l__compounds_ana_user_name_str _prop } { label-de } {#1} } ,
+    label-fr .code:n =
+      { \prop_gput:cnn { g__compounds_ana_user_ \l__compounds_ana_user_name_str _prop } { label-fr } {#1} } ,
+    shortcut .code:n =
+      {
+        \str_set:Ne \l__compounds_ana_a_str { \tl_trim_spaces:e { \tl_to_str:n {#1} } }
+        \str_if_eq:eeT { \str_head:N \l__compounds_ana_a_str } { \c_backslash_str }
+          { \str_set:Ne \l__compounds_ana_a_str { \str_tail:N \l__compounds_ana_a_str } }
+        \prop_gput:cnV { g__compounds_ana_user_ \l__compounds_ana_user_name_str _prop }
+          { shortcut } \l__compounds_ana_a_str
+      } ,
+    format .code:n =
+      { \prop_gput:cnn { g__compounds_ana_user_ \l__compounds_ana_user_name_str _prop } { format } {#1} } ,
+  }
+
+\NewDocumentCommand \DeclareCompoundTechnique { m m }
+  {
+    \bool_if:NTF \g__compounds_in_document_bool
+      { \msg_error:nne { compounds } { preamble-only } { \token_to_str:N \DeclareCompoundTechnique } }
+      {
+        \str_set:Ne \l__compounds_ana_user_name_str { \tl_trim_spaces:e { \tl_to_str:n {#1} } }
+        \clist_if_in:NVTF \c__compounds_ana_builtin_clist \l__compounds_ana_user_name_str
+          { \msg_error:nnV { compounds } { analytics-technique-exists } \l__compounds_ana_user_name_str }
+          {
+            \prop_gclear_new:c { g__compounds_ana_user_ \l__compounds_ana_user_name_str _prop }
+            \prop_gput:cnn { g__compounds_ana_user_ \l__compounds_ana_user_name_str _prop }
+              { format } { \use_ii:nn }
+            \seq_if_in:NVF \g__compounds_ana_user_seq \l__compounds_ana_user_name_str
+              { \seq_gput_right:NV \g__compounds_ana_user_seq \l__compounds_ana_user_name_str }
+            \keys_set:nn { compounds/analytics-technique } {#2}
+          }
+      }
+  }
+\cs_generate_variant:Nn \seq_if_in:NnF { NVF }
+\cs_generate_variant:Nn \msg_error:nnn { nne }
+
+% =============================================================================
+% Shortcuts: validated at begindocument, defined locally in the environment
+% =============================================================================
+
+\seq_new:N \g__compounds_ana_shortcut_names_seq   % control sequence names
+
+\cs_new_protected:Npn \__compounds_ana_make_shortcut:nn #1#2
+  {
+    % #1 = technique, #2 = shortcut name without backslash
+    \exp_args:Nc \NewDocumentCommand { __compounds_ana_sc_ #1 } { O{} +m }
+      { \__compounds_ana_technique:nnn {##1} {#1} {##2} }
+    \seq_gput_right:Nn \g__compounds_ana_shortcut_names_seq { {#2} {#1} }
+  }
+\cs_generate_variant:Nn \__compounds_ana_make_shortcut:nn { VV , nV }
+
+\AddToHook { begindocument / before } [ compounds/analytics ]
+  {
+    \clist_map_inline:Nn \g__compounds_ana_shortcuts_clist
+      {
+        \str_set:Ne \l__compounds_ana_a_str { \tl_trim_spaces:n {#1} }
+        \prop_get:NVNTF \c__compounds_ana_builtin_shortcut_prop \l__compounds_ana_a_str
+          \l__compounds_ana_b_tl
+          { \__compounds_ana_make_shortcut:VV \l__compounds_ana_a_str \l__compounds_ana_b_tl }
+          {
+            \seq_if_in:NVTF \g__compounds_ana_user_seq \l__compounds_ana_a_str
+              {
+                \prop_get:cnNTF { g__compounds_ana_user_ \l__compounds_ana_a_str _prop }
+                  { shortcut } \l__compounds_ana_b_tl
+                  { \__compounds_ana_make_shortcut:VV \l__compounds_ana_a_str \l__compounds_ana_b_tl }
+                  { \__compounds_ana_unknown_technique:V \l__compounds_ana_a_str }
+              }
+              { \__compounds_ana_unknown_technique:V \l__compounds_ana_a_str }
+          }
+      }
+  }
+\cs_generate_variant:Nn \seq_if_in:NnTF { NVTF }
+
+% =============================================================================
+% \data (§6)
+% =============================================================================
+
+\clist_const:Ne \c__compounds_ana_props_clist
+  { \tl_to_str:n { appearance , formula , mw , exact-mass , mp , bp , cas , iupac } }
+\seq_new:N \l__compounds_ana_data_seq   % rendered run-in items
+\tl_new:N  \l__compounds_ana_d_val_tl
+\tl_new:N  \l__compounds_ana_d_dec_tl
+\tl_new:N  \l__compounds_ana_d_pres_tl
+
+\cs_new_protected:Npn \__compounds_ana_data:n #1
+  {
+    \group_begin:
+      \__compounds_ana_siunitx_setup:
+      \seq_clear:N \l__compounds_ana_data_seq
+      \keyval_parse:NNn
+        \__compounds_ana_data_stored:n
+        \__compounds_ana_data_given:nn
+        {#1}
+      \str_if_eq:VnF \l__compounds_ana_t_layout_str { block }
+        {
+          \seq_if_empty:NF \l__compounds_ana_data_seq
+            {
+              \tl_clear:N \l__compounds_ana_out_label_tl
+              \tl_clear:N \l__compounds_ana_out_sep_tl
+              \tl_set:Ne \l__compounds_ana_out_text_tl
+                { \seq_use:Nn \l__compounds_ana_data_seq { ;~ } }
+              \__compounds_ana_emit:
+            }
+        }
+    \group_end:
+  }
+
+\cs_new_protected:Npn \__compounds_ana_data_stored:n #1
+  { \__compounds_ana_data_item:nnn { stored } {#1} { } }
+\cs_new_protected:Npn \__compounds_ana_data_given:nn #1#2
+  { \__compounds_ana_data_item:nnn { given } {#1} {#2} }
+% #1 = stored or given, #2 = property name, #3 = given value
+\cs_new_protected:Npn \__compounds_ana_data_item:nnn #1#2#3
+  {
+    \str_set:Ne \l__compounds_ana_a_str { \tl_trim_spaces:e { \tl_to_str:n {#2} } }
+    \clist_if_in:NVTF \c__compounds_ana_props_clist \l__compounds_ana_a_str
+      {
+        \tl_clear:N \l__compounds_ana_d_dec_tl
+        \tl_clear:N \l__compounds_ana_d_pres_tl
+        \bool_set_true:N \l__compounds_ana_flag_bool
+        \str_if_eq:nnTF {#1} { given }
+          { \tl_set:Nn \l__compounds_ana_d_val_tl {#3} }
+          {
+            \str_if_empty:NTF \l__compounds_ana_canon_str
+              {
+                \msg_error:nnV { compounds } { analytics-empty-id-property } \l__compounds_ana_a_str
+                \bool_set_false:N \l__compounds_ana_flag_bool
+              }
+              { \__compounds_ana_data_get:V \l__compounds_ana_a_str }
+          }
+        \bool_if:NT \l__compounds_ana_flag_bool
+          { \use:c { __compounds_ana_data_ \l__compounds_ana_a_str : } }
+      }
+      { \msg_error:nnV { compounds } { analytics-unknown-property } \l__compounds_ana_a_str }
+  }
+
+% Read a stored property into d_val (and d_dec, d_pres for mp and bp)
+\cs_new_protected:Npn \__compounds_ana_data_get:n #1
+  {
+    \bool_lazy_or:nnTF
+      { \str_if_eq_p:nn {#1} { appearance } }
+      { \str_if_eq_p:nn {#1} { iupac } }
+      {
+        \compounds_lang_resolve_field:VnVNTF \l__compounds_ana_canon_str {#1}
+          \l__compounds_ana_lang_override_str \l__compounds_ana_d_val_tl
+          { }
+          { \__compounds_ana_data_missing:n {#1} }
+      }
+      {
+        \compounds_registry_get:VnNTF \l__compounds_ana_canon_str {#1} \l__compounds_ana_d_val_tl
+          {
+            \bool_lazy_or:nnT
+              { \str_if_eq_p:nn {#1} { mp } }
+              { \str_if_eq_p:nn {#1} { bp } }
+              {
+                \compounds_registry_get:VnNTF \l__compounds_ana_canon_str { #1-dec }
+                  \l__compounds_ana_d_dec_tl { } { }
+                \compounds_registry_get:VnNTF \l__compounds_ana_canon_str { #1-pressure }
+                  \l__compounds_ana_d_pres_tl { } { }
+              }
+          }
+          { \__compounds_ana_data_missing:n {#1} }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_ana_data_get:n { V }
+\cs_new_protected:Npn \__compounds_ana_data_missing:n #1
+  {
+    \msg_warning:nnnV { compounds } { analytics-missing-property } {#1} \l__compounds_ana_id_str
+    \bool_set_false:N \l__compounds_ana_flag_bool
+  }
+\cs_generate_variant:Nn \msg_warning:nnnn { nnnV }
+
+% Print one property: #1 = label, #2 = run-in separator, #3 = value tokens
+\cs_new_protected:Npn \__compounds_ana_data_out:nnn #1#2#3
+  {
+    \str_if_eq:VnTF \l__compounds_ana_t_layout_str { block }
+      {
+        \tl_set:Nn \l__compounds_ana_out_label_tl {#1}
+        \tl_set:Nn \l__compounds_ana_out_sep_tl {#2}
+        \tl_set:Nn \l__compounds_ana_out_text_tl {#3}
+        \__compounds_ana_emit:
+      }
+      { \seq_put_right:Nn \l__compounds_ana_data_seq { #1 #2 #3 } }
+  }
+\cs_generate_variant:Nn \__compounds_ana_data_out:nnn { eeV , eVV }
+
+\cs_new_protected:cpn { __compounds_ana_data_appearance: }
+  {
+    \str_if_eq:VnTF \l__compounds_ana_t_layout_str { block }
+      { \__compounds_ana_data_out:eeV { \__compounds_ana_label:n { appearance } } { :~ } \l__compounds_ana_d_val_tl }
+      { \__compounds_ana_data_out:eeV { } { } \l__compounds_ana_d_val_tl }
+  }
+\cs_new_protected:cpn { __compounds_ana_data_formula: }
+  {
+    \tl_clear:N \l__compounds_ana_c_tl
+    \__compounds_ana_put_formula:NV \l__compounds_ana_c_tl \l__compounds_ana_d_val_tl
+    \__compounds_ana_data_out:eeV { \__compounds_ana_label:n { formula } } { :~ } \l__compounds_ana_c_tl
+  }
+\cs_new_protected:cpn { __compounds_ana_data_mw: }
+  {
+    \tl_clear:N \l__compounds_ana_c_tl
+    \__compounds_ana_put_quantity:NVn \l__compounds_ana_c_tl \l__compounds_ana_d_val_tl
+      { \gram \per \mole }
+    \__compounds_ana_data_out:eeV { \__compounds_ana_label:n { mw } } { ~=~ } \l__compounds_ana_c_tl
+  }
+\cs_new_protected:cpn { __compounds_ana_data_exact-mass: }
+  {
+    \tl_clear:N \l__compounds_ana_c_tl
+    \__compounds_ana_put_number:NV \l__compounds_ana_c_tl \l__compounds_ana_d_val_tl
+    \__compounds_ana_data_out:eeV { \__compounds_ana_label:n { exact-mass } } { :~ } \l__compounds_ana_c_tl
+  }
+\cs_new_protected:cpn { __compounds_ana_data_cas: }
+  { \__compounds_ana_data_out:eeV { \__compounds_ana_label:n { cas } } { :~ } \l__compounds_ana_d_val_tl }
+\cs_new_protected:cpn { __compounds_ana_data_iupac: }
+  { \__compounds_ana_data_out:eeV { \__compounds_ana_label:n { iupac } } { :~ } \l__compounds_ana_d_val_tl }
+\cs_new_protected:Npn \__compounds_ana_data_mpbp:n #1
+  {
+    \__compounds_ana_mpbp:nVVe {#1} \l__compounds_ana_d_val_tl \l__compounds_ana_d_pres_tl
+      { \tl_to_str:V \l__compounds_ana_d_dec_tl }
+    \__compounds_ana_data_out:VVV
+      \l__compounds_ana_out_label_tl \l__compounds_ana_out_sep_tl \l__compounds_ana_out_text_tl
+  }
+\cs_generate_variant:Nn \__compounds_ana_mpbp:nnnn { nVVe }
+\cs_generate_variant:Nn \__compounds_ana_data_out:nnn { VVV }
+\cs_generate_variant:Nn \__compounds_ana_put_quantity:Nnn { NVn }
+\cs_new_protected:cpn { __compounds_ana_data_mp: } { \__compounds_ana_data_mpbp:n { mp } }
+\cs_new_protected:cpn { __compounds_ana_data_bp: } { \__compounds_ana_data_mpbp:n { bp } }
+
+% =============================================================================
+% The environment (§2)
+% =============================================================================
+
+\seq_new:N \g__compounds_ana_nonum_seq   % canonical IDs without a number
+\tl_new:N  \l__compounds_ana_num_tl
+
+\prg_new_conditional:Npnn \compounds_analytics_if_inside: { p , T , F , TF }
+  {
+    \bool_if:NTF \l__compounds_ana_inside_bool
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+
+% Typeset a string of analytics commands with the current character meanings
+\cs_new_protected:Npn \compounds_analytics_typeset_string:n #1
+  {
+    \tl_set_rescan:Nnn \l__compounds_ana_a_tl { } {#1}
+    \tl_use:N \l__compounds_ana_a_tl
+  }
+\cs_generate_variant:Nn \compounds_analytics_typeset_string:n { V }
+
+\NewDocumentCommand \__compounds_ana_technique_cmd { O{} m +m }
+  { \__compounds_ana_technique:nnn {#1} {#2} {#3} }
+\NewDocumentCommand \__compounds_ana_data_cmd { m }
+  { \__compounds_ana_data:n {#1} }
+\cs_new_protected:Npn \__compounds_ana_peak_misplaced:
+  { \msg_error:nnnn { compounds } { analytics-misplaced-command } { peak } { inside~the~data~of~nmr } }
+
+% Test hook: receives the heading
+\cs_new_protected:Npn \__compounds_ana_trace_heading:n #1 { }
+\cs_generate_variant:Nn \__compounds_ana_trace_heading:n { V }
+
+\cs_new_protected:Npn \__compounds_ana_begin:nn #1#2
+  {
+    \bool_set_true:N \l__compounds_ana_inside_bool
+    \tl_if_blank:nF {#1} { \keys_set:nn { compounds/analytics-call } {#1} }
+    \__compounds_ana_load_template:
+    % module language: en, de or fr
+    \group_begin:
+      \str_set_eq:NN \l_compounds_call_lang_str \l__compounds_ana_lang_override_str
+      \__compounds_siunitx_resolve_lang:N \l__compounds_ana_lang_str
+      \str_gset_eq:NN \g__compounds_ana_tmp_str \l__compounds_ana_lang_str
+    \group_end:
+    \str_set_eq:NN \l__compounds_ana_lang_str \g__compounds_ana_tmp_str
+    % compound
+    \str_set:Ne \l__compounds_ana_id_str { \tl_trim_spaces:e { \tl_to_str:n {#2} } }
+    \str_clear:N \l__compounds_ana_canon_str
+    \par
+    \str_if_empty:NF \l__compounds_ana_id_str
+      {
+        \compounds_id_resolve_call:nN {#2} \l__compounds_ana_canon_str
+        \str_if_eq:VnT \l__compounds_ana_heading_str { number }
+          {
+            \compounds_core_get_prop:VnNTF \l__compounds_ana_canon_str { main }
+              \l__compounds_ana_num_tl
+              { }
+              {
+                \seq_if_in:NVF \g__compounds_ana_nonum_seq \l__compounds_ana_canon_str
+                  { \seq_gput_right:NV \g__compounds_ana_nonum_seq \l__compounds_ana_canon_str }
+              }
+            \__compounds_ana_fill:NNn \l__compounds_ana_a_tl \__compounds_ana_t_heading:n
+              { \cnr [ ref-only ] {#2} }
+            \__compounds_ana_trace_heading:V \l__compounds_ana_a_tl
+            \noindent
+            \tl_use:N \l__compounds_ana_a_tl
+          }
+      }
+    % local commands
+    \cs_set_eq:NN \technique \__compounds_ana_technique_cmd
+    \cs_set_eq:NN \data \__compounds_ana_data_cmd
+    \cs_set_eq:NN \peak \__compounds_ana_peak_misplaced:
+    \seq_map_inline:Nn \g__compounds_ana_shortcut_names_seq
+      { \__compounds_ana_set_shortcut:nn ##1 }
+    \ignorespaces
+  }
+\str_new:N \g__compounds_ana_tmp_str
+\cs_new_protected:Npn \__compounds_ana_set_shortcut:nn #1#2
+  { \cs_set_eq:cc {#1} { __compounds_ana_sc_ #2 } }
+\cs_generate_variant:Nn \compounds_core_get_prop:nnNTF { VnNTF }
+
+\cs_new_protected:Npn \__compounds_ana_end:
+  {
+    \par
+  }
+
+\NewDocumentEnvironment { characterization } { O{} m }
+  { \__compounds_ana_begin:nn {#1} {#2} }
+  { \__compounds_ana_end: }
+
+% =============================================================================
+% Missing numbers, reported once the numbers of this run are known
+% =============================================================================
+
+\str_new:N \l__compounds_ana_key_str
+\AddToHook { enddocument / afteraux } [ compounds/analytics ]
+  {
+    \seq_map_inline:Nn \g__compounds_ana_nonum_seq
+      {
+        \compounds_core_get_prop:nnNTF {#1} { main } \l__compounds_ana_num_tl
+          { }
+          {
+            \compounds_id_canon_to_db_key:nN {#1} \l__compounds_ana_key_str
+            \msg_warning:nnV { compounds } { analytics-no-number } \l__compounds_ana_key_str
+          }
+      }
+  }
+\DeclareHookRule { enddocument / afteraux } { compounds/analytics } { after } { compounds/core }
+
+\endinput

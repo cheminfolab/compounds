@@ -1,0 +1,167 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== preamble: technique exists, unknown inherited template ===
+! Package compounds Error: Technique 'nmr' is built in and cannot be redefined.
+Type <return> to continue.
+ ...                                              
+l. ...\DeclareCompoundTechnique{nmr}{label = NMR}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Template 'nope' is not defined.
+Type <return> to continue.
+ ...                                              
+l. ......e{broken}{inherit = nope, layout = run-in}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== preamble: unknown shortcut, reported at begin document ===
+! Package compounds Error: Technique 'foo' is not defined. Known: nmr, ir, ms, hrms, ea, mp, bp, rf, rotation, uvvis.
+Type <return> to continue.
+ ...                                              
+l. ...\begin{document}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== preamble-only commands and keys ===
+! Package compounds Error: Command '\DeclareCompoundTechnique' may only be used in the preamble.
+Type <return> to continue.
+ ...                                              
+l. ...\DeclareCompoundTechnique{late}{label = Late}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Command '\DeclareCompoundCharacterizationTemplate' may only be used in the preamble.
+Type <return> to continue.
+ ...                                              
+l. ......acterizationTemplate{late}{layout = block}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Option 'analytics/shortcuts' may only be set in the preamble.
+Type <return> to continue.
+ ...                                              
+l. ...\cmpdsetup{analytics/shortcuts={ms}}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== unknown template ===
+! Package compounds Error: Template 'nope' is not defined.
+Type <return> to continue.
+ ...                                              
+l. ......n{characterization}[template=nope]{ketone}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+HEAD [\textbf {\cnr [ref-only]{ketone}}\par ]
+TECH [mp] [: ]
+ [\siunitx_quantity:nn {100}{\degreeCelsius }]
+=== unknown and empty-ID property ===
+TECH [Formula] [: ]
+ [C17H12O4]
+! Package compounds Error: 'density' is not a property for \data. Allowed: appearance, formula, mw, exact-mass, mp, bp, cas, iupac.
+Type <return> to continue.
+ ...                                              
+l. ...\data{formula, density, mw}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+TECH [\textit {M}] [ = ]
+ [\siunitx_quantity:nn {280.28}{\gram \per \mole }]
+=== unknown technique ===
+! Package compounds Error: Technique 'xyz' is not defined. Known: nmr, ir, ms, hrms, ea, mp, bp, rf, rotation, uvvis.
+Type <return> to continue.
+ ...                                              
+l. ...\technique{xyz}{1}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== missing nucleus ===
+! Package compounds Error: The nmr data of compound 'ketone' has no nucleus; it is not printed.
+Type <return> to continue.
+ ...                                              
+l. ......ue[freq=400]{nmr}{\peak[m=s, int=1]{1.00}}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== stray text between peaks ===
+! Package compounds Error: Text ', \peak [m=s, int=1]{2.00}' between \peak commands of compound 'ketone'; the rest of this spectrum is skipped.
+Type <return> to continue.
+ ...                                              
+l. ......=s, int=1]{1.00}, \peak[m=s, int=1]{2.00}}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+TECH [\textsuperscript {1}H NMR] []
+ [$\delta $ \siunitx_print_number:n {1.00} (s, 1H)]
+! Package compounds Error: Text '\textbf {x} \peak [m=s, int=1]{2.00}' between \peak commands of compound 'ketone'; the rest of this spectrum is skipped.
+Type <return> to continue.
+ ...                                              
+l. ......{1.00} \textbf{x} \peak[m=s, int=1]{2.00}}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+TECH [\textsuperscript {1}H NMR] []
+ [$\delta $ \siunitx_print_number:n {1.00} (s, 1H)]
+! Package compounds Error: Text '\peak ' between \peak commands of compound 'ketone'; the rest of this spectrum is skipped.
+Type <return> to continue.
+ ...                                              
+l. ......hnique[nucleus=1H]{nmr}{\peak[m=s, int=1]}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+TECH [\textsuperscript {1}H NMR] []
+ [$\delta $]
+! Package compounds Error: Text '7.42 (s, 1H)' between \peak commands of compound 'ketone'; the rest of this spectrum is skipped.
+Type <return> to continue.
+ ...                                              
+l. ...\technique[nucleus=1H]{nmr}{7.42 (s, 1H)}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+TECH [\textsuperscript {1}H NMR] []
+ [$\delta $]
+=== peak outside nmr data ===
+! Package compounds Error: \peak is only allowed inside the data of nmr.
+Type <return> to continue.
+ ...                                              
+l. ...\peak
+          {1.00}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== HRMS without calcd ===
+Package compounds Warning: Compound 'ketone', HRMS [M+Na]+: calcd is missing.
+TECH [HRMS] [: ]
+ [\textit {m}/\textit {z} [M+Na]\textsuperscript {+} found \siunitx_print_number:n {303.0628}]
+=== unknown technique option ===
+! LaTeX Error: The key 'compounds/analytics-tech/mp/colour' is unknown and is being ignored.
+For immediate help type H <return>.
+ ...                                              
+l. ...\technique[colour=red]{mp}{100}
+The module 'compounds/analytics-tech/mp' does not have a key called 'compounds/analytics-tech/mp/colour'.
+Check that you have spelled the key name correctly.
+TECH [mp] [: ]
+ [\siunitx_quantity:nn {100}{\degreeCelsius }]
+=== empty ID needs values ===
+! Package compounds Error: \data{formula} needs a value when the compound ID is empty.
+Type <return> to continue.
+ ...                                              
+l. ...\data{formula, mp=100}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+TECH [mp] [: ]
+ [\siunitx_quantity:nn {100}{\degreeCelsius }]
+=== siunitx v3 guard ===
+! Package compounds Error: Module 'analytics' requires 'siunitx' v... (....-..-.. or newer). Please update your TeX distribution before loading 'analytics'.
+Type <return> to continue.
+ ...                                              
+l. ...    { \typeout{SIUNITX-V2-GUARD=TRIGGERED} }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+SIUNITX-V2-GUARD=TRIGGERED
+[1
+] (m7-analytics-errors.aux)
+Package compounds Warning: Compound 'ketone' has no number. Write \cnr{ketone} in your own heading and set heading=none, or add \cnrinit{ketone} in the document body.

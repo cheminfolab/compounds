@@ -87,6 +87,66 @@
   }
 \cs_generate_variant:Nn \__compounds_id_validate_ident:nn { nV , ne }
 
+% Silent test for a plain ID: one identifier as above, optionally followed by
+% `.` and a second identifier. Used by analytics to decide whether a solvent
+% name may be looked up in the database. Raises no error.
+\bool_new:N \l__compounds_id_plain_bool
+\int_new:N  \l__compounds_id_plain_part_int
+\int_new:N  \l__compounds_id_plain_len_int
+
+\prg_new_protected_conditional:Npnn \compounds_id_if_plain:n #1 { T , F , TF }
+  {
+    \bool_set_true:N \l__compounds_id_plain_bool
+    \int_set:Nn \l__compounds_id_plain_part_int { 1 }
+    \int_zero:N \l__compounds_id_plain_len_int
+    \str_map_inline:nn {#1}
+      {
+        \int_set:Nn \l_tmpa_int { `##1 }
+        \bool_lazy_any:nTF
+          {
+            {
+              \bool_lazy_and_p:nn
+                { \int_compare_p:n { \l_tmpa_int >= `A } }
+                { \int_compare_p:n { \l_tmpa_int <= `Z } }
+            }
+            {
+              \bool_lazy_and_p:nn
+                { \int_compare_p:n { \l_tmpa_int >= `a } }
+                { \int_compare_p:n { \l_tmpa_int <= `z } }
+            }
+            {
+              \bool_lazy_and_p:nn
+                { \int_compare_p:n { \l_tmpa_int >= `0 } }
+                { \int_compare_p:n { \l_tmpa_int <= `9 } }
+            }
+            { \int_compare_p:nNn { \l_tmpa_int } = { `_ } }
+            { \int_compare_p:nNn { \l_tmpa_int } = { `- } }
+          }
+          { \int_incr:N \l__compounds_id_plain_len_int }
+          {
+            \bool_lazy_all:nTF
+              {
+                { \int_compare_p:nNn { \l_tmpa_int } = { `. } }
+                { \int_compare_p:nNn { \l__compounds_id_plain_part_int } = { 1 } }
+                { \int_compare_p:nNn { \l__compounds_id_plain_len_int } > { 0 } }
+              }
+              {
+                \int_set:Nn \l__compounds_id_plain_part_int { 2 }
+                \int_zero:N \l__compounds_id_plain_len_int
+              }
+              {
+                \bool_set_false:N \l__compounds_id_plain_bool
+                \str_map_break:
+              }
+          }
+      }
+    \bool_lazy_and:nnTF
+      { \l__compounds_id_plain_bool }
+      { \int_compare_p:nNn { \l__compounds_id_plain_len_int } > { 0 } }
+      { \prg_return_true: }
+      { \prg_return_false: }
+  }
+
 % -----------------------------------------------------------------------------
 % Expandable MD5 target name & canonical tuple helpers
 % -----------------------------------------------------------------------------

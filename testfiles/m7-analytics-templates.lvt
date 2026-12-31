@@ -1,0 +1,101 @@
+\input{regression-test.tex}
+\documentclass[twocolumn]{article}
+\usepackage[analytics]{compounds}
+\input{analytics-trace.tex}
+
+\DeclareCompoundCharacterizationTemplate{mine}{
+  inherit = rsc,
+  heading-format = {\emph{{number}}.~},
+  nmr-header = {{label} [{conditions}] $\delta$},
+  peak-order = {assign, int, J},
+  peak-sep = {; },
+  value-sep = {/},
+  j-format = {{symbol}:{values}},
+  int-format = {{n}{element}},
+  technique-end = {;},
+}
+\DeclareCompoundCharacterizationTemplate{plain}{
+  layout = block,
+  label-width = 3em,
+  label-format = \bfseries,
+}
+
+\NewDocumentCommand\Spectrum{}{%
+  \technique[nucleus=1H, freq=400, solvent=CDCl3]{nmr}{
+    \peak[m=d, J=8.2, int=2, assign=Ar-H]{7.42}
+    \peak[m=m, int=4]{7.31--7.20}
+  }%
+  \technique[nucleus=13C, freq=101, solvent=CDCl3]{nmr}{
+    \peak[m=d, J={\J[1;C,F]{248.1}}]{162.3}
+    \peak{128.4}
+  }%
+}
+
+\begin{document}
+\START
+\cnr{a}, \cnr{b}.
+
+\TYPE{=== thesis ===}
+\begin{characterization}{a}
+\Spectrum
+\end{characterization}
+
+\TYPE{=== acs ===}
+\begin{characterization}[template=acs]{a}
+\Spectrum
+\end{characterization}
+
+\TYPE{=== wiley ===}
+\begin{characterization}[template=wiley]{a}
+\Spectrum
+\end{characterization}
+
+\TYPE{=== rsc ===}
+\cmpdsetup{analytics/template=rsc}
+\begin{characterization}{a}
+\Spectrum
+\end{characterization}
+\cmpdsetup{analytics/template=thesis}
+
+\TYPE{=== own template with inherit ===}
+\begin{characterization}[template=mine]{b}
+\Spectrum
+\end{characterization}
+
+\TYPE{=== own template without inherit, wide labels ===}
+\begin{characterization}[template=plain]{b}
+\technique[nucleus=1H]{nmr}{\peak[m=s, int=1]{1.00}}
+\technique{mp}{100}
+\end{characterization}
+
+\TYPE{=== missing values without leftover separators ===}
+\begin{characterization}[template=rsc]{b}
+\technique[nucleus=1H]{nmr}{\peak{7.42}\peak[J=2.0]{7.10}\peak[assign=OH]{5.00}}
+\end{characterization}
+\begin{characterization}[template=acs]{b}
+\technique[nucleus=1H, solvent=CDCl3]{nmr}{\peak[int=1]{7.42}}
+\end{characterization}
+
+\TYPE{=== heading none in a run-in template ===}
+\begin{characterization}[template=acs, heading=none]{b}
+\technique{mp}{100}
+\end{characterization}
+
+\TYPE{=== two-column page break: 60 blocks ===}
+\ExplSyntaxOn
+\group_begin:
+\cs_set_protected:Npn \__compounds_ana_trace:nnn #1#2#3 { }
+\cs_set_protected:Npn \__compounds_ana_trace_heading:n #1 { }
+\int_step_inline:nn { 60 }
+  {
+    \begin{characterization}{a}
+      \Spectrum
+      \technique[method=ATR]{ir}{3050, 2920, 1715 (s), 1602, 1580, 1450, 1210, 1050, 830, 750}
+    \end{characterization}
+  }
+\group_end:
+\clearpage
+\typeout{PAGES=\int_eval:n { \value{page} - 1 }}
+\ExplSyntaxOff
+\TYPE{=== end ===}
+\end{document}

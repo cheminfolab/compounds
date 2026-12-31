@@ -147,11 +147,17 @@ jobs:
           os.chdir("benchmarks")
           env = os.environ.copy()
           env["TEXINPUTS"] = os.path.abspath("../src") + ":" + env.get("TEXINPUTS", "")
-          for tex in ("bench-baseline.tex", "bench-100-compounds.tex", "bench-500-compounds.tex", "bench-1000-bib.tex"):
+          # bench-analytics runs twice: with the environments and with empty ones
+          # (\analyticsoff); the difference is the cost of the analytics module.
+          runs = [(t, t) for t in ("bench-baseline.tex", "bench-100-compounds.tex",
+                                   "bench-500-compounds.tex", "bench-1000-bib.tex",
+                                   "bench-analytics.tex")]
+          runs.append(("bench-analytics.tex (analytics off)", r"\def\analyticsoff{}\input{bench-analytics}"))
+          for tex, arg in runs:
               times = []
               for _ in range(3):
                   t0 = time.perf_counter()
-                  res = subprocess.run(["pdflatex", "-interaction=nonstopmode", tex],
+                  res = subprocess.run(["pdflatex", "-interaction=nonstopmode", arg],
                                        env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                   dt = time.perf_counter() - t0
                   assert res.returncode == 0, f"{tex} failed:\n{res.stdout[-1500:]}"

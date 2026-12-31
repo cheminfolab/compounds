@@ -1,0 +1,74 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[loader-bib,analytics]{compounds}
+\LoadCompoundsBib{analytics-db.bib}
+\input{analytics-trace.tex}
+
+\START
+\TYPE{=== preamble: technique exists, unknown inherited template ===}
+\DeclareCompoundTechnique{nmr}{label = NMR}
+\DeclareCompoundCharacterizationTemplate{broken}{inherit = nope, layout = run-in}
+\TYPE{=== preamble: unknown shortcut, reported at begin document ===}
+\cmpdsetup{analytics/shortcuts={ir, foo}}
+% Log only the analytics begin-document check, not file and font loading.
+\AddToHook{begindocument/before}[test/on]{\TIMO}
+\AddToHook{begindocument/before}[test/off]{\OMIT}
+\DeclareHookRule{begindocument/before}{test/on}{before}{compounds/analytics}
+\DeclareHookRule{begindocument/before}{compounds/analytics}{before}{test/off}
+\AddToHook{begindocument/end}{\TIMO}
+\OMIT
+\begin{document}
+
+\TYPE{=== preamble-only commands and keys ===}
+\DeclareCompoundTechnique{late}{label = Late}
+\DeclareCompoundCharacterizationTemplate{late}{layout = block}
+\cmpdsetup{analytics/shortcuts={ms}}
+
+\TYPE{=== unknown template ===}
+\begin{characterization}[template=nope]{ketone}
+\technique{mp}{100}
+\end{characterization}
+
+\begin{characterization}[heading=none]{ketone}
+
+\TYPE{=== unknown and empty-ID property ===}
+\data{formula, density, mw}
+
+\TYPE{=== unknown technique ===}
+\technique{xyz}{1}
+
+\TYPE{=== missing nucleus ===}
+\technique[freq=400]{nmr}{\peak[m=s, int=1]{1.00}}
+
+\TYPE{=== stray text between peaks ===}
+\technique[nucleus=1H]{nmr}{\peak[m=s, int=1]{1.00}, \peak[m=s, int=1]{2.00}}
+\technique[nucleus=1H]{nmr}{\peak[m=s, int=1]{1.00} \textbf{x} \peak[m=s, int=1]{2.00}}
+\technique[nucleus=1H]{nmr}{\peak[m=s, int=1]}
+\technique[nucleus=1H]{nmr}{7.42 (s, 1H)}
+
+\TYPE{=== peak outside nmr data ===}
+\peak{1.00}
+
+\TYPE{=== HRMS without calcd ===}
+\technique{hrms}{ion={[M+Na]+}, found=303.0628}
+
+\TYPE{=== unknown technique option ===}
+\technique[colour=red]{mp}{100}
+
+\end{characterization}
+
+\begin{characterization}[heading=none]{}
+\TYPE{=== empty ID needs values ===}
+\data{formula, mp=100}
+\end{characterization}
+
+\TYPE{=== siunitx v3 guard ===}
+\begingroup
+  \expandafter\def\csname ver@siunitx.sty\endcsname{2020/02/25 v2.8b A comprehensive (SI) units package}
+  \ExplSyntaxOn
+  \__compounds_siunitx_check_version:nTF { analytics }
+    { \typeout{SIUNITX-V2-GUARD=FAILED} }
+    { \typeout{SIUNITX-V2-GUARD=TRIGGERED} }
+  \ExplSyntaxOff
+\endgroup
+\end{document}

@@ -1,0 +1,68 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[analytics]{compounds}
+\input{analytics-trace.tex}
+
+\NewDocumentCommand\xrdformat{m m}{2$\theta$ = #2 (#1)}
+\DeclareCompoundTechnique{xrd}{
+  label = XRD,
+  label-de = R\"ontgen,
+  shortcut = \XRD,
+  format = \xrdformat,
+}
+\DeclareCompoundTechnique{note}{label = Note}
+\cmpdsetup{analytics/shortcuts={nmr, ir, ms, hrms, ea, mp, bp, rf, rotation, uvvis, xrd}}
+
+\begin{document}
+\START
+
+\begin{characterization}[heading=none]{}
+
+\TYPE{=== every technique with all options ===}
+\technique[nucleus=1H, freq=400, solvent=CDCl3, temperature=298]{nmr}{\peak[m=s, int=3]{2.10}}
+\technique[method=ATR]{ir}{1715 (s), 1602, 1500 ({w, br})}
+\technique{ir}{1715}
+\technique[method=EI]{ms}{156 (100), 141 (35)}
+\technique{ms}{156}
+\technique{hrms}{method=ESI, ion={[M+H]+}, formula=C17H13O4, calcd=289.0597, found=289.0601}
+\technique{hrms}{ion={[M+2H]2+}, calcd=145.0335, found=145.0339}
+\technique{hrms}{ion={[M-H]-}, calcd=287.0450, found=287.0448}
+\technique{hrms}{ion=M+, found=280.0730}
+\technique{ea}{formula=C17H12O4, calcd={C=72.85, H=4.32}, found={C=72.61, H=4.40}}
+\technique{ea}{calcd={C=72.85, H=4.32, N=0.00}, found={C=72.61, H=4.40, N=0.05}}
+\technique[dec]{mp}{142--144}
+\technique[pressure=12 mbar, dec]{bp}{85}
+\technique{mp}{> 300}
+\technique{bp}{<50}
+\technique{mp}{ca. 142}
+\technique[eluent={hexane/EtOAc 4:1}]{rf}{0.35}
+\technique{rf}{0.35}
+\technique[temperature=20, wavelength=D, conc=1.00, solvent=MeOH]{rotation}{12.3}
+\technique[temperature=25, wavelength=365]{rotation}{-4.5}
+\technique{rotation}{0.0}
+\technique[solvent=MeCN]{uvvis}{254 (12000), 310}
+\technique{uvvis}{254, 310}
+
+\TYPE{=== shortcuts ===}
+\NMR[nucleus=1H]{\peak[m=s, int=3]{2.10}}
+\IR{1715}
+\MS{156}
+\HRMS{ion=M+, calcd=280.0736, found=280.0730}
+\EA{calcd={C=1.00}, found={C=1.00}}
+\MP{100}
+\BP{200}
+\Rf{0.5}
+\OptRot{1.0}
+\UV{254}
+
+\TYPE{=== a user-defined technique ===}
+\technique[Cu Ka]{xrd}{12.5, 25.1}
+\XRD{10.0}
+\technique{note}{plain text}
+
+\end{characterization}
+
+\TYPE{=== shortcuts only inside the environment ===}
+\typeout{NMR-OUTSIDE=\ifdefined\NMR defined\else undefined\fi}
+\typeout{TECHNIQUE-OUTSIDE=\ifdefined\technique defined\else undefined\fi}
+\end{document}

@@ -1,0 +1,68 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[ngerman,french,english]{babel}
+\usepackage[loader-bib,names,analytics]{compounds}
+\LoadCompoundsBib{analytics-db.bib}
+\input{analytics-trace.tex}
+
+\NewDocumentCommand\Sample{}{%
+  \data{appearance, mw, mp, exact-mass, iupac}%
+  \technique[nucleus=1H, freq=400, solvent=CDCl3]{nmr}{
+    \peak[m=d, J={8.2, \J[2;C,F]{14.2}}, int=2, assign=Ar-H]{7.42}
+  }%
+  \technique[method=ATR]{ir}{1715 (s)}%
+  \technique{hrms}{method=ESI, ion={[M+H]+}, formula=C17H13O4, calcd=289.0597, found=289.0601}%
+  \technique{ea}{formula=C17H12O4, calcd={C=72.85}, found={C=72.61}}%
+  \technique[dec]{mp}{142}%
+  \technique{bp}{85}%
+  \technique{rf}{0.35}%
+  \technique[temperature=20, wavelength=D, conc=1.00]{rotation}{12.3}%
+  \technique{uvvis}{254}%
+}
+
+\begin{document}
+\START
+\cnr{ketone}.
+
+\TYPE{=== English ===}
+\begin{characterization}{ketone}
+\Sample
+\end{characterization}
+
+\TYPE{=== German ===}
+\begin{otherlanguage}{ngerman}
+\begin{characterization}{ketone}
+\Sample
+\end{characterization}
+\end{otherlanguage}
+
+\TYPE{=== French with active ; and : ===}
+\begin{otherlanguage}{french}
+\begin{characterization}{ketone}
+\Sample
+\technique[eluent={hexane/EtOAc 4:1}]{rf}{0.40}
+\end{characterization}
+\end{otherlanguage}
+
+\TYPE{=== lang option overrides the document language ===}
+\begin{characterization}[lang=de]{ketone}
+\data{appearance}
+\technique[nucleus=13C]{nmr}{\peak{128.4}}
+\end{characterization}
+
+\TYPE{=== analytics/lang ===}
+\cmpdsetup{analytics/lang=fr}
+\begin{characterization}{ketone}
+\data{appearance}
+\technique{mp}{100.5}
+\end{characterization}
+\cmpdsetup{analytics/lang=}
+
+\TYPE{=== other languages use English; body commands keep the document language ===}
+\begin{otherlanguage}{ngerman}
+\begin{characterization}[lang=es]{ketone}
+\data{appearance}
+\technique{mp}{100.5}
+\end{characterization}
+\end{otherlanguage}
+\end{document}

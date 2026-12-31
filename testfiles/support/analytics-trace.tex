@@ -1,0 +1,23 @@
+% Shared log helper for the m7-analytics-* suites: logs the label, separator
+% and text of every technique and the heading of every environment, and
+% loads fonts before logging starts (their log lines vary).
+\ExplSyntaxOn
+\cs_set_protected:Npn \__compounds_ana_trace:nnn #1#2#3
+  {
+    \typeout { TECH~[\tl_to_str:n {#1}]~[\tl_to_str:n {#2}] }
+    \typeout { ~~~~[\tl_to_str:n {#3}] }
+  }
+\cs_set_protected:Npn \__compounds_ana_trace_heading:n #1
+  { \typeout { HEAD~[\tl_to_str:n {#1}] } }
+\cs_new_protected:Npn \ShowNumber #1
+  {
+    \compounds_id_resolve_call:nN {#1} \l_tmpa_str
+    \compounds_core_get_prop:VnNTF \l_tmpa_str { plain_label } \l_tmpa_tl
+      { \typeout { NUMBER(#1)=\l_tmpa_tl } }
+      { \typeout { NUMBER(#1)=NONE } }
+  }
+\ExplSyntaxOff
+\hfuzz=\maxdimen \hbadness=10000 \vbadness=10000 \vfuzz=\maxdimen
+\AddToHook{begindocument/end}
+  {\setbox0=\hbox{$\delta\tilde{\nu}\lambda\varepsilon\alpha^{2}_{3}$%
+    \textsuperscript{1}\textsubscript{2}\textit{J}\textbf{1}\scriptsize x\tiny y}}

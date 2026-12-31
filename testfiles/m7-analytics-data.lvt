@@ -1,0 +1,63 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[loader-bib,names,analytics]{compounds}
+\LoadCompoundsBib{analytics-db.bib}
+\input{analytics-trace.tex}
+
+\begin{document}
+\START
+\cnr{ketone}, \cnr{approx}, \cnr{bare}.
+
+\TYPE{=== every property, block layout ===}
+\begin{characterization}{ketone}
+\data{appearance, formula, mw, exact-mass, mp, bp, cas, iupac}
+\end{characterization}
+
+\TYPE{=== every property, run-in layout ===}
+\begin{characterization}[template=acs]{ketone}
+\data{appearance, formula, mw, exact-mass, mp, bp, cas, iupac}
+\end{characterization}
+
+\TYPE{=== replaced value without the stored dec and pressure ===}
+\begin{characterization}[template=acs]{ketone}
+\data{mp=150--151, bp=90}
+\end{characterization}
+
+\TYPE{=== missing property ===}
+\begin{characterization}{bare}
+\data{formula, mp}
+\end{characterization}
+
+\TYPE{=== a stored mp that is not a number, a stored bound ===}
+\begin{characterization}{approx}
+\data{mp, bp}
+\end{characterization}
+
+\TYPE{=== formula-cmd ===}
+\cmpdsetup{names/formula-cmd=\textsf}
+\begin{characterization}[heading=none]{ketone}
+\data{formula}
+\technique{hrms}{ion={[M+H]+}, formula=C17H13O4, calcd=289.0597, found=289.0601}
+\technique[nucleus=1H, solvent=CDCl3]{nmr}{\peak[m=s, int=1]{1.00}}
+\end{characterization}
+\cmpdsetup{names/formula-cmd=}
+
+\TYPE{=== solvents: database, built-in table, plain text ===}
+\begin{characterization}[heading=none]{}
+\technique[nucleus=1H, solvent=CDCl3]{nmr}{\peak[m=s, int=1]{1.00}}
+\technique[nucleus=1H, solvent=DMSO-d6]{nmr}{\peak[m=s, int=1]{1.00}}
+\technique[nucleus=1H, solvent=MeOD]{nmr}{\peak[m=s, int=1]{1.00}}
+\technique[nucleus=1H, solvent=dmfsolv]{nmr}{\peak[m=s, int=1]{1.00}}
+\technique[nucleus=1H, solvent=namesolv]{nmr}{\peak[m=s, int=1]{1.00}}
+\technique[nucleus=1H, solvent={CDCl3/MeOH 9:1}]{nmr}{\peak[m=s, int=1]{1.00}}
+\technique[nucleus=1H, solvent=MeOH+D2O]{nmr}{\peak[m=s, int=1]{1.00}}
+\technique[nucleus=1H, solvent=unknown]{nmr}{\peak[m=s, int=1]{1.00}}
+\technique[solvent=D2O]{uvvis}{254}
+\technique[solvent=toluene-d8]{rotation}{1.0}
+\end{characterization}
+
+\TYPE{=== no number for solvents ===}
+\ShowNumber{dmfsolv}
+\ShowNumber{namesolv}
+\ShowNumber{CDCl3}
+\end{document}

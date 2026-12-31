@@ -1,0 +1,80 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{acro}
+\usepackage[loader-bib,names,acronyms-acro,analytics]{compounds}
+\LoadCompoundsBib{analytics-db.bib}
+\LoadCompoundsBib{compounds-acronyms.bib}
+\DeclareCompoundComponent{BArF4}{role=counterion, display={BArF4}}
+\DeclareCompoundAnnotation{rac}{display={rac}}
+\input{analytics-trace.tex}
+
+\begin{document}
+\START
+
+\TYPE{=== numbers before and after an environment are the same ===}
+First \cnr{ketone}, then
+
+\begin{characterization}{bare}
+  free text before any technique.
+  \technique{mp}{100}
+\end{characterization}
+
+and \cnr{approx}.
+
+\TYPE{=== no number: ?? and warning at the end ===}
+\begin{characterization}{intermediate}
+  \technique{mp}{90}
+\end{characterization}
+
+\TYPE{=== no warning: cnr in the same run, after the environment ===}
+\begin{characterization}{cat}
+  \technique{mp}{91}
+\end{characterization}
+Now \cnr{cat}.
+
+\TYPE{=== no warning: cnrinit in the body before the environment ===}
+\cnrinit{dmfsolv}
+\begin{characterization}{dmfsolv}
+  \technique{mp}{92}
+\end{characterization}
+
+\TYPE{=== complete ID with slot role and annotation ===}
+\begin{characterization}{cat.b+BArF4@rac}
+  \technique{mp}{93}
+\end{characterization}
+
+\TYPE{=== heading = none: no heading and no warning ===}
+\begin{characterization}[heading=none]{namesolv}
+  \technique{mp}{94}
+\end{characterization}
+
+\TYPE{=== empty ID ===}
+\begin{characterization}{}
+  \data{mp=95--96}
+  \technique{bp}{97}
+\end{characterization}
+
+\TYPE{=== cnr and ac in the body are recorded ===}
+\begin{characterization}{ketone}
+  Prepared from \cnr{CDCl3} in \ac{dcm}.
+  \technique{mp}{98}
+\end{characterization}
+\typeout{AC-USED(dcm)=\acroifusedTF{dcm}{yes}{no}}
+
+\TYPE{=== input in the body ===}
+\begin{characterization}[heading=none]{ketone}
+  \input{analytics-input.tex}
+\end{characterization}
+
+\TYPE{=== numbers of the previous run ===}
+\ShowNumber{ketone}
+\ShowNumber{bare}
+\ShowNumber{approx}
+\ShowNumber{intermediate}
+\ShowNumber{cat}
+\ShowNumber{dmfsolv}
+\ShowNumber{CDCl3}
+\ShowNumber{cat.b+BArF4@rac}
+
+\TYPE{=== end of document ===}
+\end{document}

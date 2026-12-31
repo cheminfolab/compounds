@@ -1,0 +1,83 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+\g__compounds_uid_occ_32B273C393A9BEE0B8D67977517AF78C_int=\count...
+\g__compounds_uid_occ_C73065F621883694DA48FA44B02A580D_int=\count...
+=== thesis ===
+HEAD [\textbf {\cnr [ref-only]{a}}\par ]
+TECH [\textsuperscript {1}H NMR] []
+ [(\siunitx_quantity:nn {400}{\mega \hertz }, CDCl\textsubscript {3}) $\delta $ \siunitx_print_number:n {7.42} (d, \textit {J} = \siunitx_print_number:n {8.2}\,Hz, 2H, Ar-H), \siunitx_print_number:n {7.31}\textendash \siunitx_print_number:n {7.20} (m, 4H)]
+TECH [\textsuperscript {13}C NMR] []
+ [(\siunitx_quantity:nn {101}{\mega \hertz }, CDCl\textsubscript {3}) $\delta $ \siunitx_print_number:n {162.3} (d, \textsuperscript {1}\textit {J}\textsubscript {C,F} = \siunitx_print_number:n {248.1}\,Hz), \siunitx_print_number:n {128.4}]
+=== acs ===
+HEAD [\textbf {\cnr [ref-only]{a}}: ]
+TECH [] []
+ [\textsuperscript {1}H NMR (\siunitx_quantity:nn {400}{\mega \hertz }, CDCl\textsubscript {3}) $\delta $ \siunitx_print_number:n {7.42} (d, \textit {J} = \siunitx_print_number:n {8.2}\,Hz, 2H, Ar-H), \siunitx_print_number:n {7.31}\textendash \siunitx_print_number:n {7.20} (m, 4H).]
+TECH [] []
+ [\textsuperscript {13}C NMR (\siunitx_quantity:nn {101}{\mega \hertz }, CDCl\textsubscript {3}) $\delta $ \siunitx_print_number:n {162.3} (d, \textsuperscript {1}\textit {J}\textsubscript {C,F} = \siunitx_print_number:n {248.1}\,Hz), \siunitx_print_number:n {128.4}.]
+=== wiley ===
+HEAD [\textbf {\cnr [ref-only]{a}}: ]
+TECH [] []
+ [\textsuperscript {1}H NMR (\siunitx_quantity:nn {400}{\mega \hertz }, CDCl\textsubscript {3}) $\delta $ = \siunitx_print_number:n {7.42} (d, \textit {J}=\siunitx_print_number:n {8.2}\,Hz, 2H, Ar-H), \siunitx_print_number:n {7.31}\textendash \siunitx_print_number:n {7.20} (m, 4H).]
+TECH [] []
+ [\textsuperscript {13}C NMR (\siunitx_quantity:nn {101}{\mega \hertz }, CDCl\textsubscript {3}) $\delta $ = \siunitx_print_number:n {162.3} (d, \textsuperscript {1}\textit {J}\textsubscript {C,F}=\siunitx_print_number:n {248.1}\,Hz), \siunitx_print_number:n {128.4}.]
+=== rsc ===
+HEAD [\textbf {\cnr [ref-only]{a}}: ]
+TECH [] []
+ [$\delta $\textsubscript {H} (\siunitx_quantity:nn {400}{\mega \hertz }, CDCl\textsubscript {3}) \siunitx_print_number:n {7.42} (2\nobreakspace H, d, \textit {J} \siunitx_print_number:n {8.2}, Ar-H), \siunitx_print_number:n {7.31}\textendash \siunitx_print_number:n {7.20} (4\nobreakspace H, m).]
+TECH [] []
+ [$\delta $\textsubscript {C} (\siunitx_quantity:nn {101}{\mega \hertz }, CDCl\textsubscript {3}) \siunitx_print_number:n {162.3} (d, \textsuperscript {1}\textit {J}\textsubscript {C,F} \siunitx_print_number:n {248.1}), \siunitx_print_number:n {128.4}.]
+=== own template with inherit ===
+HEAD [\emph {\cnr [ref-only]{b}}.~]
+TECH [] []
+ [\textsuperscript {1}H NMR [\siunitx_quantity:nn {400}{\mega \hertz }, CDCl\textsubscript {3}] $\delta $ \siunitx_print_number:n {7.42} (Ar-H/2H/\textit {J}:\siunitx_print_number:n {8.2}); \siunitx_print_number:n {7.31}\textendash \siunitx_print_number:n {7.20} (4H);]
+TECH [] []
+ [\textsuperscript {13}C NMR [\siunitx_quantity:nn {101}{\mega \hertz }, CDCl\textsubscript {3}] $\delta $ \siunitx_print_number:n {162.3} (\textsuperscript {1}\textit {J}\textsubscript {C,F}:\siunitx_print_number:n {248.1}); \siunitx_print_number:n {128.4};]
+=== own template without inherit, wide labels ===
+HEAD [\textbf {\cnr [ref-only]{b}}\par ]
+TECH [\textsuperscript {1}H NMR] []
+ [$\delta $ \siunitx_print_number:n {1.00} (s, 1H)]
+TECH [mp] [: ]
+ [\siunitx_quantity:nn {100}{\degreeCelsius }]
+=== missing values without leftover separators ===
+HEAD [\textbf {\cnr [ref-only]{b}}: ]
+Package compounds Warning: Compound 'b', 1H NMR 7.42: m, int is missing.
+Package compounds Warning: Compound 'b', 1H NMR 7.10: m, int is missing.
+Package compounds Warning: Compound 'b', 1H NMR 5.00: m, int is missing.
+TECH [] []
+ [$\delta $\textsubscript {H} \siunitx_print_number:n {7.42}, \siunitx_print_number:n {7.10} (\textit {J} \siunitx_print_number:n {2.0}), \siunitx_print_number:n {5.00} (OH).]
+HEAD [\textbf {\cnr [ref-only]{b}}: ]
+Package compounds Warning: Compound 'b', 1H NMR 7.42: m is missing.
+TECH [] []
+ [\textsuperscript {1}H NMR (CDCl\textsubscript {3}) $\delta $ \siunitx_print_number:n {7.42} (1H).]
+=== heading none in a run-in template ===
+TECH [mp] [: ]
+ [\siunitx_quantity:nn {100}{\degreeCelsius }.]
+=== two-column page break: 60 blocks ===
+[1
+] [2] [3] [4] [5]
+PAGES=5
+=== end ===
+(m7-analytics-templates.aux
+\g__compounds_curr_m_0CC175B9C0F1B6A831C399E269772661_int=\count...
+\g__compounds_curr_mepoch_0CC175B9C0F1B6A831C399E269772661_int=\count...
+\g__compounds_curr_mnextsub_0CC175B9C0F1B6A831C399E269772661_int=\count...
+\g__compounds_curr_c_32B273C393A9BEE0B8D67977517AF78C_epoch_int=\count...
+\g__compounds_curr_c_32B273C393A9BEE0B8D67977517AF78C_main_int=\count...
+\g__compounds_curr_c_32B273C393A9BEE0B8D67977517AF78C_sub_int=\count...
+\g__compounds_curr_c_32B273C393A9BEE0B8D67977517AF78C_inituid_int=\count...
+\g__compounds_curr_c_32B273C393A9BEE0B8D67977517AF78C_firstuid_int=\count...
+\g__compounds_curr_c_32B273C393A9BEE0B8D67977517AF78C_lastabspage_int=\count...
+\g__compounds_curr_c_32B273C393A9BEE0B8D67977517AF78C_abspage_int=\count...
+\g__compounds_curr_c_32B273C393A9BEE0B8D67977517AF78C_count_int=\count...
+\g__compounds_curr_m_92EB5FFEE6AE2FEC3AD71C777531578F_int=\count...
+\g__compounds_curr_mepoch_92EB5FFEE6AE2FEC3AD71C777531578F_int=\count...
+\g__compounds_curr_mnextsub_92EB5FFEE6AE2FEC3AD71C777531578F_int=\count...
+\g__compounds_curr_c_C73065F621883694DA48FA44B02A580D_epoch_int=\count...
+\g__compounds_curr_c_C73065F621883694DA48FA44B02A580D_main_int=\count...
+\g__compounds_curr_c_C73065F621883694DA48FA44B02A580D_sub_int=\count...
+\g__compounds_curr_c_C73065F621883694DA48FA44B02A580D_inituid_int=\count...
+\g__compounds_curr_c_C73065F621883694DA48FA44B02A580D_firstuid_int=\count...
+\g__compounds_curr_c_C73065F621883694DA48FA44B02A580D_lastabspage_int=\count...
+\g__compounds_curr_c_C73065F621883694DA48FA44B02A580D_abspage_int=\count...
+\g__compounds_curr_c_C73065F621883694DA48FA44B02A580D_count_int=\count...
+)

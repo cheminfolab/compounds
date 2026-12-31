@@ -1,0 +1,40 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{polyglossia}
+\setmainlanguage{german}
+\setotherlanguage{english}
+\setotherlanguage{french}
+\usepackage[loader-bib,names,analytics]{compounds}
+\LoadCompoundsBib{analytics-db.bib}
+\input{analytics-trace.tex}
+
+\NewDocumentCommand\Sample{}{%
+  \data{appearance, mw}%
+  \technique[nucleus=1H, freq=400]{nmr}{\peak[m=d, J=8.2, int=2]{7.42}}%
+  \technique[dec]{mp}{142.5}%
+  \technique{ea}{calcd={C=72.85}, found={C=72.61}}%
+}
+
+\begin{document}
+\START
+\cnr{ketone}.
+
+\TYPE{=== German ===}
+\begin{characterization}{ketone}
+\Sample
+\end{characterization}
+
+\TYPE{=== French ===}
+\begin{french}
+\begin{characterization}{ketone}
+\Sample
+\end{characterization}
+\end{french}
+
+\TYPE{=== English ===}
+\begin{english}
+\begin{characterization}{ketone}
+\Sample
+\end{characterization}
+\end{english}
+\end{document}
