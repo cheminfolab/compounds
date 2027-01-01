@@ -10,6 +10,8 @@ unpackfiles   = {}
 sourcefiles   = {"*.sty", "*.def", "*.lua"}
 installfiles  = {"*.sty", "*.def", "*.lua"}
 typesetfiles  = {"compounds.tex"}
+-- The MestReNova script ships next to the manual (docs/ctan).
+docfiles      = {"compounds-mnova.qs"}
 textfiles     = {"README.md"}
 ctanreadme    = "README.md"
 
@@ -73,7 +75,7 @@ end
 
 function runtest_tasks(name, run)
   if run == checkruns then
-    for _, suffix in ipairs({".compounds.json", ".compounds.bib"}) do
+    for _, suffix in ipairs({".compounds.json", ".compounds.bib", ".compounds-analytics.tex"}) do
       local target = name .. suffix
       if fileexists(testdir .. "/" .. target) then
         rmfile(testdir, target)

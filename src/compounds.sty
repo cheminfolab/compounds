@@ -1,6 +1,6 @@
 % compounds.sty — Composable chemical compound numbering and cross-referencing
 \NeedsTeXFormat{LaTeX2e}[2023-11-01]
-\ProvidesExplPackage{compounds}{2026-12-31}{0.2.0}
+\ProvidesExplPackage{compounds}{2026-12-31}{0.3.0}
   {Composable chemical compound numbering and cross-referencing}
 
 % -----------------------------------------------------------------------------
@@ -49,7 +49,7 @@
 \msg_new:nnn { compounds } { unknown-module }
   {
     Unknown~compounds~module~'#1'.~
-    Valid~modules:~acronyms-acro,~export-json,~iupac,~loader-bib,~loader-toml,~names,~
+    Valid~modules:~acronyms-acro,~analytics,~analytics-json,~export-json,~iupac,~loader-bib,~loader-toml,~names,~
     quantities,~overview-list,~overview-tabularray.
   }
 
@@ -274,6 +274,8 @@
     \str_case:VnF \l_tmpa_str
       {
         { acronyms-acro }       { \__compounds_load_module_file:n { acronyms-acro } }
+        { analytics }           { \__compounds_load_module_file:n { analytics } }
+        { analytics-json }      { \__compounds_load_module_file:n { analytics-json } }
         { export-json }         { \__compounds_load_module_file:n { export-json } }
         { iupac }               { \__compounds_load_module_file:n { iupac } }
         { loader-bib }          { \__compounds_load_module_file:n { loader-bib } }

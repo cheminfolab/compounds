@@ -115,9 +115,22 @@ jobs:
             textcase
             hyphen-french
             hyphen-spanish
+            alphalph
+            csquotes
+            enumitem
+            etoolbox
+            fancyvrb
+            hologo
+            hypdoc
+            underscore
 
       - name: Run luacheck on Lua modules
-        run: luacheck src/compounds-toml.lua
+        run: luacheck src/*.lua
+
+      # Writing part of the MestReNova script; texlua (from TeX Live) checks that
+      # analytics-json translates the script's JSON into the script's text.
+      - name: Test the MestReNova script with Node.js
+        run: node testfiles/mnova/test-mnova.js
 
       - name: Run static security and non-regex invariants
         run: |
@@ -128,11 +141,15 @@ jobs:
               hits = [p for p in files if re.search(pattern, open(p).read())]
               assert not hits, f"Forbidden {pattern}: {hits}"
 
-          lua_src = open("src/compounds-toml.lua").read()
-          io_opens = re.findall(r"io\.open\([^)]*\)", lua_src)
-          assert len(io_opens) == 1 and '"r"' in io_opens[0], f"Unexpected io.open: {io_opens}"
+          # All Lua files together open files exactly once, read-only, in the
+          # checked helper of compounds-fileio.lua.
+          io_opens = [(p, m) for p in sorted(glob.glob("src/*.lua"))
+                      for m in re.findall(r"io\.open\([^)]*\)", open(p).read())]
+          assert len(io_opens) == 1 and io_opens[0][0] == "src/compounds-fileio.lua" \
+              and '"r"' in io_opens[0][1], f"Unexpected io.open: {io_opens}"
+          fileio_src = open("src/compounds-fileio.lua").read()
           for sym in ("kpse.find_file", "kpse.in_name_ok_silent_extended", "kpse.record_input_file"):
-              assert sym in lua_src, f"Missing required kpse guard: {sym}"
+              assert sym in fileio_src, f"Missing required kpse guard: {sym}"
           print("Static invariants passed.")
           EOF
 
@@ -140,24 +157,38 @@ jobs:
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         run: l3build check
 
-      - name: Run pdfLaTeX scaling and pool-exhaustion benchmarks
+      - name: Run scaling, pool-exhaustion and analytics benchmarks
         run: |
           python3 - <<'EOF'
           import os, subprocess, time
           os.chdir("benchmarks")
           env = os.environ.copy()
           env["TEXINPUTS"] = os.path.abspath("../src") + ":" + env.get("TEXINPUTS", "")
-          for tex in ("bench-baseline.tex", "bench-100-compounds.tex", "bench-500-compounds.tex", "bench-1000-bib.tex"):
+          env["LUAINPUTS"] = os.path.abspath("../src") + ":" + env.get("LUAINPUTS", "")
+          # bench-analytics runs twice: with the environments and with empty ones
+          # (\analyticsoff); the difference is the cost of the analytics module.
+          runs = [(t, t, "pdflatex") for t in ("bench-baseline.tex", "bench-100-compounds.tex",
+                                               "bench-500-compounds.tex", "bench-1000-bib.tex",
+                                               "bench-analytics.tex")]
+          runs.append(("bench-analytics.tex (analytics off)",
+                       r"\def\analyticsoff{}\input{bench-analytics}", "pdflatex"))
+          # The JSON benchmark prints its own BENCH lines (limit: 0.2 s to read
+          # and translate 1,000 signals).
+          runs.append(("bench-analytics-json.tex (LuaLaTeX)", "bench-analytics-json.tex", "lualatex"))
+          for tex, arg, engine in runs:
               times = []
               for _ in range(3):
                   t0 = time.perf_counter()
-                  res = subprocess.run(["pdflatex", "-interaction=nonstopmode", tex],
+                  res = subprocess.run([engine, "-interaction=nonstopmode", arg],
                                        env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
                   dt = time.perf_counter() - t0
                   assert res.returncode == 0, f"{tex} failed:\n{res.stdout[-1500:]}"
                   assert "capacity exceeded" not in res.stdout.lower(), f"TeX pool exhausted in {tex}"
                   times.append(dt)
               print(f"{tex}: avg {sum(times)/len(times):.3f} s/pass ({[round(x, 3) for x in times]})")
+              for line in res.stdout.splitlines():
+                  if line.startswith("BENCH"):
+                      print("  " + line)
           EOF
 
       - name: Build package documentation

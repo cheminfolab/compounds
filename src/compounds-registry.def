@@ -1,5 +1,5 @@
 % compounds-registry.def — Internal on-demand variant-aware metadata registry
-\ProvidesExplFile{compounds-registry.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-registry.def}{2026-12-31}{0.3.0}
   {Normalized variant-aware chemical metadata registry for compounds}
 
 \cs_generate_variant:Nn \str_lowercase:n { e }

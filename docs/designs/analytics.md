@@ -1,7 +1,7 @@
 # `compounds` 0.3.0: `analytics` Characterization Module and `analytics-json` Importer
 
 *   **Author:** Jan Haase
-*   **Status:** Draft
+*   **Status:** Implemented
 *   **Date:** 2026-12-31
 
 --------------------------------------------------------------------------------
@@ -165,23 +165,24 @@ In the upper part, arrows show the flow of data. In the lower part, an arrow fro
 
 | Name | Shortcut | Options | Data |
 | :--- | :--- | :--- | :--- |
-| `nmr` | `\NMR` | `nucleus`, `freq`, `solvent`, `temperature` | `\peak` commands only |
+| `nmr` | `\NMR` | `nucleus`, `freq`, `solvent`, `temperature`, `reference`, `decoupled` | `\peak` commands only |
 | `ir` | `\IR` | `method` | list of wavenumbers, each with an optional remark: `1715 (s), 1602` |
 | `ms` | `\MS` | `method` | list of *m/z* values, each with an optional remark: `156 (100), 141 (35)` |
 | `hrms` | `\HRMS` | | keys `method`, `ion`, `formula`, `calcd`, `found` |
 | `ea` | `\EA` | | keys `formula`, `calcd`, `found`: `calcd={C=65.2, H=4.3}` |
-| `mp`, `bp` | `\MP`, `\BP` | `dec`, `pressure` | value, range or bound: `142--144`, `> 300` |
+| `mp`, `bp` | `\MP`, `\BP` | `dec`, `pressure`; `from` for `mp` only | value, range or bound: `142--144`, `> 300` |
 | `rf` | `\Rf` | `eluent` | number |
 | `rotation` | `\OptRot` | `temperature`, `wavelength`, `conc`, `solvent` | number with sign |
 | `uvvis` | `\UV` | `solvent` | list of wavelengths, each with an optional ε: `254 (12000), 310` |
 
-*   **Remarks** follow a value in parentheses. A remark that contains a comma is braced: `1715 ({s, br}), 1602`.
+*   **Remarks** follow a value in parentheses. A comma inside the parentheses does not split the list, so `183 (M+, 41)` is one entry; braces (`1715 ({s, br})`) also work. Text after the parentheses is kept as given: `1790 (s) (C=O)`, `171 (100) [M+H]+`. An entry with a `(` but no `)` prints as given.
 *   **Shortcuts:** `\cmpdsetup{analytics/shortcuts={nmr, hrms}}` enables `\NMR[<options>]{<data>}` and `\HRMS[<options>]{<data>}` inside the environment. The list is empty by default.
-*   **NMR:** `nucleus` is required. Without it the spectrum is not printed, and the error `analytics-missing-nucleus` names the compound. Missing `freq`, `solvent` and `temperature` give no warning.
+*   **NMR:** `nucleus` is required. Without it the spectrum is not printed, and the error `analytics-missing-nucleus` names the compound. Missing `freq`, `solvent`, `temperature` and `reference` give no warning. `reference` is the reference standard, printed as given (`reference=TMS`, `reference=Me\textsubscript{4}Si`). `decoupled=true` (or `decoupled` alone) adds {<sup>1</sup>H} to the label, as in <sup>13</sup>C{<sup>1</sup>H} NMR, and `decoupled=false` leaves it out; without the option, the template's `decoupled` list decides (§5).
 *   **User techniques:** `\DeclareCompoundTechnique{<name>}{<keys>}` (preamble only) adds a technique with `label`, `label-<lang>`, `shortcut` and `format`. `format` is a command that receives the options as an unprocessed list and the data. Redefining a built-in technique is an error.
 *   **HRMS:** `calcd` has no default. If it is missing, a warning names the ion. The stored `exact-mass` is never used here.
+*   **mp:** `from` is the recrystallization solvent. It prints in the parentheses after the value, as "from EtOH" (German "aus", French "dans"); a solvent name goes through the solvent lookup of §6. `\data{mp}` has no `from`.
 
-**Output.** Techniques other than NMR print the same in all templates. In block layout the part before the colon or equals sign goes into the label column. In run-in layout it is printed as shown and followed by `technique-end`. The ten entries of the table above cover the eight techniques of the Goals, because melting and boiling point, and MS and HRMS, are separate entries.
+**Output.** The table shows the `thesis` template. IR, MS, HRMS, elemental analysis, melting and boiling point, optical rotation and UV-Vis follow the style keys of the template (§5); R<sub>f</sub> prints the same in all templates. In block layout the part before the colon or equals sign goes into the label column. In run-in layout it is printed as shown and followed by `technique-end`. The ten entries of the table above cover the eight techniques of the Goals, because melting and boiling point, and MS and HRMS, are separate entries.
 
 | Input | Output (English) |
 | :--- | :--- |
@@ -190,6 +191,7 @@ In the upper part, arrows show the flow of data. In the lower part, an arrow fro
 | `\technique{hrms}{method=ESI, ion={[M+H]+}, formula=C17H13O4, calcd=289.0597, found=289.0601}` | HRMS (ESI): *m*/*z* [M+H]<sup>+</sup> calcd for C<sub>17</sub>H<sub>13</sub>O<sub>4</sub> 289.0597, found 289.0601 |
 | `\technique{ea}{formula=C17H12O4, calcd={C=72.85, H=4.32}, found={C=72.61, H=4.40}}` | Anal.: calcd for C<sub>17</sub>H<sub>12</sub>O<sub>4</sub>: C 72.85, H 4.32; found: C 72.61, H 4.40 |
 | `\technique[dec]{mp}{142--144}` | mp: 142–144 °C (dec.) |
+| `\technique[from=EtOH]{mp}{75}` | mp: 75 °C (from EtOH) |
 | `\technique[pressure=12 mbar]{bp}{85}` | bp: 85 °C (12 mbar) |
 | `\technique{mp}{> 300}` | mp: > 300 °C |
 | `\technique[eluent={hexane/EtOAc 4:1}]{rf}{0.35}` | *R*<sub>f</sub> = 0.35 (hexane/EtOAc 4:1) |
@@ -210,6 +212,11 @@ In the upper part, arrows show the flow of data. In the lower part, an arrow fro
 | `mp`, `bp`, `dec` | mp, bp, dec. | Schmp., Sdp., Zers. | F, Éb, déc. |
 | `rf`, `rotation` | *R*<sub>f</sub>, [α] | *R*<sub>f</sub>, [α] | *R*<sub>f</sub>, [α] |
 | `uvvis` | UV-Vis | UV/Vis | UV-Vis |
+| `hrms`, `ea` (`acs`) | Calcd for; Calcd; Found | Ber. für; Ber.; Gef. | Calc. pour; Calc.; Trouvé |
+| `ea` (`rsc`) | Found; Calc.; requires | Gef.; Ber.; erfordert | Trouvé; Calc.; requiert |
+| `ea` (`wiley`) | Elemental analysis | Elementaranalyse | Analyse élémentaire |
+| `uvvis` (`wiley`) | UV/Vis | UV/Vis | UV/Vis |
+| joiners `and`, `from` | and; from | und; aus | et; dans |
 
 ### 4. NMR Signals
 
@@ -225,6 +232,7 @@ In the upper part, arrows show the flow of data. In the lower part, an arrow fro
 | `note` | free text at the end of the signal | no |
 
 *   **Couplings to named nuclei:** `J={8.2, \J[2;C,F]{14.2}}` prints the second value as <sup>2</sup>*J*<sub>C,F</sub> = 14.2 Hz. The number of bonds can be empty (`[;C,F]`), and nuclei can have a mass number (`[1;13C,19F]`).
+*   **Braces around `J`:** A single coupling to named nuclei can be written without braces, `J=\J[2;C,F]{14.2}`: before the options of `\peak` are split, the module braces the bracket of every `\J` that is not inside braces. A list of several values needs braces, as every key-value list does: `J={8.2, \J[2;C,F]{14.2}}`.
 *   **Splitting the list:** The `J` list is split at commas. Parts are joined again while a `[` has no matching `]`, so the comma in `[2;C,F]` does not split. The bracket content is converted to a string before it is split at `;`. This works when French `babel` makes `;` active. A prototype confirmed it on all three engines.
 *   **Decimal commas:** Every comma-separated list of the module (`J` and the data of `ir`, `ms` and `uvvis`) is split at commas. A value with a decimal comma is braced: `J={{8,2}, {1,5}}`. siunitx prints the decimal marker of the document language in either case.
 *   **Empty values** count as missing, so generated input may contain `int={}`.
@@ -242,17 +250,29 @@ A template is a set of keys. `\DeclareCompoundCharacterizationTemplate{<name>}{<
 | `heading-format` | the compound number, with the placeholder `{number}` |
 | `technique-end` | text after each technique and after `\data` |
 | `nmr-header` | start of an NMR spectrum, with the placeholders `{label}`, `{conditions}` and `{element}` |
+| `header-sep` | text between `nmr-header` and the first signal |
+| `conditions` | order of the conditions: list of `freq`, `solvent`, `temperature`, `reference`, `ppm` |
+| `temperature-unit` | `K` or `C`: the unit of the NMR temperature |
+| `conditions-sep` | text between two conditions |
+| `decoupled` | nuclei whose label shows {<sup>1</sup>H}, such as `13C` |
 | `peak-order` | list of `m`, `J`, `int`, `assign` |
 | `peak-sep` | text between two signals |
+| `last-peak-sep` | text before the last signal, with the placeholder `{and}` for the localized word (and, und, et); `peak-sep` if the template and the templates it inherits from do not set it |
 | `value-sep` | text between two values inside a signal |
-| `j-format` | one group of couplings, with the placeholders `{symbol}` and `{values}` |
+| `assign-sep` | text before the assignment; `value-sep` if not set |
+| `j-format` | one group of couplings, with the placeholders `{symbol}`, `{values}` and `{unit}` |
 | `int-format` | number of nuclei, with the placeholders `{n}` and `{element}` |
+| `hrms-style` | `default`, `acs` or `wiley`: the arrangement of HRMS |
+| `ea-style`, `rotation-style` | `default`, `acs`, `wiley` or `rsc`: the arrangement of elemental analysis and optical rotation |
+| `ir-style`, `ms-style`, `uvvis-style` | `default`, `wiley` or `rsc`: the arrangement of IR, MS and UV-Vis |
+| `mp-style` | `default` or `rsc`: the arrangement of melting and boiling point |
 
 *   `{label}`: the localized label of the spectrum, such as <sup>1</sup>H NMR.
-*   `{conditions}`: frequency (MHz), solvent and temperature (K), as far as they are given, separated by commas. If none is given, `{conditions}` is left out together with the parentheses directly around it.
+*   `{conditions}`: frequency (MHz), solvent, temperature and reference standard, as far as they are given, in the order of `conditions` and separated by `conditions-sep`. A template whose own `conditions` list lacks `reference` does not print it. `ppm` in `conditions` prints "ppm", but only if another condition is given. If none is given, `{conditions}` is left out together with the parentheses directly around it.
+*   **Temperature:** The option is in kelvin. With `temperature-unit = C` a plain decimal such as `298` or `298.2` (or `298,2`) is converted to degrees Celsius, T − 273.15, and rounded to as many decimals as the input has, with ties away from zero: 298 gives 25 °C, 298.2 gives 25.1 °C, 298.15 gives 25.00 °C, 273 gives 0 °C. Other input, such as `298(1)`, prints in kelvin. siunitx itself does not convert units.
 *   `{element}`: the element symbol of the nucleus without mass number, such as H.
 *   `{symbol}`: *J* for the group of plain couplings. Each coupling to named nuclei forms its own group with the symbol <sup>n</sup>*J*<sub>X,Y</sub>.
-*   `{values}`: the values of a group, separated by commas. `{n}`: the number of nuclei.
+*   `{values}`: the values of a group, separated by commas. `{unit}`: the unit Hz, formatted by siunitx (§7). `{n}`: the number of nuclei.
 *   A signal prints as the shift, followed by its values in parentheses. If it has no values, the parentheses are left out.
 
 | Key | `thesis` | `acs` | `wiley` | `rsc` |
@@ -262,23 +282,65 @@ A template is a set of keys. `\DeclareCompoundCharacterizationTemplate{<name>}{<
 | `label-format` | `\normalfont` | `\normalfont` | `\normalfont` | `\normalfont` |
 | `heading-format` | `\textbf{{number}}\par` | `\textbf{{number}}:~` | `\textbf{{number}}:~` | `\textbf{{number}}:~` |
 | `technique-end` | empty | `.` | `.` | `.` |
-| `nmr-header` | `({conditions}) $\delta$` | `{label} ({conditions}) $\delta$` | `{label} ({conditions}) $\delta$ =` | `$\delta$\textsubscript{{element}} ({conditions})` |
-| `peak-order` | `m, J, int, assign` | `m, J, int, assign` | `m, J, int, assign` | `int, m, J, assign` |
+| `nmr-header` | `({conditions}) $\delta$` | `{label} ({conditions}): $\delta$` | `{label} ({conditions}): $\delta$=` | `$\delta$\textsubscript{{element}}({conditions})` |
+| `header-sep` | a space | a space | empty | a space |
+| `conditions` | `freq, solvent, temperature, reference` | `solvent, freq, temperature, reference` | `freq, solvent, temperature, reference, ppm` | `freq, solvent, temperature, reference` |
+| `temperature-unit` | `K` | `K` | `C` | `K` |
+| `conditions-sep` | `,~` | `,~` | `,~` | `;~` |
+| `decoupled` | empty | `13C` | empty | empty |
+| `peak-order` | `m, J, int, assign` | `m, int, J, assign` | `m, J, int, assign` | `int, m, J, assign` |
 | `peak-sep`, `value-sep` | `,~` | `,~` | `,~` | `,~` |
-| `j-format` | `{symbol} = {values}\,Hz` | `{symbol} = {values}\,Hz` | `{symbol}={values}\,Hz` | `{symbol} {values}` |
+| `last-peak-sep` | not set | not set | not set | `~{and}~` |
+| `assign-sep` | `,~` | `,~` | `;~` | `,~` |
+| `j-format` | `{symbol} = {values}\,{unit}` | `{symbol} = {values}\,{unit}` | `{symbol}={values}\,{unit}` | `{symbol} {values}` |
 | `int-format` | `{n}{element}` | `{n}{element}` | `{n}{element}` | `{n}~{element}` |
+| `hrms-style` | `default` | `acs` | `wiley` | `default` |
+| `ea-style`, `rotation-style` | `default` | `acs` | `wiley` | `rsc` |
+| `ir-style`, `ms-style`, `uvvis-style` | `default` | `default` | `wiley` | `rsc` |
+| `mp-style` | `default` | `default` | `default` | `rsc` |
+
+The three run-in templates start from an internal template `@run-in` with `layout`, `heading-format` and `technique-end`, so a change to one of them does not reach the others.
 
 In block layout the label column holds `{label}` for NMR and the label of the table in §3 for the other techniques. In run-in layout the NMR label comes only from `nmr-header`, so `rsc` prints δ<sub>H</sub> instead of a label.
 
 | Template | <sup>1</sup>H NMR output |
 | :--- | :--- |
 | `thesis` | label column: <sup>1</sup>H NMR; text: (400 MHz, CDCl<sub>3</sub>) δ 7.42 (d, *J* = 8.2 Hz, 2H, Ar-H) |
-| `acs` | <sup>1</sup>H NMR (400 MHz, CDCl<sub>3</sub>) δ 7.42 (d, *J* = 8.2 Hz, 2H, Ar-H) |
-| `wiley` | <sup>1</sup>H NMR (400 MHz, CDCl<sub>3</sub>) δ = 7.42 (d, *J*=8.2 Hz, 2H, Ar-H) |
-| `rsc` | δ<sub>H</sub> (400 MHz, CDCl<sub>3</sub>) 7.42 (2 H, d, *J* 8.2, Ar-H) |
-| `acs`, <sup>13</sup>C | <sup>13</sup>C NMR (101 MHz, CDCl<sub>3</sub>) δ 162.3 (d, <sup>1</sup>*J*<sub>C,F</sub> = 248.1 Hz), 128.4 |
+| `acs` | <sup>1</sup>H NMR (CDCl<sub>3</sub>, 400 MHz): δ 7.42 (d, 2H, *J* = 8.2 Hz, Ar-H) |
+| `wiley` | <sup>1</sup>H NMR (400 MHz, CDCl<sub>3</sub>, 25 °C, TMS, ppm): δ=7.42 (d, *J*=8.2 Hz, 2H; Ar-H), 7.31–7.20 (m, 4H) |
+| `rsc` | δ<sub>H</sub>(400 MHz; CDCl<sub>3</sub>; Me<sub>4</sub>Si) 7.42 (2 H, d, *J* 8.2, Ar-H) and 7.31–7.20 (4 H, m) |
+| `acs`, <sup>13</sup>C | <sup>13</sup>C{<sup>1</sup>H} NMR (CDCl<sub>3</sub>, 101 MHz): δ 162.3 (d, <sup>1</sup>*J*<sub>C,F</sub> = 248.1 Hz), 128.4 |
 
-The order and headers follow the JACS, Angewandte and RSC reporters bundled with MestReNova 17.0.1. `wiley` adds the unit Hz, which the Angewandte reporter leaves out. Before the release they are compared with the current author guidelines, and intended differences are listed in the manual.
+| Technique | `default` style | `acs` style | `wiley` style | `rsc` style |
+| :--- | :--- | :--- | :--- | :--- |
+| HRMS | HRMS (ESI): *m*/*z* [M+H]<sup>+</sup> calcd for F 289.0597, found 289.0601 | HRMS (ESI) *m*/*z*: [M+H]<sup>+</sup> Calcd for F 289.0597; Found 289.0601 | HRMS (ESI) *m*/*z* calcd for F: 289.0597 [M+H]<sup>+</sup>; found: 289.0601 | |
+| EA | Anal.: calcd for F: C 72.85, H 4.32; found: C 72.61, H 4.40 | Anal. Calcd for F: C, 72.85; H, 4.32. Found: C, 72.61; H, 4.40 | Elemental analysis calcd for F: C 72.85, H 4.32, found: C 72.61, H 4.40 | (Found: C, 72.61; H, 4.40. F requires C, 72.85; H, 4.32%) |
+| Rotation | [α]<sub>D</sub><sup>20</sup> = +12.3 (*c* 1.00, MeOH) | [α]<sub>D</sub><sup>20</sup> +12.3 (*c* 1.00, MeOH) | [α]<sub>D</sub><sup>20</sup>=+12.3 (*c*=1.00 in MeOH) | [α]<sub>D</sub><sup>20</sup> +12.3 (*c* 1.00 in MeOH) |
+| IR | IR (KBr): ν̃ = 1780 (vs), 1790 (s) (C=O) cm<sup>−1</sup> | | IR (KBr, cm<sup>−1</sup>): ν̃=1780 (vs), 1790 (s) (C=O) | ν<sub>max</sub>(KBr)/cm<sup>−1</sup> 3460, 3330 (NH) |
+| MS | MS (EI): *m*/*z* = 183 (M+, 41), 168 (38) | | MS (EI, 70 eV) *m*/*z* (%): 173 (32), 171 (100) [M+H]+ | MS (EI) *m*/*z* 183 (M+, 41%), 168 (38) |
+| UV-Vis | UV-Vis (EtOH): λ<sub>max</sub> (ε) = 228 (40 900), 262 nm | | UV/Vis (EtOH, nm (mol<sup>−1</sup> dm<sup>3</sup> cm<sup>−1</sup>)): λ<sub>max</sub> (ε)=228 (40 900), 262 | λ<sub>max</sub>(EtOH)/nm 228 (ε/dm<sup>3</sup> mol<sup>−1</sup> cm<sup>−1</sup> 40 900) and 262 |
+| mp | mp: 75 °C (from EtOH) | | | mp 75 °C (from EtOH) |
+
+An empty cell means the template uses the `default` style there. F stands for the formula.
+
+*   **EA, `rsc`:** Without a formula the calculated part reads "Calc.: C, 72.85; H, 4.32%". In run-in layout there is no label; in block layout the label column shows "Anal.".
+*   **Intensity and ε:** a remark counts as an intensity (MS) or an ε (UV-Vis) if its part after the last comma is a number: `41` and `M+, 41` do, `CO2`, `C7H7` and `sh` do not. A remark with an ion and an intensity is written `183 (M+, 41)`.
+*   **MS:** `wiley` prints "(%)" and `rsc` prints "%" only if a remark is an intensity; `rsc` puts the "%" after the first intensity.
+*   **UV-Vis:** in `wiley` and `rsc` the ε unit (`wiley`: in the label; `rsc`: before the first ε) and "(ε)" print only if a band has an ε. The `default` style prints "(ε)" if a band has any remark.
+*   **Parentheses** inside a remark are kept: `1738 (C=O (ester))`, `57 (C(CH3)3)`. `rsc` puts "and" before the last band, as the RSC example does; IR and MS keep commas, as their examples do.
+*   **Units** in labels are formatted by siunitx with the options of §7, so `per-mode` changes them.
+
+Parts that are not given are left out with their punctuation. In the `wiley` style the ion follows the calculated mass, as in the guideline, or follows *m*/*z* if there is no calculated mass.
+
+**Sources.** `acs` follows the JOC and Organic Letters author guidelines (updated December 18, 2026), which follow the ACS Guide to Scholarly Communication. `wiley` follows section B2 of the Angewandte Chemie author guidelines, supplied by the author because the Wiley pages refuse automated reading. `rsc` follows the RSC experimental reporting page as far as it could be read through search excerpts, because the page refuses automated reading: the order inside a signal and the semicolons between conditions. The RSC styles follow the RSC guide to the presentation of experimental data, supplied by the author: signals in the order integration, multiplicity, *J*, assignment, "and" before the last signal, δ<sub>H</sub> directly followed by the conditions, and the forms of mp, rotation, EA, IR, MS and UV-Vis. These differences remain and are listed in the manual:
+
+*   An ion prints as typed, so ACS's spaced form [M + Na]<sup>+</sup> must be typed with spaces.
+*   In MS remarks an ion prints as typed, without the superscript that HRMS sets: type `[M+H]\textsuperscript{+}`.
+*   RSC gives *J* without unit and states the unit once in the Experimental section; the module does not write that sentence.
+*   RSC's "3460 and 3330 (NH)" groups bands with one assignment. The module does not group bands, so the "and" is typed: `3460 and 3330 (NH)` is not a number and prints as given.
+*   No template has an HRMS style for RSC, and `acs` has no IR, MS and UV-Vis styles; they use `default`.
+*   Wiley's "mp: 90.2–91.2°C" has no space before °C; siunitx sets a thin space.
+*   Yield, refractive index and mixed melting point of the RSC guide are not techniques of the module.
 
 *   **Missing values** and their separators are left out, because `peak-order` is a list and `{conditions}` collects only the conditions that are given.
 *   **Block layout:** Each technique is a paragraph with a fixed left indent and the label in the margin created by it. Labels wider than the column push the text to the right. The block uses neither `list` nor `description`: a LaTeX list raises an error when free text comes before its first `\item`, and source order allows such text. In a prototype, 60 blocks broke across pages in two-column mode without errors on all three engines.
@@ -314,7 +376,7 @@ siunitx formats and prints all numbers, so its options for numbers and the local
 | :--- | :--- |
 | `freq` | MHz |
 | `J` | Hz |
-| `temperature` | K for `nmr`, °C for `rotation` |
+| `temperature` | K for `nmr` (printed in °C with `temperature-unit = C`), °C for `rotation` |
 | `ir` data | cm<sup>−1</sup> |
 | `mp`, `bp` data | °C |
 | `uvvis` data | nm |
@@ -323,11 +385,11 @@ siunitx formats and prints all numbers, so its options for numbers and the local
 | `rotation` value, ε, `ea` values, `exact-mass` | none |
 | `mw` | g mol<sup>−1</sup> |
 
-The units are fixed.
+The units are fixed, except the NMR temperature, which `temperature-unit` switches between K and °C.
 
-Printing a number with its unit through the siunitx quantity function is slow, and most of the time goes into processing the unit. The module therefore formats the unit of `J` once at the start of the environment and prints it after each `J` value. The measurements are in Non-Functional Requirements.
+Printing a number with its unit through the siunitx quantity function is slow, and most of the time goes into processing the unit. The module therefore formats the unit of `J` once at the start of each NMR spectrum and inserts it at the placeholder `{unit}` of `j-format`. The measurements are in Non-Functional Requirements.
 
-Only `J` uses this fast path, because it is the only value with a unit inside a signal. For `J` the space between number and unit is a thin space, and unit options take effect only if they are set before the environment or in its `siunitx` option. All other values use the siunitx quantity function, so `quantity-product` applies to them, including the shared percent units.
+Only `J` uses this fast path, because it is the only value with a unit inside a signal. For `J` the space between number and unit is the one written in `j-format` (a thin space, `\,`, in the built-in templates), and unit options take effect only if they are set before the spectrum: in the document, in `analytics/siunitx` or in the `siunitx` option of the environment. IR and UV-Vis data are lists of numbers with one unit at the end (or in the label): the numbers go through siunitx's number function, and the unit follows after a thin space `\,` through `\siunitx_print_unit:n`, so `quantity-product` does not apply to them. All other values use the siunitx quantity function, so `quantity-product` applies to them, including the shared percent units.
 
 ### 8. JSON Import and Export
 
@@ -347,14 +409,13 @@ Only `J` uses this fast path, because it is the only value with a unit inside a 
       ] },
     { "technique": "nmr", "nucleus": "13C", "freq": "101", "solvent": "CDCl3",
       "peaks": [
-        { "shift": "162.3", "m": "d",
-          "J": [ { "value": "248.1", "bonds": "1", "nuclei": ["C", "F"] } ] }
+        { "shift": "162.3", "m": "d", "J": [ { "value": "248.1", "bonds": "1", "nuclei": ["C", "F"] } ] }
       ] }
   ]
 }
 ```
 
-*   `compound` is optional. If it differs from the ID of the environment, a warning names both.
+*   `compound` is optional. If it differs from the ID of the environment, a warning names both. The frozen file keeps it, so the warning also appears on pdfLaTeX and XeLaTeX.
 *   `technique` must be `nmr` in version 1. Other techniques, including user-defined ones, unknown fields and a higher format version are errors.
 *   Strings are LaTeX text, as if typed in the source. A string with unbalanced braces or an unescaped `%` is an error.
 *   The translation writes every text value in braces and numbers without braces: `solvent={CDCl3}`. A remark is written in braces: `note={br}`. The decoder keeps the order of object members.
@@ -366,6 +427,8 @@ Only `J` uses this fast path, because it is the only value with a unit inside a 
 | all | `technique`* | text |
 | `nmr` | `nucleus`*, `solvent` | text |
 | | `freq`, `temperature` | number |
+| | `reference` | text |
+| | `decoupled` | `true` or `false` (JSON literal) |
 | | `peaks`* | list of signals |
 | signal | `shift`* | range |
 | | `m`, `assign`, `note` | text |
@@ -391,6 +454,7 @@ Missing signal values cause the same warnings as typed input. Fields marked as r
 ```latex
 %% compounds-analytics-frozen 1
 %% file ketone.json md5 5F2B...
+%% compound ketone
 %% technique nmr
 \technique[nucleus={1H}, freq=400, solvent={CDCl3}]{nmr}{\peak[m={d}, J={8.20}, int=2, assign={Ar-H}]{7.42}}
 %% end
@@ -413,16 +477,20 @@ Missing signal values cause the same warnings as typed input. Fields marked as r
     *   Spectrum: `new NMRSpectrum(mainWindow.activeDocument.getActiveItem("NMR Spectrum"))`; nucleus `spectrum.nucleus(false)`, such as `1H`; frequency `Math.round(spectrum.frequency())`; solvent `spectrum.solventName(false)`.
     *   Signals: `new Multiplets(spectrum.multiplets())`, sorted descending. For each valid entry, `new Multiplet(...)` gives `delta`, `rangeMin`, `rangeMax`, `category` and `nH`. The couplings come from `new JList(multiplet.jList(true))`, sorted descending. Entries with an empty `category` are skipped, as in the bundled reporter.
     *   Assignments come from the inherited `assignmentString(multiplet, spectrum)`. Coupling partners come from the inherited `getCoupledAssignedAtomsInfo(multiplet, spectrum, jList)`, which returns the partner atom and its element for each coupling that matches exactly one assignment. The number of bonds is not available and stays empty.
-    *   Rounding: shifts of <sup>1</sup>H with 2 decimals, other nuclei with 1, couplings with 1, frequency as an integer. Every category that starts with `m` is written as `m`. The solvent is written as MestReNova returns it, and §6 decides how it prints.
-*   **Writing part** (no MestReNova calls): `compoundsWriteText(data)` returns the `\technique` text, and `compoundsWriteJson(data)` returns the JSON text. Both escape `\ { } $ & # ^ _ % ~` in assignments and remarks. `data` has this form, with every number as a string that is already rounded:
+    *   Rounding: shifts of <sup>1</sup>H with 2 decimals, other nuclei with 1, couplings with 1, frequency as an integer. Every category that starts with `m` is written as `m`, and such a signal is written as a range from `rangeMax` to `rangeMin`. The solvent is written as MestReNova returns it, and §6 decides how it prints.
+    *   As in the bundled reporters, the number of nuclei is written only for <sup>1</sup>H and <sup>19</sup>F, and a singlet of another nucleus is written without `m`. A coupling partner of the observed element (an H–H coupling in a <sup>1</sup>H spectrum) gives a plain value; a partner of another element gives `nuclei`.
+*   **Writing part** (no MestReNova calls): `compoundsWriteText(data)` returns the `\technique` text, one line per spectrum, and `compoundsWriteJson(data, compound)` returns the JSON text, with `compound` only if it is given. `data` is one spectrum or a list of spectra. The JSON layout is the one of the example in §8. Both escape `\ { } $ & # ^ _ % ~` in assignments and remarks. `data` has this form, with every number as a string that is already rounded:
 
     ```js
     { nucleus: "1H", freq: "400", solvent: "CDCl3",
-      peaks: [ { shift: "7.42", range: null, m: "d", int: "2", assign: "Ar-H",
-                 J: [ { value: "8.2", nuclei: null } ] },
+      temperature: null,
+      peaks: [ { shift: "7.42", range: null, m: "d", int: "2", assign: "Ar-H", note: null,
+                 J: [ { value: "8.2", bonds: null, nuclei: null } ] },
                { shift: null, range: ["7.31", "7.20"], m: "m", int: "4", assign: "",
                  J: [] } ] }
     ```
+
+    `temperature`, `note`, `bonds` and `nuclei` are `null` if unknown; the reading part leaves `temperature` and `note` empty. The reading part always leaves `bonds` empty, because MestReNova does not give the number of bonds; the writing functions write it when it is given, so that they can also write the JSON of §8.
 
 *   **Registration:** `CompoundsMultipletReporter` inherits from `MultipletReporter` (`MultipletReporter.call(this)` and `prototype = new MultipletReporter()`). It sets `name = "LaTeX (compounds)"` and `useHtml = false`, overrides `report(spectrum, createItem)` and adds itself with `Env.MultipletReportersArray.push(...)`. It then appears in the multiplet report dialog, and the report is placed on the page as a text item. `compoundsSaveJson()` and `compoundsSaveTex()` ask for a file name with `FileDialog.getSaveFileName` and write it with `File` and `TextStream`; the author runs them from the Scripts menu or a toolbar button.
 *   **Messages:** If a value cannot be read, `MessageBox.warning` names the signal and the value. The number of bonds is excepted.
@@ -442,6 +510,7 @@ Missing signal values cause the same warnings as typed input. Fields marked as r
 | `analytics-unknown-template` | error | Template '<name>' is not defined. Also for `inherit`. |
 | `analytics-missing-nucleus` | error | The nmr data of compound '<id>' has no nucleus; it is not printed. |
 | `analytics-stray-peak-text` | error | Text '<text>' between \peak commands of compound '<id>'; the rest of this spectrum is skipped. |
+| `analytics-unknown-item` | error | '<item>' is not allowed in '<key>' and is ignored. Allowed: <list>. For `peak-order` and `conditions`. |
 | `analytics-misplaced-command` | error | \<command> is only allowed <place>. For `\peak` outside `nmr` data and `\inputcharacterization` outside the environment. |
 | `analytics-json-error` | error | File '<file>', line <l>, column <c>: <problem>. Also for a missing file. |
 | `analytics-json-not-frozen` | error | File '<file>' is not in the frozen file '<frozen>'. Run LuaLaTeX once. |
@@ -604,8 +673,8 @@ The work is split into five phases. Each ends with a checkpoint. All paths are r
 | `characterization` | `O{} m` | body |
 | `\technique` | `O{} m +m` | inside the environment |
 | shortcuts, such as `\NMR` | `O{} +m` | inside, if enabled |
-| `\peak` | `O{} m` | inside `nmr` data |
-| `\J` | `o m` | inside the `J` value of `\peak` |
+| `\peak` | `+O{} +m` | inside `nmr` data |
+| `\J` | `o +m` | inside the `J` value of `\peak` |
 | `\data` | `m` | inside the environment |
 | `\inputcharacterization` | `m` | inside, with `analytics-json` |
 | `\DeclareCompoundTechnique`, `\DeclareCompoundCharacterizationTemplate` | `m m` | preamble |
@@ -618,7 +687,7 @@ The work is split into five phases. Each ends with a checkpoint. All paths are r
 | `analytics/lang` | language tag | document language |
 | `analytics/siunitx` | siunitx options; applied after the document's siunitx settings and before the environment's `siunitx` option | empty |
 | `analytics/check` | `true`, `false` | `true` |
-| `analytics-json/frozen-file` (preamble only) | file name | `<jobname>.compounds-analytics.tex` |
+| `analytics-json/frozen-file` (preamble only) | file name, expanded, so that `\jobname` can be used | `<jobname>.compounds-analytics.tex` |
 
 New interfaces between modules:
 
@@ -631,7 +700,7 @@ New interfaces between modules:
 #### 1. `src/compounds-compat-siunitx.def` (Create)
 
 *   **Why:** `quantities` and `analytics` need the same siunitx setup.
-*   **Changes:** Add `\__compounds_siunitx_check_version:nTF {<module>}`, which tests the siunitx version on every call and raises `siunitx-v3-required` with the module name in both places of its text, so the text for `quantities` stays the same. Move here the units `\compoundsUnitPctTight` and `\compoundsUnitPctSpaced` with their `Nen` variant, the loading of `compat-babel`, and the decimal marker setting with its language detection (`\__compounds_siunitx_resolve_lang:N`). Add `\__compounds_siunitx_unit_format:nN` (formats a unit into a token list) and `\__compounds_siunitx_print_number_unit:nN`. The file defines the units only if siunitx is new enough.
+*   **Changes:** Add `\__compounds_siunitx_check_version:nTF {<module>}`, which tests the siunitx version on every call and raises `siunitx-v3-required` with the module name in both places of its text, so the text for `quantities` stays the same. Move here the units `\compoundsUnitPctTight` and `\compoundsUnitPctSpaced` with their `Nen` variant, the loading of `compat-babel`, and the decimal marker setting with its language detection (`\__compounds_siunitx_resolve_lang:N`). Add `\__compounds_siunitx_unit_format:nN` (formats a unit into a token list, printed later with `\siunitx_print_unit:n`). The file defines the units only if siunitx is new enough.
 
 #### 2. `src/compounds-quantities.def` (Modify)
 
@@ -699,7 +768,7 @@ New interfaces between modules:
     *   JSON decoder according to RFC 8259 that keeps the text of numbers and records the line and column of every value. It rejects duplicate names in an object and text after the end.
     *   One table with the fields, types and required fields of Technical Plan §8 and the matching LaTeX options.
     *   Translation into one line per technique. Line breaks in strings become spaces. Strings are checked for balanced braces and unescaped `%`.
-    *   Entry: `require("compounds-analytics-json").load_file(<name>)`. Results go to TeX through `\compoundsAnalyticsJsonBegin{<file>}{<md5>}`, `\compoundsAnalyticsJsonPut{<technique>}{<line>}`, `\compoundsAnalyticsJsonErr{<file>}{<line>}{<column>}{<text>}` and `\compoundsAnalyticsJsonFileErr{<file>}{<text>}`, as in the TOML loader.
+    *   Entry: `require("compounds-analytics-json").load_file(<name>)`. Results go to TeX through `\compoundsAnalyticsJsonBegin{<file>}{<compound>}`, `\compoundsAnalyticsJsonPut{<technique>}{<line>}`, `\compoundsAnalyticsJsonErr{<file>}{<line>}{<column>}{<text>}` and `\compoundsAnalyticsJsonFileErr{<file>}{<text>}`, as in the TOML loader.
 
 #### 9. `src/compounds-analytics-json.def` (Create)
 
@@ -713,12 +782,12 @@ New interfaces between modules:
 
 #### 10. Test suites for this phase (Create)
 
-*   In `testfiles-luatex/`: `m7-analytics-json`, `m7-analytics-json-errors`, `m7-analytics-json-freeze`. In `testfiles/`: `m7-analytics-frozen`. Fixtures in `testfiles/support/`: `analytics-ketone.json` (the example of §8), `analytics-ketone.tex` (the same data as typed commands, which is also the expected text output of the script), `analytics-broken.json` (a missing comma) and `analytics-frozen-sample.tex`.
+*   In `testfiles-luatex/`: `m7-analytics-json`, `m7-analytics-json-errors`, `m7-analytics-json-freeze`. In `testfiles/`: `m7-analytics-frozen`, with its own result for LuaLaTeX (`m7-analytics-frozen.luatex.tlg`), where the module reads the JSON files instead of the frozen file, and for XeLaTeX (`m7-analytics-frozen.xetex.tlg`), whose log writes a non-ASCII letter differently. Fixtures in `testfiles/support/`: `analytics-ketone.json` (the example of §8), `analytics-ketone.tex` (the same data as typed commands, which is also the expected text output of the script), `analytics-allfields.json` (every field and coupling form), `analytics-broken.json` (a missing comma) and `analytics-frozen-sample.tex` (the frozen file that `m7-analytics-json-freeze` writes). The small invalid files of `m7-analytics-json-errors` are written by the test with `filecontents`.
 
 #### 10b. `benchmarks/bench-analytics-json.tex` and `benchmarks/fixtures/bench-analytics-1000.json` (Create)
 
 *   **Why:** It checks the JSON time limit in Non-Functional Requirements.
-*   **Changes:** One environment that reads a JSON file with 1,000 signals; the time of `\inputcharacterization` is measured with `\sys_timer:`.
+*   **Changes:** One environment that reads a JSON file with 1,000 signals in 10 spectra. `\sys_timer:` measures reading and translating (the limit) and, separately, typesetting the signals. CI runs it with LuaLaTeX in the benchmark step and prints its `BENCH` lines.
 
 #### 13a. `build.lua` and `.gitignore` (Modify)
 
@@ -726,7 +795,7 @@ New interfaces between modules:
 
 #### 14b. `.github/workflows/ci.yml` (Modify)
 
-*   **Changes:** Run `luacheck` on all Lua files. Change the static check to exactly one `io.open`, in read mode, in all Lua files together, in `compounds-fileio.lua`.
+*   **Changes:** Run `luacheck` on all Lua files. Change the static check to exactly one `io.open`, in read mode, in all Lua files together, in `compounds-fileio.lua`. Add `bench-analytics-json.tex` to the benchmark step, with `LUAINPUTS` set to `src`.
 
 **Checkpoint:** `l3build check` passes. The frozen file written by `m7-analytics-json-freeze` equals the sample file that `m7-analytics-frozen` reads. `benchmarks/bench-analytics-json.tex` meets the JSON limit on the reference machine.
 
@@ -740,7 +809,7 @@ New interfaces between modules:
 #### 12. `testfiles/mnova/test-mnova.js` and sample data (Create)
 
 *   **Why:** The writing part can be tested without MestReNova.
-*   **Changes:** Load the script in Node.js, pass sample signals to the writing part, and compare text and JSON with stored files. The test compares the script's output with `testfiles/support/analytics-ketone.tex` and `analytics-ketone.json`, which `m7-analytics-json` reads, so script and package are tested against the same files. The samples include a <sup>13</sup>C spectrum, a range, a C–F coupling, a signal without assignment and trailing zeros.
+*   **Changes:** Load the script in Node.js, pass sample signals to the writing part, and compare text and JSON with stored files. The test compares the script's output with `testfiles/support/analytics-ketone.tex` and `analytics-ketone.json`, which `m7-analytics-json` reads, so script and package are tested against the same files. The samples include a <sup>13</sup>C spectrum, a range, a C–F coupling, a signal without assignment and trailing zeros. A second sample (`sample-special.json`, expected in `expected-special.tex` and `.json`) has every LaTeX special character, a note, a temperature, a coupling with bonds only, a <sup>13</sup>C signal without `m` and a spectrum without signals. If `texlua` is available, `translate.lua` runs the reader of `analytics-json` on each JSON output, and the result must equal the text output. `--save` rewrites the expected files in `testfiles/mnova`.
 
 #### 14c. `.github/workflows/ci.yml` (Modify)
 
@@ -752,7 +821,7 @@ New interfaces between modules:
 
 #### 13b. `build.lua` (Modify)
 
-*   **Changes:** Add `docfiles = {"compounds-mnova.qs"}`.
+*   **Changes:** Add `docfiles = {"compounds-mnova.qs"}`, so that `l3build ctan` puts the script next to the manual in the CTAN and TDS archives.
 
 #### 15. `docs/ctan/compounds.tex` (Modify)
 
@@ -769,7 +838,7 @@ New interfaces between modules:
 
 #### 18. Version numbers in `src/*.sty`, `src/*.def`, `README.md` and `docs/ctan/compounds.tex` (Modify)
 
-*   **Changes:** Set version 0.3.0 and the release date. `l3build tag` updates only `compounds.sty` and the manual, so the other files are changed by hand.
+*   **Changes:** Run `l3build tag 0.3.0`. Its `tagfiles` (`build.lua`) cover every `.sty` and `.def` file, the manual and `README.md`, and the release job in `ci.yml` checks the same stamps. The Lua files and the MestReNova script carry no version.
 
 **Checkpoint:** All checks in the Verification Plan pass.
 
@@ -780,18 +849,18 @@ The prefix `m7-` marks the test suites of this release; 0.2.0 used `m6-`.
 | Suite | Covers |
 | :--- | :--- |
 | `m7-analytics-core` | numbers before and after an environment are the same; `??` and the warning; no warning if `\cnr` or `\cnrinit` was added in the same run; warning with a complete ID that names the heading fix before `\cnrinit`; `heading = none`; empty ID; an ID with a slot role and an annotation; `\ac` in the body is recorded; free text first; `\input` in the body |
-| `m7-analytics-nmr` | single shift and range; one and several couplings; `\J` with and without bond number and mass number; empty and missing values; `check = false` |
-| `m7-analytics-templates` | one <sup>1</sup>H spectrum in all four templates; own template with `inherit`; missing values without leftover separators; two-column page break |
+| `m7-analytics-nmr` | single shift and range; one and several couplings; `\J` with and without bond number and mass number; a single `\J` without braces; empty and missing values; `check = false` |
+| `m7-analytics-templates` | one <sup>1</sup>H spectrum in all four templates; own template with `inherit` and `{unit}` in `j-format`; missing values without leftover separators; HRMS, EA and rotation in each style with parts missing, also in German and French; conditions with none given, only `ppm` and a temperature; a signal with only an assignment; decoupling from the template list and the option; an own template that sets every new key; the Wiley and RSC guide examples for NMR, IR, MS, UV-Vis, mp, rotation and EA, with method, solvent or remarks missing; RSC spectra with one, two and several signals, in German, and in a block-layout template; trailing text, commas and nested parentheses in remarks; remarks that are formulas or shoulders, not intensities or ε; `reference` and `from`; Kelvin to Celsius with rounding, padding, zero and input that is not converted; two-column page break |
 | `m7-analytics-techniques` | every technique with all options; shortcuts; a user-defined technique |
 | `m7-analytics-data` | every property; replaced value without the stored `dec` and `pressure`; missing property; solvents from the database, the built-in table and plain text; no number for solvents; a stored `mp` that is not a number |
-| `m7-analytics-errors` | every error in Technical Plan §10 that does not need JSON |
+| `m7-analytics-errors` | every error in Technical Plan §10 that does not need JSON; unknown items in `peak-order` and `conditions`; unknown values of `hrms-style`, `mp-style` and `temperature-unit` |
 | `m7-analytics-lang` | English, German and French labels and decimal markers; active `;` and `:`; language change within one document |
 | `m7-analytics-coexist` | an `\NMR` and a `\data` defined by the author before the environment are unchanged outside it; siunitx with `forbid-literal-units` |
 | `m7-analytics-polyglossia` | German and French labels and decimal markers under polyglossia |
 | `m7-analytics-json` | every NMR field, signal and coupling form; same output as typed commands; trailing zeros; the fixtures that the script test also uses |
-| `m7-analytics-json-errors` | missing file; invalid JSON with line and column; unknown field; wrong type; higher version; a technique other than `nmr`; unescaped `%` |
-| `m7-analytics-json-freeze` | exact content of the frozen file; only files read; JSON file missing (error); a failed import keeps the old file |
-| `m7-analytics-frozen` | output on pdfTeX and XeTeX from a stored sample file, named with `frozen-file`; file not frozen; changed checksum; on LuaTeX the stored JSON file is missing, which gives the error (`m7-analytics-frozen.luatex.tlg`) |
+| `m7-analytics-json-errors` | missing file; invalid JSON with line and column; unknown field; wrong type; higher version; a technique other than `nmr`; unescaped `%`; missing required fields; column in characters; a failed import keeps the old frozen file |
+| `m7-analytics-json-freeze` | exact content of the frozen file; only files read, each once; the frozen file equals `analytics-frozen-sample.tex` |
+| `m7-analytics-frozen` | output on pdfTeX and XeTeX from a stored sample file, named with `frozen-file`; file not frozen; changed checksum; JSON file missing, so the frozen data is used; on LuaTeX the stored JSON file is missing, which gives the error (`m7-analytics-frozen.luatex.tlg`) |
 
 ### Verification Plan
 
@@ -802,7 +871,7 @@ The prefix `m7-` marks the test suites of this release; 0.2.0 used `m6-`.
 *   **Static checks:** no `\regex_` and no `\acsetup` in `src/`; exactly one `io.open`, in read mode, in all Lua files together, in `compounds-fileio.lua`.
 *   **Performance:** On the reference machine, the limits in Non-Functional Requirements hold, and the existing benchmarks stay within the limits of [compounds.md](./compounds.md): less than 1.5 s per pass for the core and less than 1.0 s per pass for the `.bib` scan.
 *   **Documentation:** `l3build doc` runs without errors or overfull lines. Every command and key in this document appears in the manual.
-*   **Journal styles:** The output of `acs`, `rsc` and `wiley` matches the current author guidelines. Intended differences are listed in the manual.
+*   **Journal styles:** The output of `acs`, `rsc` and `wiley` matches the current author guidelines (§5, Sources). Intended differences are listed in the manual.
 *   **User journeys:** CUJ 1 to CUJ 4 are run by hand once with a sample document, and each gives the result described under "Then".
 
 --------------------------------------------------------------------------------

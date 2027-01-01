@@ -1,0 +1,31 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== before ===
+NMR=macro:->AUTHOR-NMR
+DATA=macro:->AUTHOR-DATA
+PEAK=macro:->AUTHOR-PEAK
+J=macro:->AUTHOR-J
+TECHNIQUE=undefined
+=== inside, with forbid-literal-units ===
+TECH [\textsuperscript {1}H NMR] []
+ [(\siunitx_quantity:nn {400}{\mega \hertz }) $\delta $ \siunitx_print_number:n {7.42} (d, \textit {J} = \siunitx_print_number:n {8.2}\,\siunitx_print_unit:n {\mathrm {Hz}}, \textsuperscript {2}\textit {J}\textsubscript {C,F} = \siunitx_print_number:n {14.2}\,\siunitx_print_unit:n {\mathrm {Hz}}, 1H)]
+TECH [IR (ATR)] [: ]
+ [$\tilde {\nu }$ = \siunitx_print_number:n {1715}\,\siunitx_print_unit:n {\mathrm {cm}^{-1}}]
+TECH [mp] [: ]
+ [\siunitx_quantity:nn {100}{\degreeCelsius }]
+TECH [[$\alpha $]\ensuremath {{}^{\mathrm {20}}}] [ = ]
+ [\siunitx_print_number:n {+1.0} (\textit {c} \siunitx_print_number:n {1.0})]
+TECH [UV-Vis] [: ]
+ [$\lambda $\textsubscript {max} = \siunitx_print_number:n {254}\,\siunitx_print_unit:n {\mathrm {nm}}]
+TECH [\textit {M}] [ = ]
+ [\siunitx_quantity:nn {100.1}{\gram \per \mole }]
+TECH [mp] [: ]
+ [\siunitx_quantity:nn {50}{\degreeCelsius }]
+=== after ===
+NMR=macro:->AUTHOR-NMR
+DATA=macro:->AUTHOR-DATA
+PEAK=macro:->AUTHOR-PEAK
+J=macro:->AUTHOR-J
+TECHNIQUE=undefined
+[1
+] (m7-analytics-coexist.aux)

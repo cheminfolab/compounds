@@ -1,0 +1,16 @@
+{
+  "compounds-analytics": 1,
+  "techniques": [
+    { "technique": "nmr", "nucleus": "19F", "solvent": "DMSO-d6", "freq": "376",
+      "temperature": "298", "reference": "TMS", "decoupled": true,
+      "peaks": [
+        { "shift": "-110.20", "m": "dt", "int": "1",
+          "J": [ "8.5", { "value": "5.0" }, { "value": "248.1", "nuclei": ["19F", "13C"] },
+                 { "value": "21.0", "bonds": "2", "nuclei": ["F", "C"] } ],
+          "assign": "Ar--F, \\textit{para}, ré", "note": "br" },
+        { "shift": "-63.0", "m": null, "assign": "CF$_3$" },
+        { "shift": ["-70.5", "-71.5"], "m": "m", "note": "two\nlines" }
+      ] },
+    { "technique": "nmr", "nucleus": "1H", "decoupled": false, "peaks": [] }
+  ]
+}

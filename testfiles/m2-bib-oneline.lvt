@@ -1,0 +1,79 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage[loader-bib,names]{compounds}
+
+\LoadCompoundsBib{compounds-bib-oneline.bib}
+
+\ExplSyntaxOn
+\cs_new_protected:Npn \testfield #1#2
+  {
+    \compounds_registry_get:nnNTF { #1||| } {#2} \l_tmpa_tl
+      { \typeout{#1:#2=[\tl_to_str:N \l_tmpa_tl]} }
+      { \typeout{#1:#2=MISSING} }
+  }
+\ExplSyntaxOff
+
+\begin{document}
+\START
+
+\TEST{Several fields on one line}{
+  \testfield{one}{name}
+  \testfield{one}{formula}
+  \testfield{two}{formula}
+  \testfield{two}{name}
+  \testfield{two}{mw}
+  \testfield{three}{name}
+  \testfield{three}{name-cap}
+  \testfield{three}{mw}
+  \testfield{three}{mp-dec}
+  \testfield{three}{cas}
+  \testfield{four}{mw}
+  \testfield{four}{exact-mass}
+  \testfield{four}{name}
+  \testfield{four}{formula}
+  \testfield{five}{name}
+  \testfield{five}{formula}
+  \testfield{five}{cas}
+  \testfield{six}{name}
+  \testfield{seven}{name}
+  \testfield{seven}{formula}
+  \testfield{eight}{name}
+  \testfield{eight}{formula}
+  \testfield{nine}{name}
+  \testfield{nine}{formula}
+  \testfield{nine}{appearance}
+  \testfield{ten}{name-cap}
+  \testfield{ten}{name}
+  \testfield{ten}{formula}
+}
+
+\TEST{Names typeset without errors}{
+  \cname{one}; \cname{two}; \cname{three}; \Cname{three}; \cname{five}.
+}
+
+\TYPE{=== ERRORS ===}
+\ExplSyntaxOn
+\__compounds_bib_load_file:n { compounds-bib-oneline-bad.bib }
+\__compounds_bib_load_file:n { compounds-bib-oneline-eof.bib }
+\__compounds_bib_load_file:n { compounds-bib-oneline-next.bib }
+\ExplSyntaxOff
+
+\TEST{Fields stored despite errors}{
+  \testfield{bad_concat}{name}
+  \testfield{bad_trailing}{name}
+  \testfield{bad_trailing}{formula}
+  \testfield{bad_quote}{formula}
+  \testfield{bad_bare}{formula}
+  \testfield{bad_close}{name}
+  \testfield{good_a}{name}
+  \testfield{good_b}{name}
+  \testfield{good_c}{name}
+  \testfield{good_d}{name}
+  \testfield{bad_verbatim}{cas}
+  \testfield{bad_verbatim}{name}
+  \testfield{good_e}{name}
+  \testfield{next_file}{name}
+  \testfield{next_file}{formula}
+}
+
+\END

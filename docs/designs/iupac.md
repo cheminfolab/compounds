@@ -37,7 +37,7 @@ Chemists maintaining multilingual compound databases (`compounds.bib` / `compoun
 
 ## Non-Goals
 
-*   **Analytical characterization environment (`analytics` / `\begin{characterization}`):** Deferred to the dedicated v2.1 design document (`analytics.md`) and v2.2 `analytics-json` module.
+*   **Analytical characterization environment (`analytics` / `\begin{characterization}`):** Specified in [analytics.md](./analytics.md), which also covers the `analytics-json` importer; both ship together in release 0.3.0.
 *   **Computed chemical properties:** No automatic calculation of molecular weight, HRMS adduct $m/z$, or elemental analysis percentages from `formula`.
 *   **Full IUPAC nomenclature validation or grammatical parsing:** `iupac` performs deterministic typographic formatting and prefix stripping; it does not validate chemical structure validity or parse arbitrary prose sentences.
 *   **Automatic hyphenation dictionary (`\-` injection) inside `iupac`:** Deferred unless real-world narrow-column testing demonstrates that TeX's language hyphenation plus manual `\-` hints are insufficient (preserving existing manual `\-` hints untouched).
@@ -242,7 +242,7 @@ The domain decides how a value is stored: `display` values are typeset, `verbati
 
 *   **Pros:** Reconciles the extended DB schema, `iupac` formatting, and `\begin{characterization}` consumption inside a single document.
 *   **Cons:** Produces a large, multi-subsystem specification that reduces review depth per subsystem and delays v2.0 delivery of `iupac` and alphabetical sorting while 8 analytical techniques and JSON schemas are designed.
-*   **Reason for Rejection:** Staging v2.0 (`iupac` + extended scalar DB schema + `overview/sort`) ahead of separate v2.1 (`analytics`) and v2.2 (`analytics-json`) specs keeps each design review and `l3build` verification cycle focused.
+*   **Reason for Rejection:** Staging v2.0 (`iupac` + extended scalar DB schema + `overview/sort`) ahead of a separate design keeps each design review and `l3build` verification cycle focused. `analytics` and `analytics-json` are specified together in [analytics.md](./analytics.md) and ship together in release 0.3.0.
 
 ### Alternative 2: Using `l3regex` for IUPAC Pattern Matching
 
@@ -322,8 +322,8 @@ The domain decides how a value is stored: `display` values are typeset, `verbati
 
 ## Future Improvements
 
-*   **v2.1 Analytical Characterization Module (`analytics`):** Read-only `\begin{characterization}[<opts>]{<id>}` environment formatting 1D NMR (with heteronuclear `\J[n;X,Y]{...}`), IR, MS/HRMS, EA, mp/bp, $R_f$, optical rotation, and UV-Vis across localized thesis, ACS/RSC/Wiley, and custom templates, consuming the extended scalar DB fields added in v2.0 and supporting 3-engine `.tex` fragment import.
-*   **v2.2 `LuaLaTeX` JSON Characterization Importer (`analytics-json`):** Read-only `kpse`-checked Lua translator reading MestReNova/ELN JSON into canonical `analytics` macros with single-file `<jobname>.compounds-analytics.tex` freeze export.
+*   **Analytical characterization (`analytics` and `analytics-json`):** Specified in [analytics.md](./analytics.md) and released together in 0.3.0. It replaces this earlier plan: read-only `\begin{characterization}[<opts>]{<id>}` environment formatting 1D NMR (with heteronuclear `\J[n;X,Y]{...}`), IR, MS/HRMS, EA, mp/bp, $R_f$, optical rotation, and UV-Vis across localized thesis, ACS/RSC/Wiley, and custom templates, consuming the extended scalar DB fields added in v2.0 and supporting 3-engine `.tex` fragment import.
+*   **`LuaLaTeX` JSON characterization importer (`analytics-json`):** Part of the same design and release. It replaces this earlier plan, which [analytics.md](./analytics.md) changed to a JSON format of the package's own: read-only `kpse`-checked Lua translator reading MestReNova/ELN JSON into canonical `analytics` macros with single-file `<jobname>.compounds-analytics.tex` freeze export.
 *   **Post-v2.2 Extensions:** 2D NMR and XRD characterization blocks, optional hyphenation-hint injection if narrow-column testing demonstrates a need, and a profiled Lua `.bib` fast-path.
 
 --------------------------------------------------------------------------------
@@ -512,6 +512,7 @@ Files changed in two phases carry the suffixes `a` and `b`.
 `m6` stands for Milestone 6, this release.
 
 *   **`./testfiles/support/compounds-iupac.bib` & `./testfiles/support/compounds-iupac.toml` (`Create`):** Fixtures covering plain ChemDraw IUPAC names, compound locants (`N,N'-`, `(1R,2S)-`, `1H,3H-`, `[b,d]`, `[1,2-a]`), false-positive guards (`bromo-`, `acetate`, `metal`, `betaine`, `bicyclo[2.2.1]heptane`, `[d6]-DMSO`, `[Rh(cod)Cl]2`), `{...}` escapes (`{S}-block`, `{D}-labeled`), `D-`/`L-` small caps, ASCII & UTF-8 Greek/hapticity (`eta5-`, `η5-`, `kappa2-`, `mu2-`, `μ2-`, `alpha-`, `Delta-`), `iupac-format = false`, v1 manual `\textit`/`\-` entries, pure-`iupac` entries without `name`, mixed-language `name`/`iupac` entries, extended scalar fields (`appearance*`, `exact-mass`, `mp`, `bp`, `mp-pressure`, `bp-pressure`, `mp-dec`, `bp-dec`), and reagent acronyms (`t-BuOK`, `i-PrOH`, `n-BuLi`, `m-CPBA`, `(COCl)2`, `S-1`, `DCM`, `THF`).
+*   **Further fixtures in `./testfiles/support/`:** `compounds-iupac-acronyms.bib` (acronym cases for `m6-iupac-acronyms*`: sort override, markup, lab codes, opt-out, an entry with only `iupac`, parent fallback), `compounds-iupac-parent.bib` (parent fallback, `name-cap` override, phantom parents and a nameless entry), `compounds-iupac-spacing.bib` (spelling variants of valid `bool` and numeric values), `compounds-iupac-flags.toml` (spelling variants of valid TOML booleans and localized inline tables), `compounds-iupac-bad.bib` and `compounds-iupac-bad.toml` (invalid booleans for `m6-iupac-errors` and `m6-iupac-toml-errors`), and the shared log helpers `m6-iupac-db.tex` (database suites) and `m6-iupac-show.tex` (standalone suites).
 *   **Functional suites (`Create`, each `.lvt` + `.tlg`, zero TeX errors expected).** In `./testfiles/`, on all three engines:
     *   `m6-iupac-schema`: extended fields and valid `bool` values through `loader-bib`, without `iupac`.
     *   `m6-iupac-standalone`: `\iupac` / `\Iupac` without `registry`, all token classes, false-positive guards, escapes, `\MakeUppercase` headers, `hyperref` bookmarks, and default Greek without `textgreek`.
@@ -530,9 +531,9 @@ Files changed in two phases carry the suffixes `a` and `b`.
 ### Verification Plan
 
 *   **Full 3-Engine Regression Matrix:** `TEXMFVAR=/tmp/texmf-var l3build check` (covering `build` on `pdftex`/`xetex`/`luatex`, `config-luatex`, and `config-xetex-luatex`, `checkruns = 3`) — all 24 existing suites plus all 14 new `m6-*` suites (38 total) must pass with 0 `.tlg` diffs. Functional suites must also show 0 TeX errors and 0 rerun warnings on pass 3; diagnostic suites contain only the errors they test for.
-*   **Lua Static Analysis:** `luacheck src/compounds-toml.lua` must exit with 0 warnings and 0 errors.
+*   **Lua Static Analysis:** `luacheck src/*.lua` must exit with 0 warnings and 0 errors.
 *   **Static Code Hygiene:** Verify zero `\regex_` commands and zero `\acsetup` calls (the package must not change the author's `acro` settings) across all `src/*.sty` and `src/*.def`, and verify that the only `io.open` call is the read-only one in the path-checking helper in `src/*.lua`.
-*   **Performance & Scaling Check:** Time `./benchmarks/bench-1000-bib.tex` under `pdfLaTeX` with `./benchmarks/fixtures/bench-1000.bib`. Then repeat with `iupac` loaded and a temporary copy of the fixture that adds `iupac`, `exact-mass`, `mp` and `mp-dec` to every entry. Both runs must scan the `.bib` file in under 1.0 s per pass without a TeX capacity error.
+*   **Performance & Scaling Check:** Time `./benchmarks/bench-1000-bib.tex` under `pdfLaTeX` with `./benchmarks/fixtures/bench-1000.bib`. Then repeat with `iupac` loaded and a temporary copy of the fixture that adds `iupac`, `exact-mass`, `mp` and `mp-dec` to every entry. Both runs must scan the `.bib` file in under 1.0 s per pass without a TeX capacity error. Measured on 2027-01-01 (Apple M2, TeX Live 2026, `pdfLaTeX`, mean of 3 passes; scan time = document with `\LoadCompoundsBib` minus the same document without it): 0.47 s without `iupac`, 0.70 s with `iupac` and the extended fixture; no capacity errors.
 *   **Documentation & CTAN Packaging:** `TEXMFVAR=/tmp/texmf-var l3build doc` (`build/doc/compounds.pdf` must exist; 0 errors and 0 overfull hboxes in `build/doc/compounds.log`) and `TEXMFVAR=/tmp/texmf-var l3build ctan` (verify `compounds-iupac.def` appears in both `compounds-ctan.zip` and `compounds.tds.zip`).
 *   **Optional Visual Check:** Copy a real document that uses `compounds` (`<compounds-demo-dir>`) to a temporary folder, enable `iupac`, and remove manual `\textit` and `name-cap` from a few entries. Compile with `lualatex` and `pdflatex`. It passes if there are no errors or bookmark warnings and the PDF shows: italic `tert`, `N` and `(Z)`; a raised 5 in $\eta^5$ and a lowered 2 in $\mu_2$; `tert-butyl chloride` under B in the overview; and *t*-BuOK under B in the list of abbreviations.
 

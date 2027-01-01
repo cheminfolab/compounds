@@ -1,0 +1,37 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== from the frozen file; JSON file unchanged ===
+TECH [\textsuperscript {1}H NMR] []
+ [(\siunitx_quantity:nn {400}{\mega \hertz }, CDCl3) $\delta $ \siunitx_print_number:n {7.42} (d, \textit {J} = \siunitx_print_number:n {8.20}\,\siunitx_print_unit:n {\mathrm {Hz}}, 2H, Ar-H), \siunitx_print_number:n {7.31}\textendash \siunitx_print_number:n {7.20} (m, 4H)]
+TECH [\textsuperscript {13}C NMR] []
+ [(\siunitx_quantity:nn {101}{\mega \hertz }, CDCl3) $\delta $ \siunitx_print_number:n {162.3} (d, \textsuperscript {1}\textit {J}\textsubscript {C,F} = \siunitx_print_number:n {248.1}\,\siunitx_print_unit:n {\mathrm {Hz}})]
+=== every field, signal and coupling form, with a non-ASCII letter ===
+TECH [\textsuperscript {19}F\{\textsuperscript {1}H\} NMR] []
+ [(\siunitx_quantity:nn {376}{\mega \hertz }, DMSO-\textit {d}\textsubscript {6}, \siunitx_quantity:nn {298}{\kelvin }, TMS) $\delta $ \siunitx_print_number:n {-110.20} (dt, \textit {J} = \siunitx_print_number:n {8.5}, \siunitx_print_number:n {5.0}\,\siunitx_print_unit:n {\mathrm {Hz}}, \textit {J}\textsubscript {\textsuperscript {19}F,\textsuperscript {13}C} = \siunitx_print_number:n {248.1}\,\siunitx_print_unit:n {\mathrm {Hz}}, \textsuperscript {2}\textit {J}\textsubscript {F,C} = \siunitx_print_number:n {21.0}\,\siunitx_print_unit:n {\mathrm {Hz}}, 1F, Ar--F, \textit {para}, r^^e9, br), \siunitx_print_number:n {-63.0} (CF$_3$), \siunitx_print_number:n {-70.5}\textendash \siunitx_print_number:n {-71.5} (m, two lines)]
+TECH [\textsuperscript {1}H NMR] []
+ [$\delta $]
+=== JSON file changed since it was frozen ===
+Package compounds Warning: File 'analytics-broken.json' has changed since it was frozen.
+TECH [\textsuperscript {1}H NMR] []
+ [$\delta $ \siunitx_print_number:n {1.00} (s, 1H)]
+=== JSON file missing: frozen data with special characters ===
+TECH [\textsuperscript {1}H NMR] []
+ [$\delta $ \siunitx_print_number:n {2.10} (s, 3H, 50\%{} \#1)]
+=== not in the frozen file ===
+! Package compounds Error: File 'analytics-nowhere.json' is not in the frozen file 'm7-analytics-frozen-frozen.tex'. Run LuaLaTeX once.
+Type <return> to continue.
+ ...                                              
+l. ......utcharacterization{analytics-nowhere.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+=== outside the environment ===
+! Package compounds Error: \inputcharacterization is only allowed inside the characterization environment.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{analytics-ketone.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+[1
+] (m7-analytics-frozen.aux)

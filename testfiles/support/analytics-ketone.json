@@ -1,0 +1,15 @@
+{
+  "compounds-analytics": 1,
+  "compound": "ketone",
+  "techniques": [
+    { "technique": "nmr", "nucleus": "1H", "freq": "400", "solvent": "CDCl3",
+      "peaks": [
+        { "shift": "7.42", "m": "d", "J": ["8.20"], "int": "2", "assign": "Ar-H" },
+        { "shift": ["7.31", "7.20"], "m": "m", "int": "4" }
+      ] },
+    { "technique": "nmr", "nucleus": "13C", "freq": "101", "solvent": "CDCl3",
+      "peaks": [
+        { "shift": "162.3", "m": "d", "J": [ { "value": "248.1", "bonds": "1", "nuclei": ["C", "F"] } ] }
+      ] }
+  ]
+}

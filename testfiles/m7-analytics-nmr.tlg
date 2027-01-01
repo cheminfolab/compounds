@@ -1,0 +1,47 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+=== single shift and range ===
+TECH [\textsuperscript {1}H NMR] []
+ [(\siunitx_quantity:nn {400}{\mega \hertz }, CDCl\textsubscript {3}, \siunitx_quantity:nn {298}{\kelvin }) $\delta $ \siunitx_print_number:n {2.10} (s, 3H, CH3), \siunitx_print_number:n {7.31}\textendash \siunitx_print_number:n {7.20} (m, 4H)]
+=== one and several couplings, trailing zeros ===
+TECH [\textsuperscript {1}H NMR] []
+ [$\delta $ \siunitx_print_number:n {7.42} (d, \textit {J} = \siunitx_print_number:n {8.20}\,\siunitx_print_unit:n {\mathrm {Hz}}, 2H), \siunitx_print_number:n {7.05} (ddd, \textit {J} = \siunitx_print_number:n {8.2}, \siunitx_print_number:n {1.5}, \siunitx_print_number:n {0.50}\,\siunitx_print_unit:n {\mathrm {Hz}}, 1H), \siunitx_print_number:n {6.90} (dt, \textit {J} = \siunitx_print_number:n {8.2}, \siunitx_print_number:n {1.5}\,\siunitx_print_unit:n {\mathrm {Hz}}, 1H, br)]
+=== named couplings with and without bond number and mass number ===
+TECH [\textsuperscript {13}C NMR] []
+ [(\siunitx_quantity:nn {101}{\mega \hertz }) $\delta $ \siunitx_print_number:n {162.3} (d, \textsuperscript {1}\textit {J}\textsubscript {C,F} = \siunitx_print_number:n {248.1}\,\siunitx_print_unit:n {\mathrm {Hz}}), \siunitx_print_number:n {128.4} (dd, \textit {J} = \siunitx_print_number:n {21.5}\,\siunitx_print_unit:n {\mathrm {Hz}}, \textsuperscript {2}\textit {J}\textsubscript {C,F} = \siunitx_print_number:n {14.2}\,\siunitx_print_unit:n {\mathrm {Hz}}, \textit {J}\textsubscript {C,P} = \siunitx_print_number:n {3.0}\,\siunitx_print_unit:n {\mathrm {Hz}}, \textsuperscript {3}\textit {J}\textsubscript {\textsuperscript {13}C,\textsuperscript {19}F} = \siunitx_print_number:n {1.2}\,\siunitx_print_unit:n {\mathrm {Hz}}), \siunitx_print_number:n {110.0} (d, \textit {J} = \siunitx_print_number:n {5.0}\,\siunitx_print_unit:n {\mathrm {Hz}})]
+=== one named coupling without braces ===
+TECH [\textsuperscript {13}C NMR] []
+ [$\delta $ \siunitx_print_number:n {128.4} (d, \textsuperscript {2}\textit {J}\textsubscript {C,F} = \siunitx_print_number:n {14.2}\,\siunitx_print_unit:n {\mathrm {Hz}}), \siunitx_print_number:n {162.3} (d, \textsuperscript {1}\textit {J}\textsubscript {C,F} = \siunitx_print_number:n {248.1}\,\siunitx_print_unit:n {\mathrm {Hz}}, C-F), \siunitx_print_number:n {120.0} (dd, \textit {J} = \siunitx_print_number:n {8.1}\,\siunitx_print_unit:n {\mathrm {Hz}}, \textsuperscript {2}\textit {J}\textsubscript {C,F} = \siunitx_print_number:n {14.2}\,\siunitx_print_unit:n {\mathrm {Hz}}, a)]
+=== nucleus with element only and other nuclei ===
+TECH [\textsuperscript {19}F NMR] []
+ [$\delta $ \siunitx_print_number:n {-110.2} (s)]
+TECH [\textsuperscript {31}P NMR] []
+ [(C\textsubscript {6}D\textsubscript {6}) $\delta $ \siunitx_print_number:n {25.3}]
+=== empty and missing values give warnings ===
+Package compounds Warning: Compound '', 1H NMR 7.42: m, int is missing.
+Package compounds Warning: Compound '', 1H NMR 7.10: J, int is missing.
+Package compounds Warning: Compound '', 1H NMR 4.00: m is missing.
+Package compounds Warning: Compound '', 1H NMR : shift is missing.
+TECH [\textsuperscript {1}H NMR] []
+ [$\delta $ \siunitx_print_number:n {7.42}, \siunitx_print_number:n {7.10} (d), \siunitx_print_number:n {5.20} (br s, 1H), \siunitx_print_number:n {4.00} (2H),  (s, 1H)]
+Package compounds Warning: Compound '', 13C NMR 20.1: J is missing.
+TECH [\textsuperscript {13}C NMR] []
+ [$\delta $ \siunitx_print_number:n {20.1} (q)]
+=== check = false ===
+TECH [\textsuperscript {1}H NMR] []
+ [$\delta $ \siunitx_print_number:n {7.42}, \siunitx_print_number:n {7.10} (d)]
+=== empty data ===
+TECH [\textsuperscript {1}H NMR] []
+ [(\siunitx_quantity:nn {400}{\mega \hertz }) $\delta $]
+=== peak outside nmr data and J outside a J value ===
+! Package compounds Error: \peak is only allowed inside the data of nmr.
+Type <return> to continue.
+ ...                                              
+l. ...\peak
+          {7.42}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+J-OUTSIDE=\protected\long macro:->\ERROR 
+[1
+] (m7-analytics-nmr.aux)

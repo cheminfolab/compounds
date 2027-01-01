@@ -1,0 +1,53 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+\g__compounds_uid_occ_371890E4F33098DEC39472270F57D999_int=\count...
+=== German ===
+HEAD [\textbf {\cnr [ref-only]{ketone}}\par ]
+TECH [Aussehen] [: ]
+ [farbloser Feststoff]
+TECH [\textit {M}] [ = ]
+ [\siunitx_quantity:nn {280.28}{\gram \per \mole }]
+TECH [\textsuperscript {1}H-NMR] []
+ [(\siunitx_quantity:nn {400}{\mega \hertz }) $\delta $ \siunitx_print_number:n {7\mathord {,}42} (d, \textit {J} = \siunitx_print_number:n {8\mathord {,}2}\,\siunitx_print_unit:n {\mathrm {Hz}}, 2H)]
+TECH [Schmp.] [: ]
+ [\siunitx_quantity:nn {142.5}{\degreeCelsius } (Zers.)]
+TECH [Elementaranalyse] [: ]
+ [ber.: C \siunitx_print_number:n {72\mathord {,}85}; gef.: C \siunitx_print_number:n {72\mathord {,}61}]
+=== French ===
+HEAD [\textbf {\cnr [ref-only]{ketone}}\par ]
+TECH [Aspect] [: ]
+ [solide incolore]
+TECH [\textit {M}] [ = ]
+ [\siunitx_quantity:nn {280.28}{\gram \per \mole }]
+TECH [RMN \textsuperscript {1}H] []
+ [(\siunitx_quantity:nn {400}{\mega \hertz }) $\delta $ \siunitx_print_number:n {7\mathord {,}42} (d, \textit {J} = \siunitx_print_number:n {8\mathord {,}2}\,\siunitx_print_unit:n {\mathrm {Hz}}, 2H)]
+TECH [F] [: ]
+ [\siunitx_quantity:nn {142.5}{\degreeCelsius } (d\'ec.)]
+TECH [Anal. \'el\'em.] [: ]
+ [calc.: C \siunitx_print_number:n {72\mathord {,}85}; trouv\'e: C \siunitx_print_number:n {72\mathord {,}61}]
+=== English ===
+HEAD [\textbf {\cnr [ref-only]{ketone}}\par ]
+TECH [Appearance] [: ]
+ [colourless solid]
+TECH [\textit {M}] [ = ]
+ [\siunitx_quantity:nn {280.28}{\gram \per \mole }]
+TECH [\textsuperscript {1}H NMR] []
+ [(\siunitx_quantity:nn {400}{\mega \hertz }) $\delta $ \siunitx_print_number:n {7.42} (d, \textit {J} = \siunitx_print_number:n {8.2}\,\siunitx_print_unit:n {\mathrm {Hz}}, 2H)]
+TECH [mp] [: ]
+ [\siunitx_quantity:nn {142.5}{\degreeCelsius } (dec.)]
+TECH [Anal.] [: ]
+ [calcd: C \siunitx_print_number:n {72.85}; found: C \siunitx_print_number:n {72.61}]
+[1
+] (m7-analytics-polyglossia.aux
+\g__compounds_curr_m_613551498CCAA776D95A106372631C7B_int=\count...
+\g__compounds_curr_mepoch_613551498CCAA776D95A106372631C7B_int=\count...
+\g__compounds_curr_mnextsub_613551498CCAA776D95A106372631C7B_int=\count...
+\g__compounds_curr_c_371890E4F33098DEC39472270F57D999_epoch_int=\count...
+\g__compounds_curr_c_371890E4F33098DEC39472270F57D999_main_int=\count...
+\g__compounds_curr_c_371890E4F33098DEC39472270F57D999_sub_int=\count...
+\g__compounds_curr_c_371890E4F33098DEC39472270F57D999_inituid_int=\count...
+\g__compounds_curr_c_371890E4F33098DEC39472270F57D999_firstuid_int=\count...
+\g__compounds_curr_c_371890E4F33098DEC39472270F57D999_lastabspage_int=\count...
+\g__compounds_curr_c_371890E4F33098DEC39472270F57D999_abspage_int=\count...
+\g__compounds_curr_c_371890E4F33098DEC39472270F57D999_count_int=\count...
+)

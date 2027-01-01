@@ -1,0 +1,19 @@
+[
+  { "nucleus": "19F", "freq": "376", "solvent": "DMSO-d6", "temperature": "298",
+    "peaks": [
+      { "shift": "-110.20", "range": null, "m": "dt", "int": "1",
+        "assign": "C_6H_4 & 50% {a} #3 $x$ ~ ^ \\ é", "note": "br",
+        "J": [ { "value": "8.5", "bonds": null, "nuclei": null },
+               { "value": "5.0", "bonds": null, "nuclei": null },
+               { "value": "248.1", "bonds": null, "nuclei": ["F", "C"] },
+               { "value": "21.0", "bonds": "2", "nuclei": null } ] },
+      { "shift": null, "range": ["-70.5", "-71.5"], "m": "m", "int": "3", "assign": "", "note": null,
+        "J": [] }
+    ] },
+  { "nucleus": "13C", "freq": "101", "solvent": "CDCl3", "temperature": null,
+    "peaks": [
+      { "shift": "128.4", "range": null, "m": null, "int": null, "assign": "C-2", "note": null,
+        "J": [] }
+    ] },
+  { "nucleus": "1H", "freq": "400", "solvent": "", "temperature": null, "peaks": [] }
+]

@@ -1,0 +1,104 @@
+\input{regression-test.tex}
+\begin{filecontents*}[overwrite]{ej-unknown.json}
+{ "compounds-analytics": 1,
+  "techniques": [ { "technique": "nmr", "nucleus": "1H", "colour": "red", "peaks": [] } ] }
+\end{filecontents*}
+\begin{filecontents*}[overwrite]{ej-type.json}
+{ "compounds-analytics": 1,
+  "techniques": [ { "technique": "nmr", "nucleus": "1H",
+    "peaks": [ { "shift": 7.42 } ] } ] }
+\end{filecontents*}
+\begin{filecontents*}[overwrite]{ej-decoupled.json}
+{ "compounds-analytics": 1,
+  "techniques": [ { "technique": "nmr", "nucleus": "13C", "decoupled": "yes",
+    "peaks": [ { "shift": "128.4" } ] } ] }
+\end{filecontents*}
+\begin{filecontents*}[overwrite]{ej-version.json}
+{ "compounds-analytics": 2, "techniques": [] }
+\end{filecontents*}
+\begin{filecontents*}[overwrite]{ej-ir.json}
+{ "compounds-analytics": 1,
+  "techniques": [ { "technique": "ir", "method": "ATR", "peaks": [] } ] }
+\end{filecontents*}
+\begin{filecontents*}[overwrite]{ej-percent.json}
+{ "compounds-analytics": 1,
+  "techniques": [ { "technique": "nmr", "nucleus": "1H",
+    "peaks": [ { "shift": "7.42", "assign": "50% Ar-H" } ] } ] }
+\end{filecontents*}
+\begin{filecontents*}[overwrite]{ej-backslash.json}
+{ "compounds-analytics": 1,
+  "techniques": [ { "technique": "nmr", "nucleus": "1H",
+    "peaks": [ { "shift": "7.42", "assign": "Ar-H\\" } ] } ] }
+\end{filecontents*}
+\begin{filecontents*}[overwrite]{ej-required.json}
+{ "compounds-analytics": 1,
+  "techniques": [ { "technique": "nmr", "peaks": [ { "m": "s" } ] } ] }
+\end{filecontents*}
+\begin{filecontents*}[overwrite]{ej-utf8.json}
+{ "compounds-analytics": 1,
+  "techniques": [ { "technique": "nmr", "nucleus": "1H", "peaks": [
+    { "shift": "7.42", "assign": "Größe", "int": "2x" } ] } ] }
+\end{filecontents*}
+% An old frozen file: a failed import must leave it unchanged
+\begin{filecontents*}[overwrite]{ej-frozen.tex}
+%% compounds-analytics-frozen 1
+%% file old.json md5 0123456789ABCDEF0123456789ABCDEF
+%% technique nmr
+\technique[nucleus={1H}]{nmr}{\peak[m={s}, int=3]{2.10}}
+%% end
+\end{filecontents*}
+\documentclass{article}
+\usepackage[analytics-json]{compounds}
+\cmpdsetup{analytics-json/frozen-file=ej-frozen.tex}
+\input{analytics-trace.tex}
+
+\ExplSyntaxOn
+\AddToHook { enddocument / afteraux } [ test ]
+  {
+    \TYPE { === frozen~file~after~the~run === }
+    \ior_open:Nn \g_tmpa_ior { ej-frozen.tex }
+    \ior_str_map_inline:Nn \g_tmpa_ior { \typeout { FROZEN:~#1 } }
+    \ior_close:N \g_tmpa_ior
+  }
+\DeclareHookRule { enddocument / afteraux } { test } { after } { compounds/analytics-json }
+\ExplSyntaxOff
+
+\begin{document}
+\START
+
+\TYPE{=== key is preamble only ===}
+\cmpdsetup{analytics-json/frozen-file=other.tex}
+
+\TYPE{=== outside the environment ===}
+\inputcharacterization{analytics-ketone.json}
+
+\begin{characterization}[heading=none]{ketone}
+\TYPE{=== missing file ===}
+\inputcharacterization{ej-missing.json}
+\TYPE{=== invalid JSON: missing comma ===}
+\inputcharacterization{analytics-broken.json}
+\TYPE{=== unknown field ===}
+\inputcharacterization{ej-unknown.json}
+\TYPE{=== wrong type: bare JSON number ===}
+\inputcharacterization{ej-type.json}
+\TYPE{=== wrong type: decoupled as a string ===}
+\inputcharacterization{ej-decoupled.json}
+\TYPE{=== higher format version ===}
+\inputcharacterization{ej-version.json}
+\TYPE{=== technique other than nmr ===}
+\inputcharacterization{ej-ir.json}
+\TYPE{=== unescaped percent ===}
+\inputcharacterization{ej-percent.json}
+\TYPE{=== text ending with a backslash ===}
+\inputcharacterization{ej-backslash.json}
+\TYPE{=== missing required fields ===}
+\inputcharacterization{ej-required.json}
+\TYPE{=== column counts characters, not bytes ===}
+\inputcharacterization{ej-utf8.json}
+\TYPE{=== a failed file is reported once ===}
+\inputcharacterization{ej-unknown.json}
+\TYPE{=== a valid file still prints ===}
+\inputcharacterization{analytics-ketone.json}
+\end{characterization}
+
+\end{document}

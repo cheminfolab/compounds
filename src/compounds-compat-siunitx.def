@@ -1,0 +1,90 @@
+% compounds-compat-siunitx.def — Shared siunitx v3 setup for quantities and analytics
+\ProvidesExplFile{compounds-compat-siunitx.def}{2026-12-31}{0.3.0}
+  {Shared siunitx v3 setup for compounds}
+
+\__compounds_load_module_file:n { compat-babel }
+
+% -----------------------------------------------------------------------------
+% siunitx v3 requirement & version guard
+% #1 = name of the module that needs siunitx v3
+% -----------------------------------------------------------------------------
+
+\msg_new:nnn { compounds } { siunitx-v3-required }
+  {
+    Module~'#1'~requires~'siunitx'~v3~(2021-05-17~or~newer).~
+    Please~update~your~TeX~distribution~before~loading~'#1'.
+  }
+
+\RequirePackage { siunitx }
+
+% Tests the siunitx version on every call (tests mock the version string).
+\cs_new_protected:Npn \__compounds_siunitx_check_version:nTF #1#2#3
+  {
+    \IfPackageAtLeastTF { siunitx } { 2021-05-17 }
+      {#2}
+      {
+        \msg_error:nnn { compounds } { siunitx-v3-required } {#1}
+        #3
+      }
+  }
+
+% Shared variants used by the modules that load this file
+\cs_generate_variant:Nn \keys_set:nn { nV , nv }
+\cs_generate_variant:Nn \tl_if_blank_p:n { V }
+\cs_generate_variant:Nn \tl_if_blank:nTF { VTF }
+\cs_generate_variant:Nn \tl_if_head_is_group:nTF { VTF }
+
+% -----------------------------------------------------------------------------
+% siunitx variants and shared percent units (declared once at load time, only with siunitx v3;
+% compatible with \sisetup{forbid-literal-units = true})
+% -----------------------------------------------------------------------------
+
+% Without siunitx v3 the modules raise `siunitx-v3-required` themselves.
+\IfPackageAtLeastTF { siunitx } { 2021-05-17 }
+  {
+    \cs_generate_variant:Nn \siunitx_declare_unit:Nnn { Nen }
+    \siunitx_declare_unit:Nen \compoundsUnitPctTight  { \cs_to_str:N \% } { quantity-product = }
+    \siunitx_declare_unit:Nen \compoundsUnitPctSpaced { \cs_to_str:N \% } { quantity-product = \, }
+  }
+  { }
+
+% -----------------------------------------------------------------------------
+% Language detection and localized decimal marker
+% -----------------------------------------------------------------------------
+
+% #1 = str variable that receives en, de or fr (other languages use en)
+\cs_new_protected:Npn \__compounds_siunitx_resolve_lang:N #1
+  {
+    \compounds_lang_current_primary:N #1
+    \str_case:VnF #1
+      {
+        { en } { }
+        { de } { }
+        { fr } { }
+      }
+      { \str_set:Nn #1 { en } }
+  }
+
+% #1 = en, de or fr
+\cs_new_protected:Npn \__compounds_siunitx_apply_decimal_marker:n #1
+  {
+    \str_case:nn {#1}
+      {
+        { de } { \keys_set:nn { siunitx } { output-decimal-marker = { , } } }
+        { fr } { \keys_set:nn { siunitx } { output-decimal-marker = { , } } }
+        { en } { \keys_set:nn { siunitx } { output-decimal-marker = { . } } }
+      }
+  }
+\cs_generate_variant:Nn \__compounds_siunitx_apply_decimal_marker:n { V }
+
+% -----------------------------------------------------------------------------
+% Fast path: format a unit once, then print numbers followed by it
+% -----------------------------------------------------------------------------
+
+% #1 = unit (siunitx input), #2 = tl variable that receives the formatted
+% unit, to be printed with \siunitx_print_unit:n; the unit options in force
+% now apply
+\cs_new_protected:Npn \__compounds_siunitx_unit_format:nN #1#2
+  { \siunitx_unit_format:nN {#1} #2 }
+
+\endinput

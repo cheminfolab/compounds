@@ -21,3 +21,4 @@ compounds.tds.zip
 # compounds generated outputs
 *.compounds.json
 *.compounds.bib
+*.compounds-analytics.tex

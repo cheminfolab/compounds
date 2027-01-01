@@ -1,0 +1,30 @@
+% Invalid one-line entries: each error must be reported, and the entry after
+% each invalid one must still be read
+@compound{bad_concat, name = {part1} # {part2},
+}
+
+@compound{bad_trailing, name = {value} junk, formula = {C}
+}
+
+@compound{bad_quote, formula = {C}, name = "quoted",
+}
+
+@compound{bad_bare, formula = {C}, mw = 1 # 2,
+}
+
+@compound{bad_close, name = {x}} junk
+
+@compound{bad_concat_close, name = {a} # {b}}
+@compound{good_a, name = {good a}}
+@compound{bad_junk_close, name = {x} junk}
+@compound{good_b, name = {good b}}
+@compound{bad_quote_close, name = "x"}
+@compound{good_c, name = {good c}}
+@compound{bad_noeq_close, oops}
+@compound{good_d, name = {good d}}
+
+@compound{bad_verbatim,
+  cas = {71-43
+    -2}, name = {after verbatim}
+}
+@compound{good_e, name = {good e}}

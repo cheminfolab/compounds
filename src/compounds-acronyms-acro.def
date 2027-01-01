@@ -1,5 +1,5 @@
 % compounds-acronyms-acro.def — Opt-in acro v3 backend module
-\ProvidesExplFile{compounds-acronyms-acro.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-acronyms-acro.def}{2026-12-31}{0.3.0}
   {acro v3 database acronym bridge module for compounds}
 
 % Do NOT call \RequirePackage{acro}; user loads \usepackage[...]{acro} directly.

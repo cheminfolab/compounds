@@ -1,5 +1,5 @@
 % compounds-compat-babel.def — Internal on-demand babel/polyglossia adapter
-\ProvidesExplFile{compounds-compat-babel.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-compat-babel.def}{2026-12-31}{0.3.0}
   {Language adapter for babel and polyglossia in compounds}
 
 \cs_generate_variant:Nn \str_lowercase:n { e }

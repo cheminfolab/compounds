@@ -1,0 +1,40 @@
+\input{regression-test.tex}
+\documentclass{article}
+\usepackage{siunitx}
+\sisetup{forbid-literal-units = true}
+\usepackage[analytics]{compounds}
+\input{analytics-trace.tex}
+
+% Commands of the author with the same names as the module's
+\newcommand\NMR{AUTHOR-NMR}
+\newcommand\data{AUTHOR-DATA}
+\newcommand\peak{AUTHOR-PEAK}
+\newcommand\J{AUTHOR-J}
+\cmpdsetup{analytics/shortcuts={nmr}}
+
+\begin{document}
+\START
+\TYPE{=== before ===}
+\typeout{NMR=\meaning\NMR}
+\typeout{DATA=\meaning\data}
+\typeout{PEAK=\meaning\peak}
+\typeout{J=\meaning\J}
+\typeout{TECHNIQUE=\ifdefined\technique defined\else undefined\fi}
+
+\TYPE{=== inside, with forbid-literal-units ===}
+\begin{characterization}[heading=none]{}
+\NMR[nucleus=1H, freq=400]{\peak[m=d, J={8.2, \J[2;C,F]{14.2}}, int=1]{7.42}}
+\technique[method=ATR]{ir}{1715}
+\technique{mp}{100}
+\technique[temperature=20, conc=1.0]{rotation}{1.0}
+\technique{uvvis}{254}
+\data{mw=100.1, mp=50}
+\end{characterization}
+
+\TYPE{=== after ===}
+\typeout{NMR=\meaning\NMR}
+\typeout{DATA=\meaning\data}
+\typeout{PEAK=\meaning\peak}
+\typeout{J=\meaning\J}
+\typeout{TECHNIQUE=\ifdefined\technique defined\else undefined\fi}
+\end{document}

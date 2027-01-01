@@ -1,5 +1,5 @@
 % compounds-acronyms.def — Internal backend-agnostic acronym bridge
-\ProvidesExplFile{compounds-acronyms.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-acronyms.def}{2026-12-31}{0.3.0}
   {Internal backend-agnostic acronym bridge for compounds}
 
 \__compounds_load_module_file:n { registry }

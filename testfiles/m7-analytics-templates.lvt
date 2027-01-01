@@ -1,0 +1,279 @@
+\input{regression-test.tex}
+\documentclass[twocolumn]{article}
+\usepackage[analytics]{compounds}
+\input{analytics-trace.tex}
+
+\DeclareCompoundCharacterizationTemplate{mine}{
+  inherit = rsc,
+  heading-format = {\emph{{number}}.~},
+  nmr-header = {{label} [{conditions}] $\delta$},
+  peak-order = {assign, int, J},
+  peak-sep = {; },
+  value-sep = {/},
+  j-format = {{symbol}:{values}~{unit}},
+  int-format = {{n}{element}},
+  technique-end = {;},
+}
+\DeclareCompoundCharacterizationTemplate{mine2}{
+  inherit = wiley,
+  conditions = {solvent, ppm},
+  conditions-sep = {/},
+  header-sep = {~},
+  assign-sep = {: },
+  decoupled = {13C, 31P},
+  hrms-style = acs,
+  ea-style = default,
+  rotation-style = acs,
+}
+\DeclareCompoundCharacterizationTemplate{celsius}{
+  temperature-unit = C,
+  conditions = {temperature},
+}
+\DeclareCompoundCharacterizationTemplate{rscblock}{
+  inherit = rsc,
+  layout = block,
+  last-peak-sep = {, {and} },
+}
+\DeclareCompoundCharacterizationTemplate{plain}{
+  layout = block,
+  label-width = 3em,
+  label-format = \bfseries,
+}
+
+\NewDocumentCommand\Spectrum{}{%
+  \technique[nucleus=1H, freq=400, solvent=CDCl3]{nmr}{
+    \peak[m=d, J=8.2, int=2, assign=Ar-H]{7.42}
+    \peak[m=m, int=4]{7.31--7.20}
+  }%
+  \technique[nucleus=13C, freq=101, solvent=CDCl3]{nmr}{
+    \peak[m=d, J={\J[1;C,F]{248.1}}]{162.3}
+    \peak{128.4}
+  }%
+}
+
+\begin{document}
+\START
+\cnr{a}, \cnr{b}.
+
+\TYPE{=== thesis ===}
+\begin{characterization}{a}
+\Spectrum
+\end{characterization}
+
+\TYPE{=== acs ===}
+\begin{characterization}[template=acs]{a}
+\Spectrum
+\end{characterization}
+
+\TYPE{=== wiley ===}
+\begin{characterization}[template=wiley]{a}
+\Spectrum
+\end{characterization}
+
+\TYPE{=== rsc ===}
+\cmpdsetup{analytics/template=rsc}
+\begin{characterization}{a}
+\Spectrum
+\end{characterization}
+\cmpdsetup{analytics/template=thesis}
+
+\TYPE{=== own template with inherit ===}
+\begin{characterization}[template=mine]{b}
+\Spectrum
+\end{characterization}
+
+\TYPE{=== own template without inherit, wide labels ===}
+\begin{characterization}[template=plain]{b}
+\technique[nucleus=1H]{nmr}{\peak[m=s, int=1]{1.00}}
+\technique{mp}{100}
+\end{characterization}
+
+\TYPE{=== missing values without leftover separators ===}
+\begin{characterization}[template=rsc]{b}
+\technique[nucleus=1H]{nmr}{\peak{7.42}\peak[J=2.0]{7.10}\peak[assign=OH]{5.00}}
+\end{characterization}
+\begin{characterization}[template=acs]{b}
+\technique[nucleus=1H, solvent=CDCl3]{nmr}{\peak[int=1]{7.42}}
+\end{characterization}
+
+\TYPE{=== heading none in a run-in template ===}
+\begin{characterization}[template=acs, heading=none]{b}
+\technique{mp}{100}
+\end{characterization}
+
+\TYPE{=== HRMS, EA and rotation in every template, with parts missing ===}
+\NewDocumentCommand\Others{}{%
+  \technique{hrms}{method=ESI, ion={[M+H]+}, formula=C17H13O4, calcd=289.0597, found=289.0601}%
+  \technique{hrms}{ion={[M+H]+}, calcd=289.0597, found=289.0601}%
+  \technique{hrms}{method=EI, ion=M+, found=280.0730}%
+  \technique{hrms}{formula=C17H13O4, calcd=289.0597, found=289.0601}%
+  \technique{ea}{formula=C17H12O4, calcd={C=72.85, H=4.32}, found={C=72.61, H=4.40}}%
+  \technique{ea}{calcd={C=72.85}, found={C=72.61}}%
+  \technique[temperature=20, wavelength=D, conc=1.00, solvent=MeOH]{rotation}{12.3}%
+  \technique[conc=0.5]{rotation}{-4.2}%
+  \technique[solvent=CHCl3]{rotation}{-4.2}%
+  \technique{rotation}{-4.2}%
+}
+\begin{characterization}[heading=none]{}
+\Others
+\end{characterization}
+\begin{characterization}[template=acs, heading=none]{}
+\Others
+\end{characterization}
+\begin{characterization}[template=wiley, heading=none]{}
+\Others
+\end{characterization}
+\begin{characterization}[template=acs, heading=none, lang=de]{}
+\technique{hrms}{ion={[M+H]+}, formula=C17H13O4, calcd=289.0597, found=289.0601}
+\technique{ea}{formula=C17H12O4, calcd={C=72.85}, found={C=72.61}}
+\end{characterization}
+\begin{characterization}[template=wiley, heading=none, lang=fr]{}
+\technique{ea}{calcd={C=72.85}, found={C=72.61}}
+\end{characterization}
+
+\TYPE{=== conditions: none, only ppm, temperature; assignment only ===}
+\begin{characterization}[template=wiley, heading=none]{}
+\technique[nucleus=1H]{nmr}{\peak[assign=OH]{5.00}\peak[m=s, int=1, assign=OH]{4.90}}
+\technique[nucleus=1H, temperature=298]{nmr}{\peak[m=s, int=1]{2.10}}
+\end{characterization}
+\begin{characterization}[template=acs, heading=none]{}
+\technique[nucleus=1H, freq=400, solvent=CDCl3, temperature=298]{nmr}{\peak[m=s, int=1]{2.10}}
+\end{characterization}
+
+\TYPE{=== decoupling: template list and option ===}
+\begin{characterization}[template=acs, heading=none]{}
+\technique[nucleus=13C, freq=101, decoupled=false]{nmr}{\peak{128.4}}
+\technique[nucleus=19F, freq=376]{nmr}{\peak{-110.2}}
+\technique[nucleus=19F, freq=376, decoupled]{nmr}{\peak{-110.2}}
+\end{characterization}
+\begin{characterization}[heading=none]{}
+\technique[nucleus=13C, freq=101, decoupled=true]{nmr}{\peak{128.4}}
+\end{characterization}
+\begin{characterization}[heading=none, lang=de]{}
+\technique[nucleus=13C, decoupled]{nmr}{\peak{128.4}}
+\end{characterization}
+
+\TYPE{=== own template that inherits wiley and sets the new keys ===}
+\begin{characterization}[template=mine2, heading=none]{}
+\technique[nucleus=1H, freq=400, solvent=CDCl3]{nmr}{\peak[m=s, int=1, assign=OH]{2.10}}
+\technique[nucleus=31P, freq=162]{nmr}{\peak{20.1}}
+\technique[nucleus=31P, freq=162, solvent=CDCl3]{nmr}{\peak{20.1}}
+\technique{hrms}{ion={[M+H]+}, calcd=289.0597, found=289.0601}
+\technique{ea}{calcd={C=72.85}, found={C=72.61}}
+\technique[conc=1.00, solvent=MeOH]{rotation}{12.3}
+\end{characterization}
+
+\TYPE{=== rsc: HRMS, EA and rotation ===}
+\begin{characterization}[template=rsc, heading=none]{}
+\Others
+\technique{ea}{found={C=72.61}}
+\technique{ea}{calcd={C=72.85}}
+\end{characterization}
+
+\TYPE{=== Wiley guideline examples ===}
+\begin{characterization}[template=wiley, heading=none]{}
+\technique[nucleus=1H, freq=200, solvent={[D\textsubscript{8}]THF}, temperature=298, reference=TMS]{nmr}{
+  \peak[m=m, int=6, assign=Ar-H]{7.64--7.48}
+  \peak[m=q, J=8, int=2, assign=CH2]{1.33}}
+\technique[nucleus=13C, freq=75, solvent=CDCl3, temperature=298.15, reference=TMS]{nmr}{\peak[assign=CCH]{72.5}}
+\technique[method=KBr]{ir}{1780 (vs), 1790 (s) (C=O)}
+\technique{ir}{1715}
+\technique[method={EI, 70 eV}]{ms}{173 (32), 171 (100) [M+H]+}
+\technique[method=ESI]{ms}{171 ([M+H]+), 193}
+\technique[solvent=n-hexane]{uvvis}{320 (5000), 270 (12000)}
+\technique{uvvis}{320, 270}
+\technique{mp}{90.2--91.2}
+\end{characterization}
+
+\TYPE{=== RSC guide examples ===}
+\begin{characterization}[template=rsc, heading=none]{}
+\technique[nucleus=1H, freq=100, solvent=CDCl3, reference=Me\textsubscript{4}Si]{nmr}{
+  \peak[int=3, m=s, assign=Me]{2.3}
+  \peak[int=3, m=s, assign=COMe]{2.5}
+  \peak[int=3, m=s, assign=NMe]{3.16}
+  \peak[int=5, m=m, assign=Ph]{7.3--7.6}}
+\technique[nucleus=1H]{nmr}{\peak[int=3, m=s]{2.3}\peak[int=3, m=s]{2.5}}
+\technique[nucleus=1H]{nmr}{\peak[int=3, m=s]{2.3}}
+\technique[from=EtOH]{mp}{75}
+\technique{mp}{75}
+\technique[temperature=22, wavelength=D, conc=0.95, solvent=EtOH]{rotation}{-22.5}
+\technique{ea}{formula=C13H13NO4, calcd={C=63.2, H=5.3}, found={C=63.1, H=5.4}}
+\technique{ea}{calcd={C=63.2, H=5.3}, found={C=62.95, H=5.4}}
+\technique[solvent=EtOH]{uvvis}{228 (40900), 262 (19200), 302 (11500)}
+\technique{uvvis}{228, 262}
+\technique[method=KBr]{ir}{3460, 3330 (NH), 2200 (conj. CN)}
+\technique[method=KBr]{ir}{3460 and 3330 (NH), 2200 (conj. CN)}
+\technique{ir}{1715}
+\technique[method=EI]{ms}{183 (M+, 41), 168 (38)}
+\technique{ms}{183 (M+), 168 (38)}
+\technique{ms}{183, 168}
+\end{characterization}
+\begin{characterization}[template=rsc, heading=none, lang=de]{}
+\technique[nucleus=1H]{nmr}{\peak[int=3, m=s]{2.3}\peak[int=3, m=s]{2.5}}
+\technique{uvvis}{228 (40900), 262}
+\end{characterization}
+\begin{characterization}[template=rscblock, heading=none]{}
+\technique[nucleus=1H, freq=100]{nmr}{\peak[int=3, m=s]{2.3}\peak[int=3, m=s]{2.5}\peak[int=3, m=s]{3.16}}
+\technique{ea}{formula=C13H13NO4, calcd={C=63.2, H=5.3}, found={C=63.1, H=5.4}}
+\technique[method=KBr]{ir}{3460}
+\technique[from=EtOH, dec]{mp}{75}
+\end{characterization}
+
+\TYPE{=== thesis: trailing text, commas in parentheses, reference, from ===}
+\begin{characterization}[heading=none]{}
+\technique[method=KBr]{ir}{1790 (s) (C=O), 1500 ({w, br})}
+\technique[method=EI]{ms}{183 (M+, 41), 168 (38) [M-Me]+, 100 (unclosed}
+\technique[nucleus=1H, freq=400, solvent=CDCl3, temperature=298, reference=TMS]{nmr}{\peak[m=s]{2.10}}
+\technique[from=EtOH, pressure=10 mbar]{mp}{75}
+\end{characterization}
+
+\TYPE{=== remarks: formulas, nested parentheses, remarks that are not numbers ===}
+\NewDocumentCommand\Remarks{}{%
+  \technique[method=EI]{ms}{44 (CO2), 91 (C7H7, 100), 57 (C(CH3)3)}%
+  \technique{ms}{44 (CO2), 91 (C7H7)}%
+  \technique{ir}{1738 (C=O (ester)), 1602, 1500 ({w, br})}%
+  \technique{uvvis}{310 (sh), 262 (19200)}%
+  \technique{uvvis}{310 (sh)}%
+}
+\begin{characterization}[heading=none]{}
+\Remarks
+\end{characterization}
+\begin{characterization}[template=wiley, heading=none]{}
+\Remarks
+\end{characterization}
+\begin{characterization}[template=rsc, heading=none]{}
+\Remarks
+\end{characterization}
+
+\TYPE{=== temperature in degree Celsius ===}
+\begin{characterization}[template=celsius, heading=none]{}
+\technique[nucleus=1H, temperature=298]{nmr}{\peak{1.0}}
+\technique[nucleus=1H, temperature=298.2]{nmr}{\peak{1.0}}
+\technique[nucleus=1H, temperature=298.15]{nmr}{\peak{1.0}}
+\technique[nucleus=1H, temperature=273.15]{nmr}{\peak{1.0}}
+\technique[nucleus=1H, temperature=273.1]{nmr}{\peak{1.0}}
+\technique[nucleus=1H, temperature=273]{nmr}{\peak{1.0}}
+\technique[nucleus=1H, temperature=200]{nmr}{\peak{1.0}}
+\technique[nucleus=1H, temperature={298,2}]{nmr}{\peak{1.0}}
+\technique[nucleus=1H, temperature=298(1)]{nmr}{\peak{1.0}}
+\technique[nucleus=1H, temperature=298.]{nmr}{\peak{1.0}}
+\end{characterization}
+
+\TYPE{=== two-column page break: 60 blocks ===}
+\ExplSyntaxOn
+\group_begin:
+\cs_set_protected:Npn \__compounds_ana_trace:nnn #1#2#3 { }
+\cs_set_protected:Npn \__compounds_ana_trace_heading:n #1 { }
+\int_step_inline:nn { 60 }
+  {
+    \begin{characterization}{a}
+      \Spectrum
+      \technique[method=ATR]{ir}{3050, 2920, 1715 (s), 1602, 1580, 1450, 1210, 1050, 830, 750}
+    \end{characterization}
+  }
+\group_end:
+\clearpage
+\typeout{PAGES=\int_eval:n { \value{page} - 1 }}
+\ExplSyntaxOff
+\TYPE{=== end ===}
+\end{document}

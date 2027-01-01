@@ -1,5 +1,5 @@
 % compounds-loader-toml.def — LuaLaTeX-only TOML loader & pruned .bib freeze export
-\ProvidesExplFile{compounds-loader-toml.def}{2026-12-31}{0.2.0}
+\ProvidesExplFile{compounds-loader-toml.def}{2026-12-31}{0.3.0}
   {LuaLaTeX-only TOML loader and frozen .bib exporter for compounds}
 
 \__compounds_load_module_file:n { registry }
