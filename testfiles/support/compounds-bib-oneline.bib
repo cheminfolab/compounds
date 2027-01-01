@@ -1,0 +1,35 @@
+% Entries with several fields on one line (regression test for the slow path)
+@compound{one, name = {benzene}, formula = {C6H6}}
+
+@compound{two, formula = {C7H8}, name = {toluene}, mw = 92.14}
+
+@compound{three,
+  name = {a {nested} name}, name-cap = {A {nested} name}, mw = 78.11, mp-dec = true,
+  cas = {71-43-2}
+}
+
+@compound{four,
+  mw = 18.02, exact-mass = 18.01, name = {water},
+  formula = {H2O}, }
+
+@compound{five,
+  name = {a name
+    over two lines}, formula = {C2H6O},
+  cas = {64-17-5}}
+
+@compound{six, name = {last}, % trailing comment
+}
+
+@compound{seven,
+  name = {seven}, formula = {C{7}}}
+
+@compound{eight, name = {a {nested} name, 95 percent}, formula = {C8}}
+
+@compound{nine,
+  name = {buffer, pH = 7}, formula = {X}, appearance = {a  b}
+}
+
+@compound{ten,
+  name-cap = \textit{tert}-Butyl chloride,
+  name = \textit{tert}-butyl chloride, formula = {C4H9Cl}
+}

@@ -1,10 +1,6 @@
-\documentclass[a4paper,10pt]{article}
-\usepackage[T1]{fontenc}
-\usepackage[margin=2.5cm]{geometry}
-\usepackage{array}
-\usepackage{booktabs}
+\documentclass[a4paper]{l3doc}
 \usepackage{listings}
-\usepackage[hidelinks]{hyperref}
+\hypersetup{hidelinks}
 \emergencystretch=3em
 
 \lstset{
@@ -14,342 +10,612 @@
   columns=fullflexible,
 }
 
+% Table columns as fractions of the line width (ragged right)
+\newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1\linewidth}}
+% Package options, keys and field names
+\NewDocumentCommand\opt{m}{\texttt{#1}}
+
 \title{%
-  The \texttt{compounds} Package\\
-  \large Composable Chemical Compound Numbering, Metadata, Quantities, Overviews, and Characterization Data
+  The \pkg{compounds} Package\\
+  \large Composable Chemical Compound Numbering, Metadata, Quantities, Overviews and Characterization Data
 }
 \author{compounds package authors}
 \date{2026-12-31 \quad v0.3.0}
 
 \begin{document}
+% l3doc makes " a short verb character; JSON and TOML text below needs it as a plain quote
+\DeleteShortVerb\"
 \maketitle
 \tableofcontents
 
 \section{Overview}
 
-\texttt{compounds} is a modular \LaTeX3 (\texttt{expl3}) package for chemical compound numbering, cross-referencing, multilingual metadata, inline reagent quantities, hierarchical compound overviews, and characterization data.
-It supports \texttt{pdfLaTeX}, \texttt{XeLaTeX}, and \texttt{LuaLaTeX} on \LaTeX2e{} \texttt{2023-11-01} or newer (TeX Live 2024+).
+\pkg{compounds} numbers chemical compounds, links every mention to the first one, prints their names and reagent quantities from a database, lists them in an overview and typesets their characterization data.
+It is written in \LaTeX3 (\pkg{expl3}) and works with pdf\LaTeX, Xe\LaTeX{} and Lua\LaTeX{} on \LaTeX{} 2023-11-01 or newer (\TeX~Live 2024 or newer).
 
-Core numbering (\texttt{compounds.sty}) is always loaded and has zero external package dependencies.
-Optional capabilities are opt-in modules with no \texttt{all} shortcut:
+The numbering core is always loaded and needs no other package.
+Everything else is in modules that you load by name; there is no option that loads all of them.
 
 \begin{center}
-\begin{tabular}{@{}lll@{}}
+\small
+\begin{tabular}{@{}P{0.25}P{0.47}P{0.19}@{}}
 \toprule
-Module & Purpose & Extra Dependencies \\
+Module & Purpose & Needs \\
 \midrule
-\texttt{export-json} & Export \texttt{<jobname>.compounds.json} manifest & None \\
-\texttt{loader-bib} & Cross-engine non-regex \texttt{expl3} \texttt{.bib} loader & None \\
-\texttt{loader-toml} & \texttt{LuaLaTeX}-only TOML loader \& pruned \texttt{.bib} freeze & \texttt{LuaLaTeX} \\
-\texttt{names} & Localized inline \verb|\cmpd|, \verb|\Cmpd|, \verb|\cname|, \verb|\Cname| & None \\
-\texttt{iupac} & Name formatting, \verb|\iupac|, \verb|\Iupac| & None \\
-\texttt{quantities} & Inline reagent quantities via \texttt{siunitx} v3 & \texttt{siunitx} v3 \\
-\texttt{overview-list} & Hierarchical tree aggregator \& list/KOMA overview & None \\
-\texttt{overview-tabularray} & \texttt{longtblr} overview with multi-column fallback & \texttt{tabularray} 2024A+ \\
-\texttt{acronyms-acro} & Lazy database acronym bridge to \texttt{acro} v3 & \texttt{acro} v3 \\
-\texttt{analytics} & Characterization data (Section~\ref{sec:analytics}) & \texttt{siunitx} v3 \\
-\texttt{analytics-json} & Characterization data from JSON files & \texttt{LuaLaTeX} (JSON) \\
+\opt{loader-bib} & Read compound data from \file{.bib} files (Section~\ref{sec:databases}) & -- \\
+\opt{loader-toml} & Read compound data from TOML files (Section~\ref{sec:toml}) & Lua\LaTeX \\
+\opt{names} & Print names: \cs{cmpd}, \cs{Cmpd}, \cs{cname}, \cs{Cname} (Section~\ref{sec:names}) & -- \\
+\opt{iupac} & Format systematic names: \cs{iupac}, \cs{Iupac} (Section~\ref{sec:iupac}) & -- \\
+\opt{quantities} & Reagent quantities after a compound (Section~\ref{sec:quantities}) & \pkg{siunitx} v3 \\
+\opt{overview-list} & List of compounds (Section~\ref{sec:overview}) & -- \\
+\opt{overview-tabularray} & List of compounds as a table & \pkg{tabularray} 2024A \\
+\opt{acronyms-acro} & Database acronyms in \pkg{acro} (Section~\ref{sec:acronyms}) & \pkg{acro} v3 \\
+\opt{analytics} & Characterization data (Section~\ref{sec:analytics}) & \pkg{siunitx} v3 \\
+\opt{analytics-json} & Characterization data from JSON files (Section~\ref{sec:analytics-json}) & Lua\LaTeX \\
+\opt{export-json} & Write a list of all compounds as JSON (Section~\ref{sec:export-json}) & -- \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-Modules can be loaded either via package options or idempotently in the preamble using
-\texttt{\textbackslash usecompoundsmodule\{<clist>\}}:
+\begin{function}{\usecompoundsmodule}
+  \begin{syntax}
+    \cs{usepackage}\oarg{modules}\marg{compounds}
+    \cs{usecompoundsmodule}\marg{modules}
+  \end{syntax}
+  Load modules as package options or, in the preamble, with \cs{usecompoundsmodule}.
+  Loading a module twice has no effect, so a class and a document may both load it without an option clash.
+\end{function}
+
 \begin{lstlisting}[language={[LaTeX]TeX}]
 \usepackage[loader-bib,names,quantities,overview-tabularray]{compounds}
-% or equivalently:
+% or
 \usepackage{compounds}
 \usecompoundsmodule{loader-bib,names,quantities,overview-tabularray}
 \end{lstlisting}
 
-\section{Core Numbering, Slots, and Hybrid Grammar}
+\begin{function}{\cmpdsetup}
+  \begin{syntax}
+    \cs{cmpdsetup}\{\meta{key}=\meta{value}, \ldots\}
+  \end{syntax}
+  Makes all settings.
+  Each module adds its own keys, which exist only when the module is loaded.
+  Keys marked ``preamble only'' give an error in the document body.
+\end{function}
 
-\subsection{Public Commands}
-\begin{itemize}
-  \item \verb|\cnr*[<opts>]{<ref-list>}|: Typesets bare compound labels (with range compression for consecutive ascending non-static sub-labels of length $\ge$ \texttt{core/min-range-length}, default 3).
-The starred form \verb|\cnr*| is shorthand for \verb|[ref-only, link=none]|.
-  \item \verb|\cnrinit[<opts>]{<ref-list>}|: Pre-allocates compound numbers in either the preamble or document body without typesetting output or claiming PDF anchors.
-  \item \verb|\cnrreset[<opts>][<start-int>]| (body-only): Starts a new numbering epoch, such as \texttt{\textbackslash cnrreset[prefix=S]} for Supporting Information \textbf{S1}, \textbf{S2}.
-Issues \verb|\clearpage| by default (\texttt{clearpage=true|false}) so floats do not cross epoch boundaries.
-Pass \verb|\cnrreset[][5]| to set \texttt{<start-int>} without options.
-  \item \verb|\cnrplain{<single-ref>}|: Expandable plain-text accessor reading from the in-memory PDF-string cache.
-  \item \verb|\cmpdsetup{<key=val>}|: Unified \texttt{l3keys} configuration command across core and loaded modules.
-\end{itemize}
+\section{Numbering}
+\label{sec:core}
 
-\subsection{Positional Slot Engine \& Declarations}
-Every compound label is composed from six positional slots: \texttt{pre-prefix}, \texttt{main}, \texttt{sub}, \texttt{post-sup}, \texttt{post-sub}, and \texttt{post-suffix}.
-Built-in default roles are \texttt{counterion} (\texttt{post-sup}, priority 10), \texttt{ligand} (\texttt{post-sup}, priority 20), \texttt{substituent} (\texttt{post-sub}, priority 10), and \texttt{annotation} (\texttt{pre-prefix}, priority 50, separator \texttt{-}).
+\subsection{Commands}
+
+\begin{function}{\cnr, \cnr*}
+  \begin{syntax}
+    \cs{cnr}\oarg{options}\marg{ref-list}
+    \cs{cnr*}\oarg{options}\marg{ref-list}
+  \end{syntax}
+  Prints the numbers of one or more compounds, separated by commas.
+  A compound gets its number when it is first printed; later mentions link to that first mention.
+  Three or more consecutive sub-labels of the same compound are joined into a range, such as \textbf{22a--c}; two are written \textbf{22a,b}.
+  The starred form prints the numbers without recording a mention and without a link, the same as |\cnr[ref-only, link=none]|.
+\end{function}
+
+\begin{function}{\cnrinit}
+  \begin{syntax}
+    \cs{cnrinit}\oarg{options}\marg{ref-list}
+  \end{syntax}
+  Assigns numbers without printing anything and without creating a link target.
+  In the preamble, it numbers compounds before all others, in the order given.
+  In the body, it numbers them at that point of the document.
+  It accepts only role keys and \opt{annotation} as options.
+\end{function}
+
+\begin{function}{\cnrreset}
+  \begin{syntax}
+    \cs{cnrreset}\oarg{options}\oarg{start}
+  \end{syntax}
+  Starts a new numbering sequence at \meta{start} (default 1); document body only.
+  \opt{prefix=}\meta{text} puts text before every main number, such as |\cnrreset[prefix=S]| for \textbf{S1}, \textbf{S2} in Supporting Information.
+  \opt{clearpage} (default \opt{true}) issues \tn{clearpage} first, so floats of the old sequence cannot appear after the new one starts.
+  Write |\cnrreset[][5]| to give only a start value.
+\end{function}
+
+\begin{function}[EXP]{\cnrplain}
+  \begin{syntax}
+    \cs{cnrplain}\marg{ref}
+  \end{syntax}
+  Expands to the number as plain text, for use in PDF bookmarks and other places that need text.
+  It gives |??| until the number is known.
+\end{function}
+
+Numbers are written to the \file{.aux} file when a page is shipped out, so they follow the printed order: a compound in a float gets its number where the float appears.
+Measuring passes of \pkg{tabularray}, \pkg{amsmath}, \pkg{tabularx} and \pkg{caption} do not count as mentions.
+Numbers appear after the second run; \texttt{latexmk} runs \LaTeX{} until they are stable, usually two or three times.
+In the first run, numbers print as |??|.
+
+\subsection{References}
+
+Each item of \meta{ref-list} is an alias or has the form
+\begin{quote}
+  \meta{main}\oarg{.\meta{sub}}\oarg{+\oarg{\meta{role}:}\meta{key}\ldots}\oarg{@\meta{annotation}\ldots}
+\end{quote}
+where the brackets mark optional parts.
+\meta{main} and \meta{sub} are names you choose; they become numbers and letters, such as |cat.b| $\to$ \textbf{3b}.
+|+|\meta{key} adds a component declared for a role, and |@|\meta{annotation} adds an annotation; both become part of the label.
+Names may contain ASCII letters, digits, |_| and |-|.
 
 \begin{lstlisting}[language={[LaTeX]TeX}]
-\DeclareCompoundSlotRole{ox}{slot=post-sup, priority=5, unique=true}
-\DeclareCompoundComponent{BArF4}{
-  role = counterion,
-  display = {BAr\textsuperscript{F}\textsubscript{4}},
-  pdfstring = {BArF4},
-}
-\DeclareCompoundAnnotation{rac}{display=\textit{rac}, pdfstring=rac}
-\DeclareCompoundAlias{catrac}{cat.b+counterion:BArF4@rac}
+\cnr{cat.b}                       % 3b
+\cnr{cat.b+BArF4}                 % 3b with superscript BArF4
+\cnr{cat.b+counterion:BArF4@rac}  % rac-3b with superscript BArF4
+\cnr[counterion=BArF4]{cat.a, cat.b, cat.c}
 \end{lstlisting}
 
-\subsection{Hybrid Path/KV Reference Syntax}
-Each item in \verb|<ref-list>| follows \verb|<main>[.<sub>][+[role:]key...][@ann...]|, or a preamble alias.
-List-wide modifiers may also be passed in \verb|[<opts>]|, such as
-\texttt{\textbackslash cnr[counterion=BArF4]\{cat.a, cat.b, cat.c\}}.
-Unqualified \verb|+key| auto-resolves if unique across roles and raises an ambiguity error otherwise.
-
-\textbf{Headings and Moving Arguments:} \verb|\cnr|, \verb|\cmpd|, \verb|\Cmpd|, \verb|\cname|, and \verb|\Cname| are protected against \verb|\MakeUppercase| headers, TOC/LOF/LOT replays, and \texttt{hyperref} PDF bookmarks.
-When a heading reference contains \verb|+|, \verb|@|, or \verb|[<opts>]|, define a preamble alias via \verb|\DeclareCompoundAlias| and use the alias inside the heading for clean bookmark expansion.
-
-\subsection{Deferred \texttt{.aux} Shipout Model}
-All body occurrences emit deferred \verb|\protected@write\@auxout| records, so trial measuring passes in \texttt{tabularray}, \texttt{amsmath}, \texttt{tabularx}, and \texttt{caption} never double-count compounds or claim duplicate PDF targets.
-Floating figures and tables receive numbers in printed page order.
-Compile with \texttt{latexmk} (2--3 passes) until convergence.
-
-\section{Chemical Databases (\texttt{loader-bib} and \texttt{loader-toml})}
-
-Visual slot keys (\texttt{slot}, \texttt{priority}, \texttt{separator}, \texttt{display}, \texttt{label}, \texttt{position}) are forbidden inside chemical databases; keep all visual formatting in the \LaTeX{} preamble.
-Modified variant keys in data files must use explicit \texttt{role:key} syntax (never preamble aliases).
-
-\subsection{\texttt{.bib} Format (\texttt{loader-bib})}
-\begin{lstlisting}
-@compound{benz,
-  name = {benzene},
-  name-de = {Benzol},
-  name-cap = {Benzene},
-  acronym = {PhH},
-  formula = {C6H6},
-  mw = 78.11,
-  cas = {71-43-2},
-  smiles = {c1ccccc1},
-}
-\end{lstlisting}
-Queue files in the preamble with \verb|\LoadCompoundsBib{compounds.bib}|.
-Verbatim identifier fields (\texttt{smiles}, \texttt{inchi}, \texttt{inchikey}, \texttt{cas}, \texttt{ghs}) are never \TeX{}-tokenized, so characters such as \verb|#|, \verb|%| (e.g., \texttt{C\%10CCCCC\%10}), \verb|\|, \verb|@|, and \verb|$| load safely.
-Values may be written without braces for the numeric fields (\texttt{mw}, \texttt{exact-mass}) and the boolean fields (\texttt{mp-dec}, \texttt{bp-dec}, \texttt{iupac-format}).
-Structural \verb|"..."|, \verb|@string|, and \verb|#| concatenation outside braces are rejected with file, line, entry, and field diagnostics.
-
-\subsection{Systematic Names and Physical Data}
-\label{sec:fields}
+A |+|\meta{key} without a role is accepted if only one role has a component of that name; otherwise an error asks you to name the role.
+Options in brackets apply to every item of the list.
 
 \begin{center}
 \small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{8.4cm}@{}}
+\begin{tabular}{@{}P{0.27}P{0.69}@{}}
 \toprule
-Field & Kind & Meaning \\
+Option & Meaning \\
 \midrule
-\texttt{iupac}, \texttt{iupac-<lang>} & typeset & Systematic name. An entry may define \texttt{iupac} without \texttt{name}. \\
-\texttt{appearance}, \texttt{appearance-<lang>} & typeset & Physical appearance, such as \texttt{pale pink solid}. \\
-\texttt{exact-mass} & numeric & Monoisotopic mass of the neutral compound. It is stored as written and never used in calculations. \\
-\texttt{mp}, \texttt{bp} & raw text & Melting and boiling point in \textdegree C. Ranges and inequalities such as \texttt{56-{}-58} or \texttt{> 300} are allowed. \\
-\texttt{mp-pressure}, \texttt{bp-pressure} & raw text & Pressure, such as \texttt{15 mbar}. Leave it out for standard pressure. \\
-\texttt{mp-dec}, \texttt{bp-dec} & boolean & \texttt{true} if the compound decomposes. \\
-\texttt{iupac-format} & boolean & \texttt{false} switches off the \texttt{iupac} module for this entry (Section~\ref{sec:iupac}). \\
+\opt{ref-only} & Do not record a mention: the compound is neither numbered nor linked from here. \\
+\opt{link} & \opt{exact}, \opt{sub}, \opt{main} or \opt{none}; overrides \opt{core/link} for this call. \\
+\meta{role}\opt{=}\meta{keys} & Add components of a role, such as \opt{counterion=BArF4}; every declared role is an option. \\
+\opt{annotation=}\meta{keys} & Add annotations, such as \opt{annotation=rac}. \\
+\opt{lang=}\meta{lang} & Language of names and quantities in this call (Sections~\ref{sec:names} and~\ref{sec:quantities}). \\
+\opt{style} & Which name to print; \opt{names} only (Section~\ref{sec:names}). \\
+\opt{mass}, \opt{equiv}, \ldots & Reagent quantities; \opt{quantities} only (Section~\ref{sec:quantities}). \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-Boolean fields accept \texttt{true} and \texttt{false} in any capitalization; any other value is reported as an error and the field is skipped.
-With \texttt{registry/parent-fallback=true}, a variant inherits \texttt{iupac} and \texttt{iupac-<lang>} from its parent compound, but none of the other fields in this table.
-The physical data are stored and exported with the database; no command prints them yet.
+\paragraph{Headings}
+\cs{cnr}, \cs{cmpd}, \cs{Cmpd}, \cs{cname} and \cs{Cname} keep their IDs and options unchanged in headers set with \tn{MakeUppercase}.
+In the table of contents, running headers and PDF bookmarks they do not record a mention and do not link.
+If a heading needs |+|, |@| or options, declare an alias and use it in the heading, so that the bookmark shows the right label.
+
+\subsection{Labels, Roles and Components}
+
+A label is built from six parts: \opt{pre-prefix}, \opt{main}, \opt{sub}, \opt{post-sup} (superscript), \opt{post-sub} (subscript) and \opt{post-suffix}.
+Components and annotations fill the parts other than \opt{main} and \opt{sub}.
+Within one part, items are ordered by priority and then by name.
+
+There are three built-in roles: \opt{ligand} (\opt{post-sup}, priority 10), \opt{counterion} (\opt{post-sup}, priority 20) and \opt{substituent} (\opt{post-sub}, priority 10).
+The built-in annotations \opt{rac}, \opt{meso}, \opt{syn} and \opt{anti} print in italics before the number, followed by a hyphen: \textit{rac}-\textbf{3b}.
+The following commands are preamble only.
+
+\begin{function}{\DeclareCompoundSlotRole}
+  \begin{syntax}
+    \cs{DeclareCompoundSlotRole}\marg{role}\marg{options}
+  \end{syntax}
+  Declares a role.
+  The options are \opt{slot} (\opt{pre-prefix}, \opt{post-sup}, \opt{post-sub} or \opt{post-suffix}; default \opt{post-sup}), \opt{priority} (default 50), \opt{separator} between components of the role (default |,|) and \opt{unique} (\opt{true} allows one component of the role per compound; default \opt{false}).
+  The role name becomes an option of \cs{cnr}, so it must not be the name of an existing option.
+\end{function}
+
+\begin{function}{\DeclareCompoundComponent}
+  \begin{syntax}
+    \cs{DeclareCompoundComponent}\marg{key}\marg{options}
+  \end{syntax}
+  Declares a component.
+  The options are \opt{role} (required), \opt{display} (the text to print, required), \opt{pdfstring} (text for bookmarks; default: the key) and \opt{priority} (default: that of the role).
+\end{function}
+
+\begin{function}{\DeclareCompoundAnnotation}
+  \begin{syntax}
+    \cs{DeclareCompoundAnnotation}\marg{key}\marg{options}
+  \end{syntax}
+  Declares an annotation.
+  The options are \opt{display} (required), \opt{pdfstring} (default: the key), \opt{slot} (\opt{pre-prefix} or \opt{post-suffix}; default: \opt{format/annotation-slot}), \opt{separator} between annotation and number (default |-|) and \opt{priority} (default 50).
+\end{function}
+
+\begin{function}{\DeclareCompoundAlias}
+  \begin{syntax}
+    \cs{DeclareCompoundAlias}\marg{alias}\marg{ref}
+  \end{syntax}
+  Gives a reference a short name.
+  An alias must not be the name of a compound and must not refer to another alias.
+\end{function}
+
+\begin{lstlisting}[language={[LaTeX]TeX}]
+\DeclareCompoundSlotRole{ox}{slot=post-sup, priority=5, unique=true}
+\DeclareCompoundComponent{BArF4}{
+  role      = counterion,
+  display   = {BAr\textsuperscript{F}\textsubscript{4}},
+  pdfstring = {BArF4},
+}
+\DeclareCompoundAnnotation{Sp}{display=\textit{S}\textsubscript{p}, slot=post-suffix}
+\DeclareCompoundAlias{catrac}{cat.b+counterion:BArF4@rac}
+\end{lstlisting}
+
+\subsection{Settings}
+
+\begin{center}
+\small
+\begin{tabular}{@{}P{0.31}P{0.65}@{}}
+\toprule
+Key for \cs{cmpdsetup} & Meaning \\
+\midrule
+\opt{core/undeclared} & What happens when a compound is printed that was neither given to \cs{cnrinit} nor found in a database: \opt{auto} (default) numbers it silently, \opt{warn} numbers it with a warning, \opt{strict} gives an error. Global. \\
+\opt{core/min-range-length} & Shortest run of sub-labels that is printed as a range; default 3, smallest value 2. \\
+\opt{core/link} & Where a mention links if its exact variant has no link target: \opt{exact} (default) tries the variant, then the sub-compound, then the main compound; \opt{sub} starts at the sub-compound; \opt{main} links to the main compound; \opt{none} adds no links. \\
+\opt{format/main-prefix} & Text before every main number until the first \cs{cnrreset}; default empty. Global. \\
+\opt{format/main-format} & \opt{arabic} (default), \opt{roman}, \opt{Roman}, \opt{alph} or \opt{Alph}. \\
+\opt{format/sub-format} & \opt{alph} (default), \opt{Alph}, \opt{arabic} or \opt{roman}. \\
+\opt{format/label-font} & Font of the label; default \tn{bfseries}. \\
+\opt{format/annotation-slot} & Default part for annotations: \opt{pre-prefix} (default) or \opt{post-suffix}. Global. \\
+\opt{format/list-sep} & Between items of a list; default |,~|. \\
+\opt{format/sub-list-sep} & Between sub-labels that are not a range, as in \textbf{22a,b}; default |,|. \\
+\opt{format/range-sep} & Inside a range; default |--|. \\
+\opt{format/placeholder} & Printed while a number is unknown; default |??|. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Keys not marked ``global'' can also be set inside a group, where they apply until the group ends.
+
+\section{Compound Databases}
+\label{sec:databases}
+
+A database holds the names and data of compounds, so that a document prints them without retyping.
+Only compounds that the document uses are numbered; a database may contain many more.
+The layout of labels is never taken from a database: the fields \opt{slot}, \opt{priority}, \opt{separator}, \opt{display}, \opt{label} and \opt{position} are errors there.
+Keys of variants must name the role explicitly (|cat.b+counterion:BArF4@rac|) and must not use aliases, so the same database works with any preamble.
+
+\subsection{\texttt{.bib} Files (\texttt{loader-bib})}
+
+\begin{function}{\LoadCompoundsBib}
+  \begin{syntax}
+    \cs{LoadCompoundsBib}\marg{file}
+  \end{syntax}
+  Reads a \file{.bib} file at the start of the document; preamble only.
+  It works on all engines and may be called several times.
+\end{function}
+
+\begin{lstlisting}
+@compound{benz,
+  name     = {benzene},
+  name-de  = {Benzol},
+  name-cap = {Benzene},
+  acronym  = {PhH},
+  formula  = {C6H6},
+  mw       = 78.11,
+  cas      = {71-43-2},
+  smiles   = {c1ccccc1},
+}
+@compound{tol, name = {toluene}, formula = {C7H8}, mw = 92.14}
+\end{lstlisting}
+Entry types and field names are case-insensitive; keys are case-sensitive, and a key used twice is an error.
+Values are written in braces; numbers and |true|/|false| may be written without, and such a value ends at the next comma or closing brace.
+A line may hold several fields, and a whole entry may stand on one line.
+A braced value may span several lines and contain balanced braces.
+Entries of other types, such as |@article|, are skipped, and |%| starts a comment outside entries.
+Inside |@compound|, quoted values, |@string|, |#| outside braces and other text after a value are errors.
+Errors name the file, line, entry and field; an entry whose closing brace follows the error on the same line ends there, so the next entry is read normally.
+
+\subsection{Fields}
+\label{sec:fields}
+
+\begin{center}
+\small
+\begin{tabular}{@{}P{0.32}P{0.11}P{0.50}@{}}
+\toprule
+Field & Kind & Meaning \\
+\midrule
+\opt{name}, \opt{name-}\meta{lang} & text & Name of the compound. \\
+\opt{name-cap}, \opt{name-cap-}\meta{lang} & text & Name at the start of a sentence, for \cs{Cmpd} and \cs{Cname}, such as |\textit{tert}-Butyl chloride|. \\
+\opt{iupac}, \opt{iupac-}\meta{lang} & text & Systematic name. An entry may have \opt{iupac} without \opt{name}. \\
+\opt{acronym}, \opt{acronym-}\meta{lang} & text & Short form, such as |DMF|. \\
+\opt{formula} & text & Formula, printed with \opt{names/formula-cmd}. \\
+\opt{pdfstring}, \opt{pdfstring-}\meta{lang} & text & Plain text for PDF bookmarks. \\
+\opt{appearance}, \opt{appearance-}\meta{lang} & text & Physical appearance, such as |pale pink solid|. \\
+\opt{mw} & number & Molecular weight in g\,mol$^{-1}$. \\
+\opt{exact-mass} & number & Monoisotopic mass of the neutral compound; stored as written and never used in calculations. \\
+\opt{mp}, \opt{bp} & raw & Melting and boiling point in \textdegree C; ranges and bounds such as |56--58| or |> 300| are allowed. \\
+\opt{mp-pressure}, \opt{bp-pressure} & raw & Pressure, such as |15 mbar|; leave it out for standard pressure. \\
+\opt{mp-dec}, \opt{bp-dec} & boolean & |true| if the compound decomposes. \\
+\opt{cas}, \opt{smiles}, \opt{inchi}, \opt{inchikey}, \opt{ghs} & raw & Identifiers. \\
+\opt{iupac-format} & boolean & |false| turns off the \opt{iupac} module for this entry (Section~\ref{sec:iupac}). \\
+\opt{acronym-id}, \opt{acronym-sort}, \opt{acronym-pdfstring}, \opt{acronym-tag} & & For \opt{acronyms-acro} (Section~\ref{sec:acronyms}). \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\emph{Text} fields are \LaTeX{} source, and \meta{lang} is a language tag such as |de| or |en-US|.
+\emph{Raw} fields are kept exactly as written and never read as \LaTeX{}, so characters such as |#|, |%| (as in |C%10CCCCC%10|), |\|, |@| and |$| are safe; they must fit on one line.
+\emph{Boolean} fields accept |true| and |false| in any capitalization; any other value is an error and the field is skipped.
+Other fields, such as |supplier|, are ignored.
+\cs{data} prints \opt{appearance}, \opt{mw}, \opt{exact-mass}, \opt{mp}, \opt{bp}, \opt{cas} and \opt{iupac} in characterization data (Section~\ref{sec:analytics-data}).
 
 \begin{lstlisting}
 @compound{sub,
-  iupac = {2-iodoaniline},
-  appearance = {pale pink solid},
+  iupac         = {2-iodoaniline},
+  appearance    = {pale pink solid},
   appearance-de = {rosafarbener Feststoff},
-  exact-mass = 218.9545,
-  mp = {56--58},
-  mp-dec = true,
+  exact-mass    = 218.9545,
+  mp            = {56--58},
+  mp-dec        = true,
 }
 \end{lstlisting}
 
-\subsection{TOML Subset \& Pruned \texttt{.bib} Freeze (\texttt{loader-toml})}
-Under \texttt{LuaLaTeX}, \verb|\LoadCompoundsToml{compounds.toml}| reads a \texttt{.bib}-equivalent TOML subset via a read-only \texttt{kpse}-checked Lua module:
-%
+\paragraph{Variants}
+A variant such as |cat.b+counterion:BArF4| has its own entry.
+With \opt{registry/\allowbreak parent-fallback=true} (default \opt{false}), a variant without a name uses the \opt{name}, \opt{name-cap}, \opt{iupac} and \opt{acronym} fields (and their language versions) of the nearest parent: first |cat.b|, then |cat|.
+All other fields are never inherited, because a salt or a stereoisomer has its own formula, mass and identifiers.
+
+\subsection{TOML Files (\texttt{loader-toml})}
+\label{sec:toml}
+
+\begin{function}{\LoadCompoundsToml}
+  \begin{syntax}
+    \cs{LoadCompoundsToml}\marg{file}
+  \end{syntax}
+  Reads the same fields from a TOML file under Lua\LaTeX; preamble only.
+  Under pdf\LaTeX{} and Xe\LaTeX, loading the module is an error.
+\end{function}
+
 \begin{lstlisting}
 [compounds."cat.b+counterion:BArF4@rac"]
 name = { default = "racemic BArF4 salt", de = "racemisches BArF4-Salz" }
 smiles = 'C%10CCCCC%10#N.[C@H]\(F)/$Cl'
 mw = 950.12
+mp-dec = true
 \end{lstlisting}
-%
-TOML booleans are written without quotes and in lowercase (\texttt{mp-dec = true}).
+The module reads a subset of TOML: tables |[compounds."|\meta{key}|"]| or |[compounds.|\meta{key}|]|, strings in double quotes, literal strings in single quotes (useful for SMILES with backslashes), numbers, |true| and |false| without quotes, |#| comments and one level of inline tables for languages, as in the example (|name-de = "Benzol"| works as well).
+The Lua code opens files only through \TeX's file search and its access checks and writes no files; |--shell-escape| is not needed.
 
-To compile the same manuscript on a \texttt{pdfLaTeX} submission server:
-%
-\begin{enumerate}
-  \item Compile locally with \texttt{LuaLaTeX} and \verb|\cmpdsetup{loader-toml/freeze-data=true}| to export a pruned \texttt{<jobname>.compounds.bib}.
-  \item In the \texttt{pdfLaTeX} manuscript, replace \texttt{loader-toml} with \texttt{loader-bib} and call \texttt{\textbackslash LoadCompoundsBib\{\allowbreak<jobname>.compounds.bib\}}.
-\end{enumerate}
+\paragraph{For journals that use pdf\LaTeX}
+Compile with Lua\LaTeX{} and set \opt{loader-toml/\allowbreak freeze-data=true} with \cs{cmpdsetup} (preamble only).
+At the end of the run, the module writes \meta{jobname}\file{.compounds.bib} with the entries of all compounds that the document uses.
+In the submitted version, load \opt{loader-bib} instead of \opt{loader-toml} and call \cs{LoadCompoundsBib}|{|\meta{jobname}|.compounds.bib}|.
+Compile with Lua\LaTeX{} again after changing the TOML file; otherwise the \file{.bib} file is out of date.
 
-\section{Inline Names (\texttt{names}) and Quantities (\texttt{quantities})}
+\section{Names (\texttt{names})}
+\label{sec:names}
 
-\subsection{Localized Naming}
-\begin{itemize}
-  \item \verb|\cmpd{benz}| $\to$ benzene (\textbf{1}); \verb|\Cmpd{tbu}| $\to$ \textit{tert}-Butyl chloride (\textbf{2}) using locked-bucket \texttt{name-cap} lookup or locale-aware titlecasing.
-  \item \verb|\cname{benz}| / \verb|\Cname{benz}|: read-only name (never assigns a compound number; wraps text in a clickable link when an anchor exists).
-  \item \verb+style = full | iupac | acronym | formula+ (valid on \verb|\cmpd|/\verb|\cname|; rejected on \verb|\cnr|).
-Configure formula rendering with \verb|\cmpdsetup{names/formula-cmd=\ch}| or \verb|\ce|.
-  \item \texttt{style=full} prints \texttt{name} and \texttt{style=iupac} prints \texttt{iupac}.
-If the preferred field is missing, the other one is used without a warning.
-The language comes first: in a German document, \texttt{iupac-de} is chosen before a \texttt{name} that has no German version.
-  \item Language resolution order: call-site \verb|[lang=<bcp>]| $\to$ \texttt{names/lang} $\to$ exact active \texttt{babel} or \texttt{polyglossia} BCP-47 tag $\to$ primary language $\to$ \verb|\languagename| (if \verb|\BCPdata| is empty/\texttt{und}) $\to$ bare default \texttt{name}.
-\end{itemize}
+\begin{function}{\cmpd, \Cmpd, \cname, \Cname, \cmpd*, \Cmpd*, \cname*, \Cname*}
+  \begin{syntax}
+    \cs{cmpd}\oarg{options}\marg{ref-list}
+    \cs{Cmpd}\oarg{options}\marg{ref-list}
+    \cs{cname}\oarg{options}\marg{ref-list}
+    \cs{Cname}\oarg{options}\marg{ref-list}
+  \end{syntax}
+  \cs{cmpd} prints the name and the number: |\cmpd{benz}| $\to$ benzene (\textbf{1}).
+  \cs{Cmpd} does the same at the start of a sentence: |\Cmpd{tbu}| $\to$ \textit{tert}-Butyl chloride (\textbf{2}).
+  \cs{cname} and \cs{Cname} print only the name; they never number the compound, but link to it if it has a number.
+  The starred forms record no mention and add no link, like \cs{cnr*}.
+\end{function}
 
-\subsection{Automatic Formatting of Chemical Names (\texttt{iupac})}
+\cs{Cmpd} and \cs{Cname} use the \opt{name-cap} field of the same language as the name.
+Without one, they use the form computed by the \opt{iupac} module if it is loaded, and otherwise capitalize the first letter.
+
+\paragraph{Which name}
+The call option \opt{style} selects the field: \opt{full} (default) prints \opt{name}, \opt{iupac} prints \opt{iupac}, \opt{acronym} prints \opt{acronym} and \opt{formula} prints \opt{formula}.
+\opt{style} is an error on \cs{cnr}.
+If \opt{name} is missing, \opt{full} uses \opt{iupac}, and the other way round, without a warning.
+\cs{Cmpd} and \cs{Cname} do not capitalize an acronym or a formula. If the \opt{acronym} or \opt{formula} field is missing, the name is printed with a warning.
+
+\paragraph{Which language}
+The first of these that exists is used: the call option \opt{lang=}\meta{lang}, the key \opt{names/lang}, the exact language of \pkg{babel} or \pkg{polyglossia} (|de-AT|), its main language (|de|), \tn{languagename} (only if the language package gives no tag) and finally the field without a language.
+The language is chosen before the field: in a German document, \opt{iupac-de} wins over a \opt{name} that has no German version.
+Without \pkg{babel} and \pkg{polyglossia}, \opt{name} is used, and \opt{name-en} only if \opt{name} is missing.
+
+\begin{center}
+\small
+\begin{tabular}{@{}P{0.27}P{0.69}@{}}
+\toprule
+Key for \cs{cmpdsetup} & Meaning \\
+\midrule
+\opt{names/template} & Output of \cs{cmpd}, with the placeholders |{name}|, |{number}| and |{suffix}| (the quantities); default |{name}~({number}{suffix})|. \\
+\opt{names/formula-cmd} & Command that prints formulas, such as \cs{ch} or \cs{ce}; default empty (printed as given). \\
+\opt{names/lang} & Language tag for all names; default empty (the document language). \\
+\opt{names/missing} & A compound without a name prints its key with a warning (\opt{id-warn}, default) or with an error (\opt{error}). \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Formatting Systematic Names (\texttt{iupac})}
 \label{sec:iupac}
 
-With the \texttt{iupac} module, database names can be written as plain text, for example as copied from ChemDraw.
-The module sets locants and stereodescriptors in italics, uses small capitals for \textsc{d} and \textsc{l}, and prints Greek letters.
-It also supplies the capitalized form for \verb|\Cmpd|, \verb|\Cname|, and \verb|\Ac|, the key for alphabetical sorting, and the text for PDF bookmarks.
-It applies to \texttt{name}, \texttt{iupac}, and their language variants, can be loaded before or after the other modules, and works identically on all engines.
+With the \opt{iupac} module, database names can be written as plain text, for example as copied from ChemDraw.
+The module sets locants and stereodescriptors in italics, uses small capitals for \textsc{d} and \textsc{l} and prints Greek letters.
+It also supplies the capitalized form for \cs{Cmpd}, \cs{Cname} and \cs{Ac}, the key for alphabetical sorting and the text for PDF bookmarks.
+It applies to \opt{name}, \opt{iupac} and their language versions, can be loaded before or after the other modules and gives the same result on all engines.
 
 \begin{lstlisting}[language={[LaTeX]TeX}]
 \usepackage[loader-bib,names,iupac]{compounds}
 \end{lstlisting}
 
-\noindent
-\verb|\iupac{<name>}| formats a name directly in the text, and \verb|\Iupac{<name>}| also capitalizes it.
-Both work without a database.
+\begin{function}{\iupac, \Iupac}
+  \begin{syntax}
+    \cs{iupac}\marg{name}
+    \cs{Iupac}\marg{name}
+  \end{syntax}
+  \cs{iupac} formats a name in the text, and \cs{Iupac} also capitalizes it.
+  Both work without a database.
+\end{function}
 
 \begin{center}
 \small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.1cm}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{5.5cm}@{}}
+\begin{tabular}{@{}P{0.22}P{0.38}P{0.33}@{}}
 \toprule
 Kind & Recognized & Example \\
 \midrule
-Prefixes before a hyphen & \texttt{tert sec cis trans syn anti rac meso endo exo erythro threo fac mer ortho meta para ipso vic gem o m p n s t i} & \texttt{tert-butyl} $\to$ \textit{tert}-butyl \\
-Element locants & \texttt{N O S P Se Te}, with digits or primes & \texttt{N,N'-dimethyl} $\to$ \textit{N},\textit{N}'-dimethyl \\
-Indicated hydrogen & digits followed by \texttt{H} & \texttt{1H-indole} $\to$ 1\textit{H}-indole \\
-Stereodescriptors & \texttt{E Z R S r s M P R* S*} in parentheses, with locants or \texttt{a}/\texttt{p}; also \texttt{(+)}, \texttt{(-)}, \texttt{(+/-)} & \texttt{(1R,2S)-} $\to$ (1\textit{R},2\textit{S})- \\
-Fusion locants & single lowercase letters in brackets after a stem & \texttt{benzo[d]} $\to$ benzo[\textit{d}] \\
-Configuration & \texttt{D- L- DL- D,L-} & \texttt{D-glucose} $\to$ \textsc{d}-glucose \\
-Greek letters & \texttt{alpha beta gamma delta epsilon eta kappa lambda mu omega Delta Lambda} before a hyphen, comma, or closing parenthesis; UTF-8 Greek letters anywhere & \texttt{alpha-pinene} $\to$ $\alpha$-pinene \\
-Hapticity and bridging & \texttt{eta} and \texttt{kappa} with a raised number, \texttt{mu} with a lowered number (IUPAC Red Book) & \texttt{eta5-} $\to$ $\eta^{5}$-, \texttt{mu2-} $\to$ $\mu_{2}$- \\
+Prefixes before a hyphen & \texttt{tert sec cis trans syn anti rac meso endo exo erythro threo fac mer ortho meta para ipso vic gem o m p n s t i} & |tert-butyl| $\to$ \textit{tert}-butyl \\
+Element locants & |N O S P Se Te|, with digits or primes & |N,N'-dimethyl| $\to$ \textit{N},\textit{N}'-dimethyl \\
+Indicated hydrogen & digits followed by |H| & |1H-indole| $\to$ 1\textit{H}-indole \\
+Stereodescriptors & |E Z R S r s M P R* S*| in parentheses, with locants or |a|/|p|; also |(+)|, |(-)|, |(+/-)| & |(1R,2S)-| $\to$ (1\textit{R},2\textit{S})- \\
+Fusion locants & single lowercase letters in brackets after a stem & |benzo[d]| $\to$ benzo[\textit{d}] \\
+Configuration & |D- L- DL- D,L-| & |D-glucose| $\to$ \textsc{d}-glucose \\
+Greek letters & \texttt{alpha beta gamma delta epsilon eta kappa lambda mu omega Delta Lambda} before a hyphen, comma or closing parenthesis; UTF-8 Greek letters anywhere & |alpha-pinene| $\to$ $\alpha$-pinene \\
+Hapticity and bridging & |eta| and |kappa| with a raised number, |mu| with a lowered number (IUPAC Red Book) & |eta5-| $\to$ $\eta^{5}$-, |mu2-| $\to$ $\mu_{2}$- \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-These tokens are recognized only between delimiters, so \texttt{bromo-}, \texttt{acetate}, \texttt{bicyclo[2.2.1]heptane}, and \texttt{[d6]-DMSO} stay unchanged.
-Capitalization and sorting skip leading prefixes and locants: \texttt{tert-butyl chloride} becomes \textit{tert}-Butyl chloride and is sorted under B.
+These words are recognized only between delimiters, so |bromo-|, |acetate|, |bicyclo[2.2.1]heptane| and |[d6]-DMSO| stay unchanged.
+Capitalization and sorting skip leading prefixes and locants: |tert-butyl chloride| becomes \textit{tert}-Butyl chloride and is sorted under B.
 
-\subsubsection{Switching the Formatting Off}
-\begin{itemize}
-  \item \textbf{Part of a name:} Put it in braces. Words such as \texttt{S-block}, \texttt{N-terminal}, or \texttt{D-labeled} look like locants; write \verb|{S}-block|, \verb|{N}-terminal|, and \verb|{D}-labeled|.
+\subsection{Turning the Formatting Off}
+
+\paragraph{Part of a name}
+Put it in braces.
+Words such as |S-block|, |N-terminal| or |D-labeled| look like locants; write |{S}-block|, |{N}-terminal| and |{D}-labeled|.
 Text in braces counts as part of the stem, so it is capitalized and sorted.
-  \item \textbf{One entry:} Set \texttt{iupac-format = false}.
-Such an entry is capitalized with \texttt{name-cap} or, without one, at its first letter.
-  \item \textbf{Existing markup:} \LaTeX{} commands such as \verb|\textit{tert}|, \verb|\-|, or \verb|\ch{...}| are printed as written, and \texttt{name-cap} always takes precedence over the automatic form.
-There is no \texttt{iupac-cap} field.
-\end{itemize}
 
-\subsubsection{Options}
-Both options are preamble-only.
-\begin{itemize}
-  \item \texttt{iupac/greek} (default \texttt{auto}): \texttt{math} sets Greek letters in math mode; \texttt{text} uses the commands of the \texttt{textgreek} package; \texttt{auto} uses \texttt{text} if \texttt{textgreek} is loaded and \texttt{math} otherwise.
-Greek in math mode does not follow surrounding bold or italic text, so load \texttt{textgreek} if names appear in headings.
-With \texttt{text} but without \texttt{textgreek}, \texttt{XeLaTeX} and \texttt{LuaLaTeX} print the Unicode letter from the text font, and \texttt{pdfLaTeX} issues a warning and uses \texttt{math}.
-  \item \texttt{iupac/format-acronyms} (default \texttt{false}): Also formats \texttt{acronym} fields, so \texttt{t-BuOK} becomes \textit{t}-BuOK.
-Codes such as \texttt{S-1} or \texttt{N-cat} stay unchanged.
-\end{itemize}
+\paragraph{One entry}
+Set |iupac-format = false|.
+Such an entry is capitalized with \opt{name-cap} or, without one, at its first letter.
 
-\subsubsection{Limitations}
-\begin{itemize}
-  \item These constructs are not italicized; mark them up with \verb|\textit|: added hydrogen (\texttt{2(1H)-}, \texttt{4aH-}), primed or colon fusion locants (\texttt{[1,2-b:3,4-b']}), and donor atoms after kappa (\texttt{kappa2N,N'}).
-Unicode primes, minus signs, and non-breaking hyphens are not recognized; use the ASCII characters.
-  \item With \texttt{hyperref}'s \texttt{pdfencoding=pdfdoc} under \texttt{pdfLaTeX}, bookmarks cannot show Greek letters.
-Database names then use the spelled-out form, such as \texttt{eta5}.
-For \verb|\iupac| in a heading, type the letter in ASCII or use \verb|\texorpdfstring|, and write accented letters as commands such as \verb|\"a|.
-The default Unicode encoding is not affected.
-  \item \texttt{acro} has no bookmark form for \verb|\Acf|; use \verb|\Ac| or \verb|\Acl| in headings.
-\end{itemize}
+\paragraph{Existing markup}
+\LaTeX{} commands such as |\textit{tert}|, |\-| or |\ch{...}| print as written, and \opt{name-cap} always takes precedence over the computed form.
+There is no \opt{iupac-cap} field.
 
-\subsection{Reagent Quantities (\texttt{siunitx} v3)}
-Module \texttt{quantities} extends the option list of \verb|\cnr|, \verb|\cmpd|, and \verb|\cname| (independent of \texttt{names}, avoiding \verb|\qty| collisions with \texttt{physics}):
-\begin{itemize}
-  \item \textbf{Dimensioned keys} (\texttt{mass}, \texttt{volume}, \texttt{amount}, \texttt{concentration}): require strictly 2 braced groups \verb|{val}{unit}| or 3 braced groups \verb|{min}{max}{unit}|.
-  \item \textbf{Fixed-unit keys} (\texttt{equiv}, \texttt{yield}, \texttt{purity}, \texttt{fraction}): accept a scalar (brace comma decimals: \verb|equiv={1,5}|) or strictly 2 braced groups \verb|{min}{max}|.
-Switch fraction units locally via \verb|\cmpdsetup{quantities/fraction-unit=...}| (\texttt{mol\%}, \texttt{wt\%}, or \texttt{\%}).
-  \item \textbf{Scoped \texttt{siunitx} rounding:} Use \texttt{quantities/\allowbreak siunitx} for dimensioned keys (such as \texttt{round-mode=\allowbreak figures}, \texttt{round-precision=3}, \texttt{prefix-mode=\allowbreak combine-exponent}, \texttt{exponent-mode=\allowbreak engineering}), \texttt{quantities/\allowbreak fixed-siunitx} for fixed-unit keys, \texttt{quantities/\allowbreak <key>-siunitx} for per-key overrides, and call-site \verb|[siunitx={...}]| for local opt-outs.
-\end{itemize}
-
-\section{Compound Overviews (\texttt{overview-list} \& \texttt{overview-tabularray})}
-
-Call \verb|\printcompoundsoverview[<opts>]| anywhere in the document (including front matter; it executes inside the \texttt{no-record} gate).
+\subsection{Settings}
 
 \begin{center}
 \small
-\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.5cm}@{}}
+\begin{tabular}{@{}P{0.31}P{0.65}@{}}
 \toprule
-Call-site Option & Values & Default & Behavior \\
+Key for \cs{cmpdsetup} & Meaning \\
 \midrule
-\texttt{backend} & \texttt{auto} \textbar{} \texttt{list} \textbar{} \texttt{tabularray} & \texttt{auto} & Uses \texttt{tabularray} if loaded (falling back to \texttt{list} in multi-column layouts); explicit \texttt{tabularray} errors if unavailable or multi-column. \\
-\texttt{phantom-parents} & \texttt{conditional} \textbar{} \texttt{omit} \textbar{} \texttt{always} & \texttt{conditional} & Controls unprinted parent wrapper rows: emit for 2+ children (\texttt{conditional}), never (\texttt{omit}), or always (\texttt{always}). \\
-\texttt{include-unprinted} & \texttt{true} \textbar{} \texttt{false} & \texttt{false} & Include compounds initialized via \verb|\cnrinit| that were never printed in the body. \\
-\texttt{columns} & subset of \texttt{label}, \texttt{name}, \texttt{formula}, \texttt{mw}, \texttt{cas}, \texttt{page} & \texttt{label,name,} \texttt{formula,page} & Column selection and order for \texttt{tabularray} (defaults to \texttt{label,page} without a registry; ignored with a warning by \texttt{list}). \\
-\texttt{sort} & \texttt{number} \textbar{} \texttt{name} & \texttt{number} & Order by compound number, as a hierarchy, or alphabetically by name, as a flat list without parent rows. \\
-\texttt{title} & TeX token list (\texttt{\{\}} suppresses heading) & \texttt{List of Compounds} & Heading text emitted before the overview. \\
-\texttt{heading} & \texttt{auto} \textbar{} \texttt{none} \textbar{} \texttt{<cmd>} & \texttt{auto} & Heading command: automatic class/KOMA selection (\texttt{auto}), suppressed (\texttt{none}), or any 1-arg command including starred variants (e.g., \verb|\section|, \verb|\section*|, \verb|\subsection|, \verb|\addsec|). \\
-\texttt{label} & LaTeX label key & \textit{(none)} & Emits \verb|\label{<key>}| at the overview heading (inserting \verb|\phantomsection| for unnumbered/suppressed headings when \texttt{hyperref} is loaded) so \verb|\ref|, \verb|\pageref|, \verb|\nameref|, and \verb|\hyperref| target the start of the overview. \\
-\texttt{pages} & \texttt{all} \textbar{} \texttt{first} & \texttt{all} & Lists all unique pages where each compound appears (compressing 3+ consecutive numeric pages to \texttt{a--b}) or only its first printed page; every page number is hyperlinked when \texttt{hyperref} is active. \\
+\opt{iupac/greek} & \opt{math} sets Greek letters in math mode; \opt{text} uses the commands of the \pkg{textgreek} package; \opt{auto} (default) uses \opt{text} if \pkg{textgreek} is loaded and \opt{math} otherwise. Preamble only. \\
+\opt{iupac/format-acronyms} & \opt{true} also formats \opt{acronym} fields, so |t-BuOK| becomes \textit{t}-BuOK; codes such as |S-1| or |N-cat| stay unchanged. Default \opt{false}. Preamble only. \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-Document-wide defaults can be configured via \verb|\cmpdsetup|:
-\begin{itemize}
-  \item \texttt{overview/backend}, \texttt{overview/phantom-parents}, and \texttt{overview/include-unprinted};
-  \item \texttt{overview/sort} (default \texttt{number});
-  \item \texttt{overview/heading} (default \texttt{auto}) and \texttt{overview/pages} (default \texttt{all});
-  \item \texttt{overview/columns} and \texttt{overview/row-warn-limit} (default \texttt{400}, \texttt{overview-tabularray} only).
-\end{itemize}
+Greek letters in math mode do not follow surrounding bold or italic text, so load \pkg{textgreek} if names appear in headings.
+With \opt{text} but without \pkg{textgreek}, Xe\LaTeX{} and Lua\LaTeX{} print the Unicode letter of the text font, and pdf\LaTeX{} gives a warning and uses \opt{math}.
+
+\subsection{Limitations}
+
+These are not set in italics, so mark them up with \tn{textit}: added hydrogen (|2(1H)-|, |4aH-|), primed or colon fusion locants (|[1,2-b:3,4-b']|) and donor atoms after kappa (|kappa2N,N'|).
+Unicode primes, minus signs and non-breaking hyphens are not recognized; use the ASCII characters.
+
+With \pkg{hyperref}'s |pdfencoding=pdfdoc| under pdf\LaTeX, bookmarks cannot show Greek letters.
+Database names then use the spelled-out form, such as |eta5|.
+For \cs{iupac} in a heading, type the letter in ASCII or use \tn{texorpdfstring}, and write accented letters as commands such as |\"a|.
+The default Unicode encoding is not affected.
+
+\pkg{acro} has no bookmark form for \cs{Acf}; use \cs{Ac} or \cs{Acl} in headings.
+
+\section{Reagent Quantities (\texttt{quantities})}
+\label{sec:quantities}
+
+The \opt{quantities} module adds options to \cs{cnr}, \cs{cmpd} and \cs{cname} that print amounts after the number, such as \textbf{3} (150\,mg, 1.0\,equiv).
+It does not need \opt{names}, loads \pkg{siunitx} v3 and does not use \cs{qty}, so it works together with the \pkg{physics} package.
+Quantities print in the order given; they are not allowed with a list of several compounds and are left out in PDF bookmarks.
+
+\begin{lstlisting}[language={[LaTeX]TeX}]
+\cnr[mass={150}{\milli\gram}, equiv=1.0]{cat}   % 3 (150 mg, 1.0 equiv)
+\cmpd[amount={2.0}{2.5}{\milli\mole}]{benz}      % benzene (1, 2.0 mmol to 2.5 mmol)
+\end{lstlisting}
+
+\begin{center}
+\small
+\begin{tabular}{@{}P{0.27}P{0.69}@{}}
+\toprule
+Option & Value \\
+\midrule
+\opt{mass}, \opt{volume}, \opt{amount}, \opt{concentration} & Exactly two groups \marg{value}\marg{unit} or three groups \marg{min}\marg{max}\marg{unit}. \\
+\opt{equiv}, \opt{yield}, \opt{purity}, \opt{fraction} & A value or exactly two groups \marg{min}\marg{max}. A value with a decimal comma is braced: |equiv={1,5}|. \\
+\opt{siunitx} & \pkg{siunitx} options for this call, in braces. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\opt{equiv} prints as equiv, \"Aq.\ or \'eq., and \opt{yield} as \% yield, \% Ausbeute or \% rendement, depending on the language (English, German or French; other languages use English).
+
+\begin{center}
+\small
+\begin{tabular}{@{}P{0.33}P{0.63}@{}}
+\toprule
+Key for \cs{cmpdsetup} & Meaning \\
+\midrule
+\opt{quantities/sep} & Between two quantities; default |,~|. \\
+\opt{quantities/open}, \opt{quantities/close} & Around the quantities; default |(| and |)|. \\
+\opt{quantities/equiv-label} & Text instead of the localized ``equiv''; default empty. \\
+\opt{quantities/yield-label} & Text instead of the localized ``yield''; default empty. \\
+\opt{quantities/fraction-unit} & Unit of \opt{fraction}: |mol%| (default), |wt%| or |%|. \\
+\opt{quantities/siunitx} & \pkg{siunitx} options for \opt{mass}, \opt{volume}, \opt{amount} and \opt{concentration}, such as |round-mode=figures, round-precision=3|. \\
+\opt{quantities/fixed-siunitx} & \pkg{siunitx} options for \opt{equiv}, \opt{yield}, \opt{purity} and \opt{fraction}. \\
+\opt{quantities/}\meta{key}\opt{-siunitx} & \pkg{siunitx} options for one of the eight keys, such as \opt{quantities/yield-siunitx}; they are applied after the two keys above. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section[List of Compounds (\texttt{overview-list} and \texttt{overview-tabularray})]%
+  {List of Compounds\newline(\texttt{overview-list} and \texttt{overview-tabularray})}
+\label{sec:overview}
+
+\begin{function}{\printcompoundsoverview}
+  \begin{syntax}
+    \cs{printcompoundsoverview}\oarg{options}
+  \end{syntax}
+  Prints a list of the compounds of the document with their numbers, names and pages.
+  It may stand anywhere, also in the front matter; it does not number compounds.
+\end{function}
+
+The \opt{overview-list} module prints a nested list and needs no other package.
+The \opt{overview-tabularray} module prints a |longtblr| table and loads \opt{overview-list}.
+
+\begin{center}
+\small
+\begin{tabular}{@{}P{0.21}P{0.22}P{0.15}P{0.32}@{}}
+\toprule
+Option & Values & Default & Meaning \\
+\midrule
+\opt{backend} & \opt{auto}, \opt{list} or \opt{tabularray} & \opt{auto} & \opt{auto} uses \opt{tabularray} if loaded, except in two-column layouts; \opt{tabularray} is an error if the module is missing or the layout has two columns. \\
+\opt{phantom-parents} & \opt{conditional}, \opt{omit} or \opt{always} & \opt{conditional} & Rows for parents that were never printed themselves: only if they have two or more children, never or always. \\
+\opt{include-unprinted} & \opt{true} or \opt{false} & \opt{false} & Also list compounds numbered by \cs{cnrinit} but never printed. \\
+\opt{columns} & any of \opt{label}, \opt{name}, \opt{formula}, \opt{mw}, \opt{cas}, \opt{page} & \opt{label,name,} \opt{formula,page} & Columns of the table; \opt{label,page} without a database. The list ignores this option. \\
+\opt{sort} & \opt{number} or \opt{name} & \opt{number} & By number, nested, or alphabetically by name, as a flat list without parent rows. \\
+\opt{title} & text; |{}| for none & List of Compounds & Heading text. \\
+\opt{heading} & \opt{auto}, \opt{none} or a command & \opt{auto} & Heading command; any command with one argument, such as |\section*| or \tn{addsec}. \\
+\opt{label} & a label & none & Writes \tn{label}\marg{label} at the heading, so \tn{ref}, \tn{pageref} and \tn{nameref} point to the start of the list. \\
+\opt{pages} & \opt{all} or \opt{first} & \opt{all} & All pages on which a compound appears, with three or more consecutive pages joined as a--b, or only the first. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For \opt{backend}, \opt{phantom-parents}, \opt{include-unprinted}, \opt{sort}, \opt{heading} and \opt{pages}, the key \opt{overview/}\meta{option} sets the default for the document, such as |overview/sort=name|.
+With \opt{overview-tabularray}, \opt{overview/columns} sets the default columns, and \opt{overview/row-warn-limit} (default 400) gives a warning for longer tables, which are slow to typeset; use the list instead.
 
 \begin{lstlisting}[language={[LaTeX]TeX}]
 \printcompoundsoverview[
-  backend         = tabularray,
-  phantom-parents = conditional,
-  columns         = {label,name,formula,mw,cas,page},
-  heading         = \subsection*,
-  title           = {Overview of Compounds},
-  label           = sec:compounds,
+  backend = tabularray,
+  columns = {label,name,formula,mw,cas,page},
+  heading = \subsection*,
+  title   = {Overview of Compounds},
+  label   = sec:compounds,
 ]
 \end{lstlisting}
 
-With \texttt{sort=name}, the names of the active language are compared without regard to case, umlauts, or common accents: \"a \'a \`a \^a sort as a; \'e \`e \^e \"e as e; \"o \'o \`o \^o as o; \"u \'u \`u \^u as u; \~n as n; \c{c} as c; and \ss{} as ss.
-Other accented letters are not folded.
-This simple rule differs from the dictionary order of some languages, such as Swedish.
-Compounds without a name come last, and equal names are ordered by compound number.
-Load the \texttt{iupac} module to ignore leading prefixes and locants; without it, \texttt{2-iodoaniline} is sorted under 2.
+\paragraph{Headings}
+With |heading=auto|, KOMA-Script classes use \tn{chapter} or \tn{section} with |listof=numbered|, \tn{addchap} or \tn{addsec} with |listof=totoc| and |\addchap*| or |\addsec*| otherwise; other classes use |\chapter*| if it exists and |\section*| otherwise.
+With |heading=none| or |title={}|, no heading is printed, so you can write your own.
 
-With \texttt{heading=auto} (the default), the heading level is selected automatically without generating a sidecar file: on KOMA-Script classes (\texttt{scrbook}, \texttt{scrreprt}, \texttt{scrartcl}), \texttt{listof=numbered} emits \verb|\chapter| or \verb|\section|, \texttt{listof=totoc} emits \verb|\addchap| or \verb|\addsec|, and the default emits \verb|\addchap*| or \verb|\addsec*|; on standard classes, \verb|\chapter*| (if defined) or \verb|\section*| is used.
-Passing any sectioning macro (such as \verb|\section|, \verb|\subsection*|, \verb|\addsec|, or a custom 1-argument macro) invokes \verb|<cmd>{<title>}|; pass \texttt{heading=none} (or \texttt{title=\{\}}) to suppress the heading completely when supplying a manual heading (e.g., with a short TOC entry).
-Always use the call-site \texttt{label} option (rather than placing \verb|\label| after \verb|\printcompoundsoverview|) because \verb|\printcompoundsoverview| runs in a local group and multi-page overviews would otherwise attach a trailing \verb|\label| to the last page.
+\paragraph{Labels and links}
+Use the \opt{label} option rather than \tn{label} after the command: the list is typeset in a group, and a \tn{label} after a long list points to its last page.
+With \pkg{hyperref}, an unnumbered heading gets a link target, and every page number links to its page.
 
-In \texttt{twocolumn} (\texttt{elsarticle}, \texttt{revtex4-2}) or \texttt{multicol} layouts, \texttt{backend=auto} falls back automatically to \texttt{overview-list} with a warning, while explicit \texttt{backend=tabularray} reports an error recommending \texttt{backend=list}, \verb|\onecolumn|, or \verb|\onecolumngrid|.
+\paragraph{Sorting by name}
+Names of the active language are compared ignoring case, umlauts and common accents: \"a \'a \`a \^a sort as a; \'e \`e \^e \"e as e; \"o \'o \`o \^o as o; \"u \'u \`u \^u as u; \~n as n; \c{c} as c; and \ss{} as ss.
+Other accented letters are not folded, so the order differs from the dictionary order of some languages, such as Swedish.
+Compounds without a name come last, and equal names are ordered by number.
+Load \opt{iupac} to skip leading prefixes and locants; without it, |2-iodoaniline| is sorted under 2.
 
-\section{Database Acronym Bridge (\texttt{acronyms-acro})}
+\paragraph{Two columns}
+In |twocolumn| layouts (\cls{elsarticle}, \cls{revtex4-2}) and in |multicols|, |backend=auto| uses the list with a warning, and |backend=tabularray| is an error that suggests |backend=list|, \tn{onecolumn} or \tn{onecolumngrid}.
 
-The opt-in \texttt{acronyms-acro} module bridges database entries that define \texttt{acronym} (or \texttt{acronym-<lang>}) directly into \texttt{acro} v3 for a unified List of Abbreviations via \verb|\printacronyms|.
-Load \texttt{acro} (v3 or newer; \texttt{[=v2]} is rejected) explicitly in the preamble---in either order relative to \texttt{compounds}---because \texttt{compounds} never calls \verb|\RequirePackage{acro}| or \verb|\acsetup| on your behalf.
-Standalone use without \texttt{names} is supported; when \texttt{names} is also loaded, \verb|\cname[style=acronym]{<id>}| and \verb|\cmpd[style=acronym]{<id>}| always emit the short form while marking the acronym as used in \texttt{acro} (even under \texttt{use-only-first=true}), whereas full-name calls (\verb|\cname{<id>}|) leave it unused.
+\section{Database Acronyms in \texttt{acro} (\texttt{acronyms-acro})}
+\label{sec:acronyms}
 
-\subsection{Configuration and Database Fields}
-All \texttt{acronyms/*} options (and \texttt{registry/parent-fallback} when combined with \texttt{acronyms-acro}) are preamble-only:
-\begin{itemize}
-  \item \texttt{acronyms/id-prefix} (default empty): Prefix prepended to bridged \texttt{acro} IDs (e.g., \texttt{chem-} yields \verb|\ac{chem-dcm}|).
-  \item \texttt{acronyms/foreign-lang} (default empty): Optional secondary BCP-47 language tag (e.g., \texttt{en}) appended to \verb|\printacronyms| entries as \texttt{<long-local>} \texttt{(<label> <long-foreign>[, <short-foreign>])} whenever the active language differs, the localized and foreign names differ case-insensitively, and a foreign name exists (omitting \texttt{<short-foreign>} when it matches the local short form).
-  \item \texttt{acronyms/foreign-label} (default auto-mapped: \texttt{en} $\to$ \texttt{engl.}, \texttt{de} $\to$ \texttt{dt.}, \texttt{fr} $\to$ \texttt{frz.}, \texttt{es} $\to$ \texttt{span.}, otherwise the tag): Custom label before \texttt{<long-foreign>}; pass \texttt{acronyms/foreign-label=\{\}} to omit the label.
-  \item \texttt{acronyms/tag} (default \texttt{chem}): Default \texttt{acro} tag applied to all bridged entries (empty disables).
-\end{itemize}
-
-Database entries accept four optional metadata fields alongside \texttt{acronym}/\texttt{acronym-<lang>}:
-\begin{itemize}
-  \item \texttt{acronym-id}: Explicit local \texttt{acro} ID (still prefixed by \texttt{acronyms/id-prefix}; restricted to ASCII \texttt{A--Z}, \texttt{a--z}, \texttt{0--9}, \texttt{-}, \texttt{\_}, \texttt{:}, \texttt{.}).
-Default IDs sanitize \texttt{+}, \texttt{@}, and \texttt{:} in composite keys to \texttt{-}.
-  \item \texttt{acronym-sort}: Plain-text sort key for \texttt{acro}'s \texttt{sort} and \texttt{index-sort} (recommended when \texttt{acronym} contains \verb|\ch{...}| or formatting macros and the \texttt{iupac} module is not loaded).
-  \item \texttt{acronym-pdfstring}: Plain-text string for \texttt{hyperref} PDF bookmarks and \texttt{short-acc}.
-  \item \texttt{acronym-tag}: Comma-separated extra \texttt{acro} tags merged with \texttt{acronyms/tag} (such as \texttt{solvent,polar}).
-\end{itemize}
+The \opt{acronyms-acro} module makes every database entry with an \opt{acronym} field an acronym of the \pkg{acro} package, so |\ac{dmf}| and \tn{printacronyms} work without \tn{DeclareAcronym}.
+Load \pkg{acro} v3 yourself, before or after \pkg{compounds}; \pkg{compounds} neither loads it nor calls \tn{acsetup}, and \pkg{acro} v2 is an error.
+The module works without \opt{names}.
+With \opt{names}, |\cname[style=acronym]|\marg{id} and |\cmpd[style=acronym]|\marg{id} always print the short form and mark the acronym as used, also with \pkg{acro}'s |use-only-first=true|, whereas \cs{cname}\marg{id} does not mark it.
 
 \begin{lstlisting}[language={[LaTeX]TeX}]
 \usepackage[english,ngerman]{babel}
@@ -362,36 +628,83 @@ Default IDs sanitize \texttt{+}, \texttt{@}, and \texttt{:} in composite keys to
 \LoadCompoundsBib{compounds.bib}
 \end{lstlisting}
 
+\subsection{Settings and Fields}
+
+All keys are preamble only, and so is \opt{registry/parent-fallback} when this module is loaded.
+
+\begin{center}
+\small
+\begin{tabular}{@{}P{0.29}P{0.67}@{}}
+\toprule
+Key for \cs{cmpdsetup} & Meaning \\
+\midrule
+\opt{acronyms/id-prefix} & Text before every \pkg{acro} ID: |chem-| gives |\ac{chem-dcm}|. Default empty. \\
+\opt{acronyms/foreign-lang} & A second language, such as |en|. \tn{printacronyms} then adds the name in that language in parentheses, with its short form if it differs: \meta{long} (\meta{label} \meta{long-foreign}, \meta{short-foreign}). This happens only if the document language is a different one and the two names differ. Default empty. \\
+\opt{acronyms/foreign-label} & Text before the foreign name; default |engl.|, |dt.|, |frz.|, |span.| for |en|, |de|, |fr|, |es|, otherwise the tag; |{}| for none. \\
+\opt{acronyms/tag} & \pkg{acro} tag of all database acronyms; default |chem|; empty for none. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{center}
+\small
+\begin{tabular}{@{}P{0.29}P{0.67}@{}}
+\toprule
+Database field & Meaning \\
+\midrule
+\opt{acronym-id} & \pkg{acro} ID of the entry, still with \opt{acronyms/id-prefix}; ASCII letters, digits and |- _ : .| only. Without it, the key is used, with |+|, |@| and |:| replaced by |-|. \\
+\opt{acronym-sort} & Plain sort key for \pkg{acro}; useful if \opt{acronym} contains commands such as \cs{ch} and \opt{iupac} is not loaded. \\
+\opt{acronym-pdfstring} & Plain text for PDF bookmarks and accessibility. \\
+\opt{acronym-tag} & More \pkg{acro} tags, in addition to \opt{acronyms/tag}, such as |solvent,polar|. \\
+\bottomrule
+\end{tabular}
+\end{center}
+
 \subsection{Using \texttt{iupac} with Acronyms}
-When the \texttt{iupac} module is loaded:
-\begin{itemize}
-  \item \verb|\printacronyms| ignores leading prefixes and punctuation in the short form: \texttt{t-BuOK} is sorted under B, \texttt{i-PrOH} under P, and \texttt{(COCl)2} under C.
-Acronyms such as \texttt{THF} keep their place.
-An explicit \texttt{acronym-sort} takes precedence, and \texttt{iupac-format = false} keeps the plain order for an entry.
-  \item \verb|\Ac| and \verb|\Acl| capitalize the long form without a \texttt{name-cap} field.
-\end{itemize}
-Entries that define \texttt{iupac} but no \texttt{name} use the systematic name as their long form, with or without the module.
 
-\subsection{Bilingual Lists, Lazy Scaling, and Edge Cases}
-\begin{itemize}
-  \item \textbf{Dynamic language and \texttt{\textbackslash printacronyms}:} Bridged \texttt{short}, \texttt{long}, \texttt{sort}, \texttt{pdfstring}, and \texttt{list} properties resolve dynamically against the active \texttt{babel}/\texttt{polyglossia} language.
-Wrap \verb|\printacronyms| in \verb|\selectlanguage{<lang>}| (or an \texttt{otherlanguage} environment) to print the list in a specific language.
-  \item \textbf{Lazy $O(K)$ materialization:} Only database entries actually referenced in the document are declared in \texttt{acro}.
-Consequently, \texttt{acro}'s \texttt{display=all} and \texttt{add=<tag>} list options include only used/materialized bridged entries (plus any manual \verb|\DeclareAcronym| entries); to force a specific unused database entry into the list, call \verb|\acuse{<id>}|, and use \texttt{include=<tag>} / \texttt{exclude=<tag>} to filter used bridged entries.
-Unused database keys never collide with manual \verb|\DeclareAcronym| declarations.
-  \item \textbf{Context gating and \texttt{tabularray}:} Trial measuring passes in \texttt{amsmath} (\verb|\ifmeasuring@|) and \texttt{tabularray}, running headers, TOCs, \verb|\cname*|/\texttt{[ref-only]}, and \verb|\printcompoundsoverview| suppress usage recording and duplicate links for both \verb|\cname[style=acronym]| and bridged \verb|\ac| calls.
-For \texttt{tabularray} tables containing \verb|\ac| or \verb|\cname[style=acronym]|, load \texttt{\textbackslash UseTblrLibrary\{\allowbreak varwidth\}} with \texttt{measure=vstore} (or fixed-width \texttt{X} columns, or \texttt{\textbackslash UseTblrLibrary\{\allowbreak hook\}} with \texttt{before-measure}) so \texttt{tabularray} marks its trial pass.
-  \item \textbf{Bilingual abstracts, shorthands, and accessibility:} First-use tracking is global across languages; insert \verb|\acresetall| between separate German and English abstracts if you want first-use expansions in both.
-Note that \verb|\acuseall| affects only already-materialized entries; avoid active \texttt{babel} shorthands inside database \texttt{name}/\texttt{acronym} fields (use standard \LaTeX{} accents/macros); \texttt{accsupp} \texttt{list-acc} maps to the plain localized long form without the parenthesized foreign gloss; and inside \verb|\MakeUppercase| running headers, prefer \verb|\ac|/\verb|\acs| or \verb|\cname[style=acronym]| over manually uppercased arguments.
-\end{itemize}
+When the \opt{iupac} module is loaded, \tn{printacronyms} ignores leading prefixes and punctuation of the short form: |t-BuOK| is sorted under B, |i-PrOH| under P and |(COCl)2| under C.
+Acronyms such as |THF| keep their place.
+An explicit \opt{acronym-sort} takes precedence, and |iupac-format = false| keeps the plain order for an entry.
+\cs{Ac} and \cs{Acl} then capitalize the long form without a \opt{name-cap} field.
 
-\section{Characterization Data (\texttt{analytics} and \texttt{analytics-json})}
+Entries that have \opt{iupac} but no \opt{name} use the systematic name as their long form, with or without the module.
+
+\subsection{Languages, Lists and Special Cases}
+
+\paragraph{Language}
+Short form, long form, sort key and bookmark text follow the active \pkg{babel} or \pkg{polyglossia} language.
+To print the list in another language, put \tn{printacronyms} inside \tn{selectlanguage}\marg{lang} or an |otherlanguage| environment.
+
+\paragraph{Only used entries}
+Only database entries that the document uses are declared in \pkg{acro}, so large databases cost little time.
+\pkg{acro}'s list options |display=all| and |add=|\meta{tag} therefore show only used database entries (and your own \tn{DeclareAcronym} entries); to list an unused entry, call \tn{acuse}\marg{id}.
+|include=|\meta{tag} and |exclude=|\meta{tag} filter as usual.
+Unused database entries never clash with your own \tn{DeclareAcronym} declarations.
+
+\paragraph{Measuring and headings}
+Measuring passes of \pkg{amsmath} and \pkg{tabularray}, running headers, the table of contents, \cs{cname*}, \opt{ref-only} and \cs{printcompoundsoverview} do not mark an acronym as used and add no links.
+In \pkg{tabularray} tables with \tn{ac} or |\cname[style=acronym]|, use |\UseTblrLibrary{varwidth}| with |measure=vstore|, fixed-width |X| columns or |\UseTblrLibrary{hook}| with |before-measure|, so that \pkg{tabularray} marks its measuring pass.
+
+\paragraph{First use}
+\pkg{acro} tracks first use across languages; call \tn{acresetall} between a German and an English abstract to expand acronyms in both.
+\tn{acuseall} affects only entries already used.
+
+\paragraph{Shorthands}
+Do not use active \pkg{babel} shorthands in database \opt{name} and \opt{acronym} fields; write accents as commands.
+
+\paragraph{Accessibility}
+With \pkg{accsupp}, |list-acc| is the plain long name without the foreign name.
+
+\paragraph{Upper-case headers}
+In running headers set with \tn{MakeUppercase}, use \tn{ac}, \tn{acs} or |\cname[style=acronym]| rather than uppercasing the argument yourself.
+
+\section{Characterization Data (\texttt{analytics}, \texttt{analytics-json})}
 \label{sec:analytics}
 
-The \texttt{analytics} module prints the analytical data of a compound, such as NMR signals, IR bands, mass spectra, elemental analysis and melting points.
+The \opt{analytics} module prints the analytical data of a compound, such as NMR signals, IR bands, mass spectra, elemental analysis and melting points.
 The data is entered once and printed either as an aligned block for a thesis or as a run-in paragraph in the style of ACS, RSC or Wiley journals; changing one option switches between them.
-The module works on all three engines and loads \texttt{siunitx}, which must be v3 or newer.
-The \texttt{analytics-json} module reads the same data from JSON files under \texttt{LuaLaTeX} (Section~\ref{sec:analytics-json}).
+The module works on all three engines and loads \pkg{siunitx}, which must be v3 or newer.
+The \opt{analytics-json} module reads the same data from JSON files under Lua\LaTeX{} (Section~\ref{sec:analytics-json}).
 
 \begin{lstlisting}[language={[LaTeX]TeX}]
 \usepackage[loader-bib,names,analytics]{compounds}
@@ -411,99 +724,139 @@ The \texttt{analytics-json} module reads the same data from JSON files under \te
 
 \subsection{The Environment}
 
-\verb|\begin{characterization}[<opts>]{<id>}| prints the data of one compound.
-Its body is typeset as \TeX{} reads it: techniques print in source order, free text is allowed between them, and \verb|\input{<file>}| works inside the body.
-The ID may contain slot roles and annotations (\verb|cat.b+BArF4@rac|).
-An empty ID \verb|{}| prints data without a database entry and without a number.
+\begin{function}{characterization}
+  \begin{syntax}
+    |\begin{characterization}|\oarg{options}\marg{id}
+    ~~\meta{techniques and text}
+    |\end{characterization}|
+  \end{syntax}
+  Prints the data of one compound.
+  Its body is typeset as \TeX{} reads it: techniques print in source order, free text is allowed between them, and \tn{input}\marg{file} works inside the body.
+  The ID may contain slot roles and annotations (|cat.b+BArF4@rac|).
+  An empty ID |{}| prints data without a database entry and without a number.
+\end{function}
 
-\begin{itemize}
-  \item \texttt{template=<name>}: the template for this compound (Section~\ref{sec:analytics-templates}).
-  \item \texttt{heading=number|none}: with \texttt{number} (the default), the block starts with the compound number; with \texttt{none}, nothing is printed before the data.
-  \item \texttt{lang=<tag>}: the language of labels and decimal markers, such as \texttt{de}.
-  \item \texttt{siunitx=\{<opts>\}}: \texttt{siunitx} options for this compound.
-\end{itemize}
+\begin{center}
+\small
+\begin{tabular}{@{}P{0.27}P{0.69}@{}}
+\toprule
+Option & Meaning \\
+\midrule
+\opt{template=}\meta{name} & The template for this compound (Section~\ref{sec:analytics-templates}). \\
+\opt{heading} & \opt{number} (default): the block starts with the compound number; \opt{none}: nothing is printed before the data. \\
+\opt{lang=}\meta{tag} & The language of labels and decimal markers, such as |de|. \\
+\opt{siunitx=}\marg{options} & \pkg{siunitx} options for this compound. \\
+\bottomrule
+\end{tabular}
+\end{center}
 
-\textbf{The environment never assigns a number.}
-It prints the number like \verb|\cnr[ref-only]{<id>}|, with a link, but without recording an occurrence, so it never changes the numbering of the document.
-A compound that has no number prints \texttt{??}, and a warning at the end of the run names two fixes:
-\begin{enumerate}
-  \item Set \texttt{heading=none} and write your own heading with \verb|\cnr{<id>}| above the block.
-The compound is then numbered in document order and gets an overview entry and a link target.
-This is usually the right fix for Supporting Information.
-  \item Write \verb|\cnrinit{<id>}| in the document body directly before the environment.
-The compound gets a number there, but no link target, and appears in the overview only with \texttt{include-unprinted}.
-\end{enumerate}
-Do not use \verb|\cnrinit| in the preamble for this: it gives the compound the first number and shifts all others.
-The warning disappears once the number exists, also when the \verb|\cnr| was added in the same run.
-\verb|\cnr|, \verb|\cmpd| and \verb|\ac| typed in the body work as everywhere else.
+\paragraph{The environment never assigns a number}
+It prints the number like |\cnr[ref-only]|\marg{id}, with a link, but without recording an occurrence, so it never changes the numbering of the document.
+A compound that has no number prints |??|, and a warning at the end of the run names two fixes.
+The first is to set |heading=none| and write your own heading with \cs{cnr}\marg{id} above the block.
+The compound is then numbered in document order and gets an overview entry and a link target; this is usually the right fix for Supporting Information.
+The second is to write \cs{cnrinit}\marg{id} in the document body directly before the environment.
+The compound gets a number there, but no link target, and appears in the overview only with \opt{include-unprinted}.
+Do not use \cs{cnrinit} in the preamble for this: it gives the compound the first number and shifts all others.
+The warning disappears once the number exists, also when the \cs{cnr} was added in the same run.
+\cs{cnr}, \cs{cmpd} and \tn{ac} typed in the body work as everywhere else.
 
 \subsection{Techniques}
 
-\verb|\technique[<opts>]{<name>}{<data>}| prints one technique.
+\begin{function}{\technique}
+  \begin{syntax}
+    \cs{technique}\oarg{options}\marg{name}\marg{data}
+  \end{syntax}
+  Prints one technique inside the \env{characterization} environment.
+\end{function}
 
 \begin{center}
 \small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{8.4cm}@{}}
+\begin{tabular}{@{}P{0.12}P{0.31}P{0.50}@{}}
 \toprule
 Name & Options & Data \\
 \midrule
-\texttt{nmr} & \texttt{nucleus} (required), \texttt{freq}, \texttt{solvent}, \texttt{temperature}, \texttt{reference}, \texttt{decoupled} & \verb|\peak| commands only (Section~\ref{sec:analytics-nmr}) \\
-\texttt{ir} & \texttt{method} & wavenumbers, each with an optional remark: \texttt{1715 (s), 1602} \\
-\texttt{ms} & \texttt{method} & $m/z$ values, each with an optional remark: \texttt{156 (100), 141 (35)} \\
-\texttt{hrms} & & keys \texttt{method}, \texttt{ion}, \texttt{formula}, \texttt{calcd}, \texttt{found} \\
-\texttt{ea} & & keys \texttt{formula}, \texttt{calcd}, \texttt{found}: \texttt{calcd=\{C=65.2, H=4.3\}} \\
-\texttt{mp}, \texttt{bp} & \texttt{dec}, \texttt{pressure}; \texttt{from} (\texttt{mp} only) & a value, a range or a bound: \texttt{142-{}-144}, \texttt{> 300} \\
-\texttt{rf} & \texttt{eluent} & a number \\
-\texttt{rotation} & \texttt{temperature}, \texttt{wavelength}, \texttt{conc}, \texttt{solvent} & a number with sign \\
-\texttt{uvvis} & \texttt{solvent} & wavelengths, each with an optional $\varepsilon$: \texttt{254 (12000), 310} \\
+\opt{nmr} & \opt{nucleus} (required), \opt{freq}, \opt{solvent}, \opt{temperature}, \opt{reference}, \opt{decoupled} & \cs{peak} commands only (Section~\ref{sec:analytics-nmr}) \\
+\opt{ir} & \opt{method} & wavenumbers, each with an optional remark: |1715 (s), 1602| \\
+\opt{ms} & \opt{method} & $m/z$ values, each with an optional remark: |156 (100), 141 (35)| \\
+\opt{hrms} & & keys \opt{method}, \opt{ion}, \opt{formula}, \opt{calcd}, \opt{found} \\
+\opt{ea} & & keys \opt{formula}, \opt{calcd}, \opt{found}: |calcd={C=65.2, H=4.3}| \\
+\opt{mp}, \opt{bp} & \opt{dec}, \opt{pressure}; \opt{from} (\opt{mp} only) & a value, a range or a bound: |142--144|, |> 300| \\
+\opt{rf} & \opt{eluent} & a number \\
+\opt{rotation} & \opt{temperature}, \opt{wavelength}, \opt{conc}, \opt{solvent} & a number with sign \\
+\opt{uvvis} & \opt{solvent} & wavelengths, each with an optional $\varepsilon$: |254 (12000), 310| \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \begin{center}
 \small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{8.3cm}>{\raggedright\arraybackslash}p{7.0cm}@{}}
+\begin{tabular}{@{}P{0.58}P{0.38}@{}}
 \toprule
-Input & Output (English, \texttt{thesis}) \\
+Input & Output (English, \opt{thesis}) \\
 \midrule
-\verb|\technique[method=ATR]{ir}{1715 (s), 1602}| & IR (ATR): $\tilde{\nu}$ = 1715 (s), 1602\,cm$^{-1}$ \\
-\verb|\technique[method=EI]{ms}{156 (100), 141 (35)}| & MS (EI): $m/z$ = 156 (100), 141 (35) \\
-\verb|\technique{hrms}{method=ESI, ion={[M+H]+},| \verb|  formula=C17H13O4, calcd=289.0597,| \verb|  found=289.0601}| & HRMS (ESI): $m/z$ [M+H]$^{+}$ calcd for C$_{17}$H$_{13}$O$_{4}$ 289.0597, found 289.0601 \\
-\verb|\technique{ea}{formula=C17H12O4,| \verb|  calcd={C=72.85, H=4.32},| \verb|  found={C=72.61, H=4.40}}| & Anal.: calcd for C$_{17}$H$_{12}$O$_{4}$: C 72.85, H 4.32; found: C 72.61, H 4.40 \\
-\verb|\technique[dec]{mp}{142--144}| & mp: 142--144\,\textdegree C (dec.) \\
-\verb|\technique[from=EtOH]{mp}{75}| & mp: 75\,\textdegree C (from EtOH) \\
-\verb|\technique[pressure=12 mbar]{bp}{85}| & bp: 85\,\textdegree C (12 mbar) \\
-\verb|\technique[eluent={hexane/EtOAc 4:1}]{rf}{0.35}| & $R_\mathrm{f}$ = 0.35 (hexane/EtOAc 4:1) \\
-\verb|\technique[temperature=20, wavelength=D,| \verb|  conc=1.00, solvent=MeOH]{rotation}{12.3}| & $[\alpha]_\mathrm{D}^{20}$ = +12.3 ($c$ 1.00, MeOH) \\
-\verb|\technique[solvent=MeCN]{uvvis}{254 (12000), 310}| & UV-Vis (MeCN): $\lambda_\mathrm{max}$ ($\varepsilon$) = 254 (12\,000), 310\,nm \\
+|\technique[method=ATR]{ir}{1715 (s), 1602}| & IR (ATR): $\tilde{\nu}$ = 1715 (s), 1602\,cm$^{-1}$ \\
+|\technique[method=EI]{ms}{156 (100), 141 (35)}| & MS (EI): $m/z$ = 156 (100), 141 (35) \\
+|\technique{hrms}{method=ESI, ion={[M+H]+},| |  formula=C17H13O4, calcd=289.0597,| |  found=289.0601}| & HRMS (ESI): $m/z$ [M+H]$^{+}$ calcd for C$_{17}$H$_{13}$O$_{4}$ 289.0597, found 289.0601 \\
+|\technique{ea}{formula=C17H12O4,| |  calcd={C=72.85, H=4.32},| |  found={C=72.61, H=4.40}}| & Anal.: calcd for C$_{17}$H$_{12}$O$_{4}$: C 72.85, H 4.32; found: C 72.61, H 4.40 \\
+|\technique[dec]{mp}{142--144}| & mp: 142--144\,\textdegree C (dec.) \\
+|\technique[from=EtOH]{mp}{75}| & mp: 75\,\textdegree C (from EtOH) \\
+|\technique[pressure=12 mbar]{bp}{85}| & bp: 85\,\textdegree C (12 mbar) \\
+|\technique[eluent={hexane/EtOAc 4:1}]{rf}{0.35}| & $R_\mathrm{f}$ = 0.35 (hexane/EtOAc 4:1) \\
+|\technique[temperature=20, wavelength=D,| |  conc=1.00, solvent=MeOH]{rotation}{12.3}| & $[\alpha]_\mathrm{D}^{20}$ = +12.3 ($c$ 1.00, MeOH) \\
+|\technique[solvent=MeCN]{uvvis}| |  {254 (12000), 310}| & UV-Vis (MeCN): $\lambda_\mathrm{max}$ ($\varepsilon$) = 254 (12\,000), 310\,nm \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\begin{itemize}
-  \item \textbf{Remarks} follow a value in parentheses. A comma inside the parentheses does not split the list: \verb|183 (M+, 41)| is one entry; parentheses inside a remark are kept: \verb|1738 (C=O (ester))|. Text after the parentheses is kept: \verb|1790 (s) (C=O)|, \verb|171 (100) [M+H]+|.
-A value with a decimal comma is braced: \verb|{8,2}|.
-  \item \textbf{NMR:} \texttt{reference} is the reference standard, printed as given, such as \verb|reference=TMS| or
-\verb|reference=Me\textsubscript{4}Si|.
-  \item \textbf{mp:} \texttt{from} is the recrystallization solvent: ``(from EtOH)'', German ``aus'', French ``dans''.
-  \item \textbf{Ions} print as given, except that a final \texttt{+} or \texttt{-}, optionally after a number (\texttt{2+}), is set as a superscript.
-  \item \textbf{Calculated masses} are never filled in. The database field \texttt{exact-mass} is the mass of the neutral molecule and is never used as the mass of an ion; a missing \texttt{calcd} gives a warning.
-  \item \textbf{Formulas} (\texttt{hrms}, \texttt{ea}, \verb|\data{formula}| and solvents from the database) use \texttt{names/formula-cmd} if the \texttt{names} module is loaded and the key is set, and otherwise print as given. The examples assume \verb|names/formula-cmd=\ch|.
-  \item Options in parentheses after the label, such as \texttt{method}, are left out with their parentheses if not given.
-  \item All techniques except $R_\mathrm{f}$ are arranged by the style keys of the template (Section~\ref{sec:analytics-templates}).
-\end{itemize}
+\paragraph{Remarks}
+A remark follows a value in parentheses.
+A comma inside the parentheses does not split the list: |183 (M+, 41)| is one entry; parentheses inside a remark are kept: |1738 (C=O (ester))|.
+Text after the parentheses is kept: |1790 (s) (C=O)|, |171 (100) [M+H]+|.
+A value with a decimal comma is braced: |{8,2}|.
+Options in parentheses after the label, such as \opt{method}, are left out with their parentheses if not given.
 
-\textbf{Labels} exist in English, German and French; other languages use English.
-\texttt{lang} on the environment or \texttt{analytics/lang} overrides the document language for the module's own output (labels, decimal markers, \texttt{appearance}, \texttt{iupac}).
-In German, for example, \texttt{nmr} prints as $^{1}$H-NMR, \texttt{mp} as Schmp.\ and \texttt{ea} as Elementaranalyse; in French as RMN $^{1}$H, F and Anal.\ \'el\'em.
-Input works when French \texttt{babel} makes \texttt{;} and \texttt{:} active.
+\paragraph{Technique options}
+For \opt{nmr}, \opt{reference} is the reference standard, printed as given, such as |reference=TMS| or |reference=Me\textsubscript{4}Si|.
+For \opt{mp}, \opt{from} is the recrystallization solvent: ``(from EtOH)'', German ``aus'', French ``dans''.
+Ions print as given, except that a final |+| or |-|, optionally after a number (|2+|), is set as a superscript.
 
-\textbf{Shortcuts} such as \verb|\NMR| and \verb|\HRMS| exist only on request and only inside the environment:
-\verb|\cmpdsetup{analytics/shortcuts={nmr, hrms}}| (preamble only).
-The shortcut names are \verb|\NMR|, \verb|\IR|, \verb|\MS|, \verb|\HRMS|, \verb|\EA|, \verb|\MP|, \verb|\BP|, \verb|\Rf|, \verb|\OptRot| and \verb|\UV|; each takes \verb|[<opts>]{<data>}|.
-Outside the environment, definitions by the author or another package are unchanged.
+\paragraph{Calculated masses}
+Calculated masses are never filled in.
+The database field \opt{exact-mass} is the mass of the neutral molecule and is never used as the mass of an ion; a missing \opt{calcd} gives a warning.
 
-\textbf{User techniques} are declared in the preamble:
+\paragraph{Formulas}
+Formulas (\opt{hrms}, \opt{ea}, |\data{formula}| and solvents from the database) use \opt{names/formula-cmd} if the \opt{names} module is loaded and the key is set, and otherwise print as given.
+The examples assume |names/formula-cmd=\ch|.
+All techniques except $R_\mathrm{f}$ are arranged by the style keys of the template (Section~\ref{sec:analytics-templates}).
+
+\paragraph{Labels}
+Labels exist in English, German and French; other languages use English.
+\opt{lang} on the environment or \opt{analytics/lang} overrides the document language for the module's own output (labels, decimal markers, \opt{appearance}, \opt{iupac}).
+In German, for example, \opt{nmr} prints as $^{1}$H-NMR, \opt{mp} as Schmp.\ and \opt{ea} as Elementaranalyse; in French as RMN $^{1}$H, F and Anal.\ \'el\'em.
+Input works when French \pkg{babel} makes |;| and |:| active.
+
+\begin{function}{\NMR, \IR, \MS, \HRMS, \EA, \MP, \BP, \Rf, \OptRot, \UV}
+  \begin{syntax}
+    \cs{NMR}\oarg{options}\marg{data}
+  \end{syntax}
+  Shortcuts for \cs{technique}; each takes \oarg{options}\marg{data}.
+  They exist only on request, with |\cmpdsetup{analytics/shortcuts={nmr, hrms}}| (preamble only), and only inside the environment.
+  Outside the environment, definitions by the author or another package are unchanged.
+\end{function}
+
+\begin{function}{\DeclareCompoundTechnique}
+  \begin{syntax}
+    \cs{DeclareCompoundTechnique}\marg{name}\marg{options}
+  \end{syntax}
+  Declares a technique of your own; preamble only.
+  The options are \opt{label} and \opt{label-en}, \opt{label-de} and \opt{label-fr} for the languages (default: \opt{label}, then the name of the technique), \opt{shortcut} and \opt{format}.
+  \opt{format} is a command with two arguments: the options as written and the data.
+  Without \opt{format}, the data prints as given.
+  Like the built-in shortcuts, \opt{shortcut} takes effect only if the technique is listed in \opt{analytics/shortcuts}.
+  Built-in techniques cannot be redefined.
+\end{function}
+
 \begin{lstlisting}[language={[LaTeX]TeX}]
 \NewDocumentCommand\xrdformat{m m}{2$\theta$ = #2 (#1)}
 \DeclareCompoundTechnique{xrd}{
@@ -512,92 +865,97 @@ Outside the environment, definitions by the author or another package are unchan
   format = \xrdformat,
 }
 \end{lstlisting}
-\texttt{format} is a command with two arguments: the options as written and the data.
-Without \texttt{format}, the data prints as given.
-Like the built-in shortcuts, \texttt{shortcut} takes effect only if the technique is listed in \texttt{analytics/shortcuts}.
-Built-in techniques cannot be redefined.
 
 \subsection{NMR Signals}
 \label{sec:analytics-nmr}
 
-\verb|\peak[<keys>]{<shift>}| stores one signal; the shift is a number or a range \verb|7.31--7.20|.
-At the end of the \texttt{nmr} data, the template prints all signals.
+\begin{function}{\peak}
+  \begin{syntax}
+    \cs{peak}\oarg{options}\marg{shift}
+  \end{syntax}
+  Stores one signal; the shift is a number or a range |7.31--7.20|.
+  At the end of the \opt{nmr} data, the template prints all signals.
+\end{function}
 
 \begin{center}
 \small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}p{6.6cm}>{\raggedright\arraybackslash}p{5.7cm}@{}}
+\begin{tabular}{@{}P{0.12}P{0.46}P{0.35}@{}}
 \toprule
 Key & Meaning & Warning if missing \\
 \midrule
-\texttt{m} & multiplicity as printed: \texttt{d}, \texttt{dd}, \texttt{br s} & for $^{1}$H \\
-\texttt{J} & coupling constants in Hz & if \texttt{m} consists of the letters \texttt{d}, \texttt{t}, \texttt{q} \\
-\texttt{int} & number of nuclei & for $^{1}$H \\
-\texttt{assign} & assignment, any \LaTeX{} text & never \\
-\texttt{note} & free text at the end of the signal & never \\
+\opt{m} & multiplicity as printed: |d|, |dd|, |br s| & for $^{1}$H \\
+\opt{J} & coupling constants in Hz & if \opt{m} consists of the letters |d|, |t|, |q| \\
+\opt{int} & number of nuclei & for $^{1}$H \\
+\opt{assign} & assignment, any \LaTeX{} text & never \\
+\opt{note} & free text at the end of the signal & never \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\begin{itemize}
-  \item \textbf{Couplings to named nuclei:} \verb|J={8.2, \J[2;C,F]{14.2}}| prints the second value as $^{2}J_\mathrm{C,F}$ = 14.2\,Hz.
-The number of bonds may be empty (\verb|\J[;C,F]{14.2}|), and nuclei may carry a mass number (\verb|\J[1;13C,19F]{248.1}|).
-A single such coupling needs no braces: \verb|J=\J[2;C,F]{14.2}|; a list of several values does.
-  \item \textbf{Empty values} such as \verb|int={}| count as missing.
-Missing values give one warning per signal; \verb|\cmpdsetup{analytics/check=false}| turns these warnings off.
-  \item \textbf{Only \texttt{\textbackslash peak}} may appear in the \texttt{nmr} data, apart from spaces and blank lines.
+\begin{function}{\J}
+  \begin{syntax}
+    \cs{J}\oarg{bonds;nuclei}\marg{value}
+  \end{syntax}
+  A coupling to named nuclei, inside the \opt{J} key of \cs{peak}: |J={8.2, \J[2;C,F]{14.2}}| prints the second value as $^{2}J_\mathrm{C,F}$ = 14.2\,Hz.
+  The number of bonds may be empty (|\J[;C,F]{14.2}|), and nuclei may carry a mass number (|\J[1;13C,19F]{248.1}|).
+  A single such coupling needs no braces: |J=\J[2;C,F]{14.2}|; a list of several values does.
+\end{function}
+
+Empty values such as |int={}| count as missing.
+Missing values give one warning per signal; |\cmpdsetup{analytics/check=false}| turns these warnings off.
+Only \cs{peak} may appear in the \opt{nmr} data, apart from spaces and blank lines.
 Other text is an error that shows the text, and the rest of the spectrum is skipped.
-Put a whole \verb|\technique| in a separate file if you want to \verb|\input| it.
-  \item Without \texttt{nucleus}, the spectrum is not printed, and an error names the compound.
-\end{itemize}
+Put a whole \cs{technique} in a separate file if you want to \tn{input} it.
+Without \opt{nucleus}, the spectrum is not printed, and an error names the compound.
 
 \subsection{Templates}
 \label{sec:analytics-templates}
 
-\verb|\cmpdsetup{analytics/template=<name>}| selects the template for the document; the built-in templates are \texttt{thesis} (the default), \texttt{acs}, \texttt{wiley} and \texttt{rsc}.
+|\cmpdsetup{analytics/template=|\meta{name}|}| selects the template for the document; the built-in templates are \opt{thesis} (the default), \opt{acs}, \opt{wiley} and \opt{rsc}.
 
 \begin{center}
 \small
-\begin{tabular}{@{}lp{11.6cm}@{}}
+\begin{tabular}{@{}P{0.13}P{0.83}@{}}
 \toprule
 Template & $^{1}$H NMR output \\
 \midrule
-\texttt{thesis} & label column: $^{1}$H NMR; text: (400\,MHz, CDCl$_3$) $\delta$ 7.42 (d, $J$ = 8.2\,Hz, 2H, Ar-H) \\
-\texttt{acs} & $^{1}$H NMR (CDCl$_3$, 400\,MHz): $\delta$ 7.42 (d, 2H, $J$ = 8.2\,Hz, Ar-H) \\
-\texttt{wiley} & $^{1}$H NMR (400\,MHz, CDCl$_3$, 25\,\textdegree C, TMS, ppm): $\delta$=7.42 (d, $J$=8.2\,Hz, 2H; Ar-H), 7.31--7.20 (m, 4H) \\
-\texttt{rsc} & $\delta_\mathrm{H}$(400\,MHz; CDCl$_3$; Me$_4$Si) 7.42 (2~H, d, $J$ 8.2, Ar-H) and 7.31--7.20 (4~H, m) \\
-\texttt{acs}, $^{13}$C & $^{13}$C\{$^{1}$H\} NMR (CDCl$_3$, 101\,MHz): $\delta$ 162.3 (d, $^{1}J_\mathrm{C,F}$ = 248.1\,Hz), 128.4 \\
+\opt{thesis} & label column: $^{1}$H NMR; text: (400\,MHz, CDCl$_3$) $\delta$ 7.42 (d, $J$ = 8.2\,Hz, 2H, Ar-H) \\
+\opt{acs} & $^{1}$H NMR (CDCl$_3$, 400\,MHz): $\delta$ 7.42 (d, 2H, $J$ = 8.2\,Hz, Ar-H) \\
+\opt{wiley} & $^{1}$H NMR (400\,MHz, CDCl$_3$, 25\,\textdegree C, TMS, ppm): $\delta$=7.42 (d, $J$=8.2\,Hz, 2H; Ar-H), 7.31--7.20 (m, 4H) \\
+\opt{rsc} & $\delta_\mathrm{H}$(400\,MHz; CDCl$_3$; Me$_4$Si) 7.42 (2~H, d, $J$ 8.2, Ar-H) and 7.31--7.20 (4~H, m) \\
+\opt{acs}, $^{13}$C & $^{13}$C\{$^{1}$H\} NMR (CDCl$_3$, 101\,MHz): $\delta$ 162.3 (d, $^{1}J_\mathrm{C,F}$ = 248.1\,Hz), 128.4 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\texttt{thesis} uses block layout: each technique is a paragraph with its label in a column on the left, and free text may stand before the first technique.
+\opt{thesis} uses block layout: each technique is a paragraph with its label in a column on the left, and free text may stand before the first technique.
 The other templates use run-in layout: the techniques form one paragraph, each followed by a full stop, as long as the source has no blank line between them.
 Both layouts break across pages, also in two-column documents.
 The other techniques follow the styles of the template (F stands for the formula):
 
 \begin{center}
 \small
-\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{12.6cm}@{}}
+\begin{tabular}{@{}P{0.11}P{0.85}@{}}
 \toprule
 Style & Output \\
 \midrule
-\texttt{default} & HRMS (ESI): $m/z$ [M+H]$^{+}$ calcd for F 289.0597, found 289.0601 \newline
+\opt{default} & HRMS (ESI): $m/z$ [M+H]$^{+}$ calcd for F 289.0597, found 289.0601 \newline
 Anal.: calcd for F: C 72.85, H 4.32; found: C 72.61, H 4.40 \newline
 $[\alpha]_\mathrm{D}^{20}$ = +12.3 ($c$ 1.00, MeOH) \newline
 IR (KBr): $\tilde{\nu}$ = 1780 (vs), 1790 (s) (C=O)\,cm$^{-1}$ \newline
 MS (EI): $m/z$ = 183 (M+, 41), 168 (38) \newline
 UV-Vis (EtOH): $\lambda_\mathrm{max}$ ($\varepsilon$) = 228 (40\,900), 262\,nm \newline
 mp: 75\,\textdegree C (from EtOH) \\
-\texttt{acs} & HRMS (ESI) $m/z$: [M+H]$^{+}$ Calcd for F 289.0597; Found 289.0601 \newline
+\opt{acs} & HRMS (ESI) $m/z$: [M+H]$^{+}$ Calcd for F 289.0597; Found 289.0601 \newline
 Anal.\ Calcd for F: C, 72.85; H, 4.32. Found: C, 72.61; H, 4.40 \newline
 $[\alpha]_\mathrm{D}^{20}$ +12.3 ($c$ 1.00, MeOH) \\
-\texttt{wiley} & HRMS (ESI) $m/z$ calcd for F: 289.0597 [M+H]$^{+}$; found: 289.0601 \newline
+\opt{wiley} & HRMS (ESI) $m/z$ calcd for F: 289.0597 [M+H]$^{+}$; found: 289.0601 \newline
 Elemental analysis calcd for F: C 72.85, H 4.32, found: C 72.61, H 4.40 \newline
 $[\alpha]_\mathrm{D}^{20}$=+12.3 ($c$=1.00 in MeOH) \newline
 IR (KBr, cm$^{-1}$): $\tilde{\nu}$=1780 (vs), 1790 (s) (C=O) \newline
 MS (EI, 70 eV) $m/z$ (\%): 173 (32), 171 (100) [M+H]+ \newline
 UV/Vis (EtOH, nm (mol$^{-1}$\,dm$^{3}$\,cm$^{-1}$)): $\lambda_\mathrm{max}$ ($\varepsilon$)=228 (40\,900), 262 \\
-\texttt{rsc} & (Found: C, 72.61; H, 4.40. F requires C, 72.85; H, 4.32\%) \newline
+\opt{rsc} & (Found: C, 72.61; H, 4.40. F requires C, 72.85; H, 4.32\%) \newline
 $[\alpha]_\mathrm{D}^{20}$ +12.3 ($c$ 1.00 in MeOH) \newline
 $\nu_\mathrm{max}$(KBr)/cm$^{-1}$ 3460 and 3330 (NH), 2200 (conj.\ CN) \newline
 MS (EI) $m/z$ 183 (M+, 41\%), 168 (38) \newline
@@ -609,63 +967,69 @@ mp 75\,\textdegree C (from EtOH) \\
 
 \noindent
 Parts that are not given are left out with their punctuation.
-A template uses the \texttt{default} style where the table shows none: \texttt{thesis} everywhere, \texttt{acs} for IR, MS, UV-Vis and mp, \texttt{wiley} for mp, and \texttt{rsc} for HRMS.
-\texttt{rsc} prints elemental analysis without a label in run-in layout, and ``Calc.:'' instead of ``F requires'' if no formula is given.
-The percent sign of MS (\texttt{wiley}: ``(\%)'' after $m/z$; \texttt{rsc}: after the first intensity) and the $\varepsilon$ unit of UV-Vis print only if a remark is an intensity or an $\varepsilon$, that is, if its part after the last comma is a number: \texttt{41} and \texttt{M+, 41} are, \texttt{CO2} and \texttt{sh} are not.
+A template uses the \opt{default} style where the table shows none: \opt{thesis} everywhere, \opt{acs} for IR, MS, UV-Vis and mp, \opt{wiley} for mp, and \opt{rsc} for HRMS.
+\opt{rsc} prints elemental analysis without a label in run-in layout, and ``Calc.:'' instead of ``F requires'' if no formula is given.
+The percent sign of MS (\opt{wiley}: ``(\%)'' after $m/z$; \opt{rsc}: after the first intensity) and the $\varepsilon$ unit of UV-Vis print only if a remark is an intensity or an $\varepsilon$, that is, if its part after the last comma is a number: |41| and |M+, 41| are, |CO2| and |sh| are not.
 
-\textbf{Journal guidelines.}
-\texttt{acs} follows the author guidelines of The Journal of Organic Chemistry and Organic Letters (December 2026), \texttt{wiley} those of Angewandte Chemie, and \texttt{rsc} the RSC guide to the presentation of experimental data.
-These differences remain:
-\begin{itemize}
-  \item An ion prints as typed: type \verb|ion={[M + Na]+}| for ACS's spaced form. In MS remarks there is no automatic superscript: type \verb|[M+H]\textsuperscript{+}|.
-  \item RSC gives $J$ without unit and states the unit once in the Experimental section; write that sentence yourself.
-  \item The module does not group IR bands: type RSC's ``3460 and 3330 (NH)'' as it stands.
-  \item Wiley's ``mp: 90.2--91.2\textdegree C'' has no space before \textdegree C; siunitx sets a thin space.
-  \item Yield, refractive index and mixed melting point are not techniques of the module.
-\end{itemize}
+\paragraph{Journal guidelines}
+\opt{acs} follows the author guidelines of The Journal of Organic Chemistry and Organic Letters (December 2026), \opt{wiley} those of Angewandte Chemie, and \opt{rsc} the RSC guide to the presentation of experimental data.
+Some differences remain.
+An ion prints as typed, so type |ion={[M + Na]+}| for ACS's spaced form; in MS remarks there is no automatic superscript, so type |[M+H]\textsuperscript{+}|.
+RSC gives $J$ without unit and states the unit once in the Experimental section; write that sentence yourself.
+The module does not group IR bands: type RSC's ``3460 and 3330 (NH)'' as it stands.
+Wiley's ``mp: 90.2--91.2\textdegree C'' has no space before \textdegree C; \pkg{siunitx} sets a thin space.
+Yield, refractive index and mixed melting point are not techniques of the module.
 Journals change their guidelines, so check the result against the current guidelines of your journal, and adjust the template if needed.
 
-\verb|\DeclareCompoundCharacterizationTemplate{<name>}{<keys>}| (preamble only) declares a template; \texttt{inherit=<name>} starts from an existing one.
+\begin{function}{\DeclareCompoundCharacterizationTemplate}
+  \begin{syntax}
+    \cs{DeclareCompoundCharacterizationTemplate}\marg{name}\marg{options}
+  \end{syntax}
+  Declares a template; preamble only.
+  |inherit=|\meta{name} starts from an existing one.
+\end{function}
 
 \begin{center}
 \small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{10.9cm}@{}}
+\begin{tabular}{@{}P{0.25}P{0.71}@{}}
 \toprule
 Key & Meaning \\
 \midrule
-\texttt{layout} & \texttt{block} or \texttt{run-in} \\
-\texttt{label-width}, \texttt{label-format} & width and font of the label column (block layout; \texttt{thesis}: \texttt{7em}, \verb|\normalfont|) \\
-\texttt{heading-format} & the compound number, with the placeholder \texttt{\{number\}}; \texttt{thesis}: \verb|\textbf{{number}}\par|, others: \verb|\textbf{{number}}:~| \\
-\texttt{technique-end} & text after each technique and after \verb|\data| (\texttt{.} in run-in templates) \\
-\texttt{nmr-header} & start of an NMR spectrum, with \texttt{\{label\}} (such as $^{1}$H NMR), \texttt{\{conditions\}} and \texttt{\{element\}} (such as H); \texttt{acs}: \verb|{label} ({conditions}): $\delta$| \\
-\texttt{header-sep} & text between \texttt{nmr-header} and the first signal (a space; \texttt{wiley}: empty) \\
-\texttt{conditions} & order of the conditions: list of \texttt{freq}, \texttt{solvent}, \texttt{temperature}, \texttt{reference}, \texttt{ppm}; \texttt{acs}: \texttt{solvent, freq, temperature, reference}; \texttt{wiley} adds \texttt{ppm} \\
-\texttt{temperature-unit} & \texttt{K} or \texttt{C} for the NMR temperature; \texttt{wiley}: \texttt{C} \\
-\texttt{conditions-sep} & text between two conditions (\verb|,~|; \texttt{rsc}: \verb|;~|) \\
-\texttt{decoupled} & nuclei whose label shows \{$^{1}$H\}; \texttt{acs}: \texttt{13C} \\
-\texttt{peak-order} & list of \texttt{m}, \texttt{J}, \texttt{int}, \texttt{assign}; \texttt{acs}: \texttt{m, int, J, assign}; \texttt{rsc}: \texttt{int, m, J, assign} \\
-\texttt{peak-sep}, \texttt{value-sep} & text between two signals, and between two values of a signal (\verb|,~|) \\
-\texttt{last-peak-sep} & text before the last signal, with \texttt{\{and\}} for the localized ``and''; \texttt{peak-sep} if not set; \texttt{rsc}: a space, \texttt{\{and\}}, a space \\
-\texttt{assign-sep} & text before the assignment; \texttt{value-sep} if not set; \texttt{wiley}: \verb|;~| \\
-\texttt{j-format} & one group of couplings, with \texttt{\{symbol\}}, \texttt{\{values\}} and \texttt{\{unit\}}; \texttt{acs}: \verb|{symbol} = {values}\,{unit}|, \texttt{rsc}: \verb|{symbol} {values}| \\
-\texttt{int-format} & number of nuclei, with \texttt{\{n\}} and \texttt{\{element\}}; \texttt{rsc}: \verb|{n}~{element}| \\
-\texttt{hrms-style} & \texttt{default}, \texttt{acs} or \texttt{wiley} (see above) \\
-\texttt{ea-style}, \texttt{rotation-style} & \texttt{default}, \texttt{acs}, \texttt{wiley} or \texttt{rsc} \\
-\texttt{ir-style}, \texttt{ms-style}, \texttt{uvvis-style} & \texttt{default}, \texttt{wiley} or \texttt{rsc} \\
-\texttt{mp-style} & \texttt{default} or \texttt{rsc} (also for bp) \\
+\opt{layout} & \opt{block} or \opt{run-in} \\
+\opt{label-width}, \opt{label-format} & width and font of the label column (block layout; \opt{thesis}: |7em|, \tn{normalfont}) \\
+\opt{heading-format} & the compound number, with the placeholder |{number}|; \opt{thesis}: |\textbf{{number}}\par|, others: |\textbf{{number}}:~| \\
+\opt{technique-end} & text after each technique and after \cs{data} (|.| in run-in templates) \\
+\opt{nmr-header} & start of an NMR spectrum, with |{label}| (such as $^{1}$H NMR), |{conditions}| and |{element}| (such as H); \opt{acs}: |{label} ({conditions}): $\delta$| \\
+\opt{header-sep} & text between \opt{nmr-header} and the first signal (a space; \opt{wiley}: empty) \\
+\opt{conditions} & order of the conditions: list of \opt{freq}, \opt{solvent}, \opt{temperature}, \opt{reference}, \opt{ppm}; \opt{acs}: |solvent, freq, temperature, reference|; \opt{wiley} adds \opt{ppm} \\
+\opt{temperature-unit} & |K| or |C| for the NMR temperature; \opt{wiley}: |C| \\
+\opt{conditions-sep} & text between two conditions (|,~|; \opt{rsc}: |;~|) \\
+\opt{decoupled} & nuclei whose label shows \{$^{1}$H\}; \opt{acs}: |13C| \\
+\opt{peak-order} & list of \opt{m}, \opt{J}, \opt{int}, \opt{assign}; \opt{acs}: |m, int, J, assign|; \opt{rsc}: |int, m, J, assign| \\
+\opt{peak-sep}, \opt{value-sep} & text between two signals, and between two values of a signal (|,~|) \\
+\opt{last-peak-sep} & text before the last signal, with |{and}| for the localized ``and''; \opt{peak-sep} if not set; \opt{rsc}: a space, |{and}|, a space \\
+\opt{assign-sep} & text before the assignment; \opt{value-sep} if not set; \opt{wiley}: |;~| \\
+\opt{j-format} & one group of couplings, with |{symbol}|, |{values}| and |{unit}|; \opt{acs}: |{symbol} = {values}\,{unit}|, \opt{rsc}: |{symbol} {values}| \\
+\opt{int-format} & number of nuclei, with |{n}| and |{element}|; \opt{rsc}: |{n}~{element}| \\
+\opt{hrms-style} & \opt{default}, \opt{acs} or \opt{wiley} (see above) \\
+\opt{ea-style}, \opt{rotation-style} & \opt{default}, \opt{acs}, \opt{wiley} or \opt{rsc} \\
+\opt{ir-style}, \opt{ms-style}, \opt{uvvis-style} & \opt{default}, \opt{wiley} or \opt{rsc} \\
+\opt{mp-style} & \opt{default} or \opt{rsc} (also for bp) \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\texttt{\{conditions\}} lists the frequency (MHz), the solvent, the temperature and the reference standard that are given, in the order of \texttt{conditions}; \texttt{ppm} is printed only together with another condition.
-A template of your own with a \texttt{conditions} list that lacks \texttt{reference} does not print it.
-The temperature is given in kelvin. With \verb|temperature-unit=C| a plain decimal is printed in degrees Celsius, rounded to as many decimals as the input has: \texttt{298} gives 25\,\textdegree C, \texttt{298.2} gives 25.1\,\textdegree C and \texttt{298.15} gives 25.00\,\textdegree C. Other input, such as \texttt{298(1)}, stays in kelvin. (siunitx does not convert units.)
-\texttt{last-peak-sep} is inherited with \texttt{inherit}, also when \texttt{peak-sep} is changed.
-If no condition is given, \texttt{\{conditions\}} is left out together with the parentheses directly around it.
-With \verb|decoupled=true| or \verb|decoupled=false| on an \texttt{nmr} technique, the spectrum's label shows \{$^{1}$H\} or not, whatever the template's list says.
-Key values lose their outer spaces, so write a space at the start or end of a value as \verb|~|, such as \verb|header-sep = {~}|.
+|{conditions}| lists the frequency (MHz), the solvent, the temperature and the reference standard that are given, in the order of \opt{conditions}; \opt{ppm} is printed only together with another condition.
+A template of your own with a \opt{conditions} list that lacks \opt{reference} does not print it.
+If no condition is given, |{conditions}| is left out together with the parentheses directly around it.
+The temperature is given in kelvin.
+With |temperature-unit=C| a plain decimal is printed in degrees Celsius, rounded to as many decimals as the input has: |298| gives 25\,\textdegree C, |298.2| gives 25.1\,\textdegree C and |298.15| gives 25.00\,\textdegree C.
+Other input, such as |298(1)|, stays in kelvin. (\pkg{siunitx} does not convert units.)
+\opt{last-peak-sep} is inherited with \opt{inherit}, also when \opt{peak-sep} is changed.
+With |decoupled=true| or |decoupled=false| on an \opt{nmr} technique, the spectrum's label shows \{$^{1}$H\} or not, whatever the template's list says.
+Key values lose their outer spaces, so write a space at the start or end of a value as |~|, such as |header-sep = {~}|.
 Missing signal values are left out with their separators.
-\texttt{\{symbol\}} is $J$ for the plain couplings; each coupling to named nuclei forms its own group.
+|{symbol}| is $J$ for the plain couplings; each coupling to named nuclei forms its own group.
 
 \begin{lstlisting}[language={[LaTeX]TeX}]
 \DeclareCompoundCharacterizationTemplate{mythesis}{
@@ -676,40 +1040,47 @@ Missing signal values are left out with their separators.
 \end{lstlisting}
 
 \subsection{Database Properties and Solvents}
+\label{sec:analytics-data}
 
-\verb|\data{<list>}| prints stored properties in the order given, with localized labels.
-Allowed names are \texttt{appearance}, \texttt{formula}, \texttt{mw}, \texttt{exact-mass}, \texttt{mp}, \texttt{bp}, \texttt{cas} and \texttt{iupac} (Section~\ref{sec:fields}).
-\verb|\data{mp=142--144}| prints the given value instead of the stored one; the stored \texttt{mp-dec} and \texttt{mp-pressure} are then ignored, because they belong to the stored value (likewise for \texttt{bp}).
+\begin{function}{\data}
+  \begin{syntax}
+    \cs{data}\marg{list}
+  \end{syntax}
+  Prints stored properties in the order given, with localized labels.
+  Allowed names are \opt{appearance}, \opt{formula}, \opt{mw}, \opt{exact-mass}, \opt{mp}, \opt{bp}, \opt{cas} and \opt{iupac} (Section~\ref{sec:fields}).
+  |\data{mp=142--144}| prints the given value instead of the stored one; the stored \opt{mp-dec} and \opt{mp-pressure} are then ignored, because they belong to the stored value (likewise for \opt{bp}).
+\end{function}
+
 A property that the database lacks gives a warning; with an empty ID, every property needs a value.
 Properties that are not listed are not printed, so adding a field to the database never changes the output.
-A property printed by \verb|\data| and by a technique prints twice.
+A property printed by \cs{data} and by a technique prints twice.
 
-A \texttt{solvent} value that is a compound ID in the database prints its \texttt{formula}, else its \texttt{acronym}, else its name, and gets no number.
+A \opt{solvent} value that is a compound ID in the database prints its \opt{formula}, else its \opt{acronym}, else its name, and gets no number.
 Otherwise, these deuterated solvents print with subscripts without any setup:
-\texttt{CDCl3}, \texttt{DMSO-d6}, \texttt{C6D6}, \texttt{CD2Cl2}, \texttt{MeOD} (CD$_3$OD), \texttt{THF-d8}, \texttt{acetone-d6}, \texttt{toluene-d8}, \texttt{CD3CN} and \texttt{D2O}.
+|CDCl3|, |DMSO-d6|, |C6D6|, |CD2Cl2|, |MeOD| (CD$_3$OD), |THF-d8|, |acetone-d6|, |toluene-d8|, |CD3CN| and |D2O|.
 Any other text prints as given.
-A database entry takes precedence over this table: an entry \texttt{CDCl3} prints its \texttt{formula} with subscripts only if \texttt{names/formula-cmd} is set.
+A database entry takes precedence over this list: an entry |CDCl3| prints its \opt{formula} with subscripts only if \opt{names/formula-cmd} is set.
 
 \subsection{Numbers, Units and Options}
 
-\texttt{siunitx} prints all numbers, with the decimal marker of the document language; trailing zeros are kept.
-A value is a number, a range \verb|<number>--<number>| or a bound \verb|>|/\verb|<| followed by a number; any other text, such as a stored \texttt{mp} of \texttt{ca.~142}, prints as given, without unit.
-The units are fixed: MHz for \texttt{freq}, Hz for \texttt{J}, K for the NMR temperature and \textdegree C for the rotation temperature, cm$^{-1}$ for IR, \textdegree C for \texttt{mp} and \texttt{bp}, nm for UV-Vis and g\,mol$^{-1}$ for \texttt{mw}; \texttt{conc} is in g per 100\,mL and \texttt{pressure} prints as written.
-The unit of \texttt{J} is formatted once per spectrum and placed at \texttt{\{unit\}} of \texttt{j-format}, so \texttt{siunitx} unit options affect it only if they are set before the spectrum.
+\pkg{siunitx} prints all numbers, with the decimal marker of the document language; trailing zeros are kept.
+A value is a number, a range \meta{number}|--|\meta{number} or a bound |>|/|<| followed by a number; any other text, such as a stored \opt{mp} of |ca.~142|, prints as given, without unit.
+The units are fixed: MHz for \opt{freq}, Hz for \opt{J}, K for the NMR temperature (\textdegree C with the template key |temperature-unit=C|) and \textdegree C for the rotation temperature, cm$^{-1}$ for IR, \textdegree C for \opt{mp} and \opt{bp}, nm for UV-Vis and g\,mol$^{-1}$ for \opt{mw}; \opt{conc} is in g per 100\,mL and \opt{pressure} prints as written.
+The unit of \opt{J} is formatted once per spectrum and placed at |{unit}| of \opt{j-format}, so \pkg{siunitx} unit options affect it only if they are set before the spectrum.
 
 \begin{center}
 \small
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}p{9.5cm}@{}}
+\begin{tabular}{@{}P{0.33}P{0.63}@{}}
 \toprule
-Key for \verb|\cmpdsetup| & Meaning \\
+Key for \cs{cmpdsetup} & Meaning \\
 \midrule
-\texttt{analytics/template} & template name; default \texttt{thesis} \\
-\texttt{analytics/heading} & \texttt{number} (default) or \texttt{none} \\
-\texttt{analytics/shortcuts} & techniques whose shortcuts are defined; preamble only; default empty \\
-\texttt{analytics/lang} & language of the module's output; default: the document language \\
-\texttt{analytics/siunitx} & \texttt{siunitx} options for all environments, applied before the \texttt{siunitx} option of the environment \\
-\texttt{analytics/check} & \texttt{false} turns off the warnings for missing signal values; default \texttt{true} \\
-\texttt{analytics-json/frozen-file} & file name of the frozen data (Section~\ref{sec:analytics-json}); preamble only \\
+\opt{analytics/template} & template name; default \opt{thesis} \\
+\opt{analytics/heading} & \opt{number} (default) or \opt{none} \\
+\opt{analytics/shortcuts} & techniques whose shortcuts are defined; preamble only; default empty \\
+\opt{analytics/lang} & language of the module's output; default: the document language \\
+\opt{analytics/siunitx} & \pkg{siunitx} options for all environments, applied before the \opt{siunitx} option of the environment \\
+\opt{analytics/check} & \opt{false} turns off the warnings for missing signal values; default \opt{true} \\
+\opt{analytics-json/frozen-file} & file name of the frozen data (Section~\ref{sec:analytics-json}); preamble only \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -717,9 +1088,14 @@ Key for \verb|\cmpdsetup| & Meaning \\
 \subsection{JSON Import (\texttt{analytics-json})}
 \label{sec:analytics-json}
 
-\verb|\inputcharacterization{<file>}| inside the environment prints the techniques of a JSON file in file order.
-The module loads \texttt{analytics}.
-For the same data, JSON input and typed commands give identical output.
+\begin{function}{\inputcharacterization}
+  \begin{syntax}
+    \cs{inputcharacterization}\marg{file}
+  \end{syntax}
+  Prints the techniques of a JSON file in file order, inside the \env{characterization} environment.
+  The module loads \opt{analytics}.
+  For the same data, JSON input and typed commands give identical output.
+\end{function}
 
 \begin{lstlisting}
 {
@@ -740,61 +1116,122 @@ For the same data, JSON input and typed commands give identical output.
 }
 \end{lstlisting}
 
-\begin{itemize}
-  \item \texttt{"compounds-analytics"} is the format version.
-Version~1 covers 1D NMR only: \texttt{technique} must be \texttt{nmr}.
-  \item \textbf{Fields} (required ones marked *): \texttt{technique}*, \texttt{nucleus}*, \texttt{solvent}, \texttt{freq}, \texttt{temperature}, \texttt{reference}, \texttt{decoupled} (\texttt{true} or \texttt{false}, without quotes) and \texttt{peaks}*; per signal \texttt{shift}* (a number or a list of two), \texttt{m}, \texttt{int}, \texttt{assign}, \texttt{note} and \texttt{J}, a list of numbers or of couplings with \texttt{value}*, \texttt{bonds} and \texttt{nuclei} (a list of two texts).
-  \item \textbf{Numbers are strings,} such as \texttt{"8.20"}: a bare JSON number is an error, because many programs drop trailing zeros.
-  \item \textbf{Text is \LaTeX{} source,} as if typed in the document; unbalanced braces, an unescaped \texttt{\%} and a final backslash are errors.
-Treat JSON files from other people like \texttt{.tex} files.
-  \item \textbf{Errors} name the file, line and column (counted in characters), and nothing from a broken file is printed.
-Unknown fields, missing required fields, wrong types and a higher format version are errors.
-  \item \texttt{compound} is optional; if it differs from the ID of the environment, a warning names both.
-\end{itemize}
+\texttt{"compounds-analytics"} is the format version.
+Version~1 covers 1D NMR only: \opt{technique} must be \opt{nmr}.
+\texttt{compound} is optional; if it differs from the ID of the environment, a warning names both.
 
-\textbf{Submitting to a journal that uses pdfLaTeX.}
-JSON files are read only under \texttt{LuaLaTeX}.
-At the end of each \texttt{LuaLaTeX} run, the module writes the translated data of every JSON file read in that run, with its MD5 checksum, to \texttt{<jobname>.compounds-analytics.tex}.
-On \texttt{pdfLaTeX} and \texttt{XeLaTeX}, \verb|\inputcharacterization| reads this frozen file instead, so the source needs no change: send it together with the frozen file, without the JSON files.
-\begin{itemize}
-  \item If the JSON file is present but has changed since it was frozen, a warning says so; run \texttt{LuaLaTeX} again.
-  \item A file that is not in the frozen file is an error that asks for a \texttt{LuaLaTeX} run.
-  \item If an import failed in a \texttt{LuaLaTeX} run, the frozen file is not rewritten, and a warning says so.
-  \item Only \texttt{LuaLaTeX} writes the frozen file, so a journal's run never overwrites it.
-To use another name, for example if the journal renames the main file, set \texttt{analytics-json/frozen-file} with \verb|\cmpdsetup| in the preamble; the value is expanded, so \verb|\jobname| may be used.
-\end{itemize}
-The Lua code opens files only through \TeX's file search and its access checks, writes no files and needs no \texttt{--shell-escape}.
+\begin{center}
+\small
+\begin{tabular}{@{}P{0.22}P{0.74}@{}}
+\toprule
+Field & Value \\
+\midrule
+\opt{technique}* & |nmr| \\
+\opt{nucleus}* & the nucleus, such as |1H| \\
+\opt{solvent}, \opt{freq}, \opt{temperature}, \opt{reference} & as the options of \cs{technique} \\
+\opt{decoupled} & |true| or |false|, without quotes \\
+\opt{peaks}* & a list of signals with the fields below \\
+\opt{shift}* & a number or a list of two \\
+\opt{m}, \opt{int}, \opt{assign}, \opt{note} & as the keys of \cs{peak} \\
+\opt{J} & a list of numbers or of couplings with \opt{value}*, \opt{bonds} and \opt{nuclei} (a list of two texts) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent
+Required fields are marked~*.
+Numbers are strings, such as \texttt{"8.20"}: a bare JSON number is an error, because many programs drop trailing zeros.
+Text is \LaTeX{} source, as if typed in the document; unbalanced braces, an unescaped |%| and a final backslash are errors.
+Treat JSON files from other people like \file{.tex} files.
+Errors name the file, line and column (counted in characters), and nothing from a broken file is printed.
+Unknown fields, missing required fields, wrong types and a higher format version are errors.
+
+\paragraph{For journals that use pdf\LaTeX}
+JSON files are read only under Lua\LaTeX.
+At the end of each Lua\LaTeX{} run, the module writes the translated data of every JSON file read in that run, with its MD5 checksum, to \meta{jobname}\file{.compounds-analytics.tex}.
+On pdf\LaTeX{} and Xe\LaTeX, \cs{inputcharacterization} reads this frozen file instead, so the source needs no change: send it together with the frozen file, without the JSON files.
+If the JSON file is present but has changed since it was frozen, a warning says so; run Lua\LaTeX{} again.
+A file that is not in the frozen file is an error that asks for a Lua\LaTeX{} run.
+If an import failed in a Lua\LaTeX{} run, the frozen file is not rewritten, and a warning says so.
+Only Lua\LaTeX{} writes the frozen file, so a journal's run never overwrites it.
+To use another name, for example if the journal renames the main file, set \opt{analytics-json/frozen-file} with \cs{cmpdsetup} in the preamble; the value is expanded, so \tn{jobname} may be used.
+The Lua code opens files only through \TeX's file search and its access checks, writes no files and needs no |--shell-escape|.
 
 \subsection{Export from MestReNova}
 
-\texttt{compounds-mnova.qs}, which is part of this package, adds a multiplet reporter called ``LaTeX (compounds)'' to MestReNova~17.
+\file{compounds-mnova.qs}, which is part of this package, adds a multiplet reporter called ``LaTeX (compounds)'' to MestReNova~17.
 Older versions are not supported.
 To install it, copy the file into one of the script folders listed in the MestReNova preferences under \emph{Scripting}, and restart MestReNova.
-\begin{itemize}
-  \item \textbf{Text:} choose ``LaTeX (compounds)'' in the multiplet report dialog.
-The report is one \verb|\technique| line per spectrum, which you can paste into the environment on any engine.
+
+\paragraph{Text}
+Choose ``LaTeX (compounds)'' in the multiplet report dialog.
+The report is one \cs{technique} line per spectrum, which you can paste into the environment on any engine.
 Pasted text is a copy: it does not follow later changes to the spectrum.
-  \item \textbf{Files:} the script functions \texttt{compoundsSaveTex()} and \texttt{compoundsSaveJson()}, run from the \emph{Scripts} menu or a toolbar button, ask for a file name and save the active spectrum as a \texttt{.tex} file for \verb|\input| or as a JSON file for \verb|\inputcharacterization|.
+
+\paragraph{Files}
+The script functions |compoundsSaveTex()| and |compoundsSaveJson()|, run from the \emph{Scripts} menu or a toolbar button, ask for a file name and save the active spectrum as a \file{.tex} file for \tn{input} or as a JSON file for \cs{inputcharacterization}.
 Save the file again after the spectrum changes.
-\end{itemize}
+
+\paragraph{Values}
 The script rounds shifts of $^{1}$H to two decimals and those of other nuclei and all couplings to one decimal, and writes the solvent name that MestReNova reports.
 It writes the number of nuclei only for $^{1}$H and $^{19}$F, as the reporters bundled with MestReNova do.
-A coupling to a nucleus of another element is written as \verb|\J[;C,F]{...}|; the number of bonds is left empty, because MestReNova does not report it.
+A coupling to a nucleus of another element is written as |\J[;C,F]{...}|; the number of bonds is left empty, because MestReNova does not report it.
 If a value cannot be read, the script shows a message that names the signal.
 
 \subsection{Limitations}
-\begin{itemize}
-  \item No value is calculated from the formula: no molecular weights, ion masses or elemental analysis percentages. \texttt{exact-mass} is the mass of the neutral molecule and is never used for ions.
-  \item 2D NMR and crystal structure tables are not supported.
-  \item Signals typed as running text, such as \texttt{7.42 (d, J = 8.2 Hz, 2H)}, are not parsed.
-  \item Labels exist only in English, German and French.
-  \item JSON files are read only under \texttt{LuaLaTeX}, and format version~1 holds only 1D NMR.
-  \item Pasted text from MestReNova does not follow later changes to the spectrum.
-\end{itemize}
 
-\section{Migration Notes (\texttt{chemnum} / \texttt{chemmacros})}
+No value is calculated from the formula: no molecular weights, ion masses or elemental analysis percentages, and \opt{exact-mass}, the mass of the neutral molecule, is never used for ions.
+2D NMR and crystal structure tables are not supported, and signals typed as running text, such as |7.42 (d, J = 8.2 Hz, 2H)|, are not parsed.
+Labels exist only in English, German and French.
+JSON files are read only under Lua\LaTeX, and format version~1 holds only 1D NMR.
+Pasted text from MestReNova does not follow later changes to the spectrum.
 
-Because \texttt{compounds} defines \verb|\cmpdsetup| in core (and \verb|\cmpd| in \texttt{names}), it installs a bidirectional load-time conflict guard against \texttt{chemnum}.
-Note that \texttt{chemmacros} v6 unconditionally loads \texttt{chemnum} internally, so it cannot be combined with \texttt{compounds}; standalone formula packages \texttt{chemformula} (\verb|\ch|) and \texttt{mhchem} (\verb|\ce|) coexist cleanly in any load order.
+\section{List of Compounds as JSON (\texttt{export-json})}
+\label{sec:export-json}
+
+With the \opt{export-json} module, every run writes \meta{jobname}\file{.compounds.json}, a list of all printed compounds in UTF-8, for use by other programs, such as a script that puts the numbers into reaction schemes.
+The module has no commands and no keys.
+
+\begin{lstlisting}
+{
+ "schema_version": 1,
+ "engine": "pdftex",
+ "compounds": [
+ {
+ "canonical_id": "auto1|||",
+ "plain_label": "3",
+ "tex_label": "3",
+ "init_site": null,
+ "first_print_site": {"file": "paper.tex", "line": 24, "page": "1", "abs_page": 1},
+ "used_count": 2
+ }
+ ]
+}
+\end{lstlisting}
+
+\begin{center}
+\small
+\begin{tabular}{@{}P{0.25}P{0.71}@{}}
+\toprule
+Field & Meaning \\
+\midrule
+\opt{engine} & |pdftex|, |xetex| or |luatex| \\
+\opt{canonical\_id} & the compound's key in internal form \\
+\opt{plain\_label} & the number as plain text \\
+\opt{tex\_label} & the \LaTeX{} code of the label \\
+\opt{init\_site} & the file and line of the \cs{cnrinit} that numbered the compound, or |null| \\
+\opt{first\_print\_site} & the file, line and page of the first printed mention; |page| is the page number as printed, |abs_page| counts all pages from 1 \\
+\opt{used\_count} & the number of recorded mentions; \cs{cnrinit} and mentions without a record, such as \cs{cnr*}, do not count \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The compounds are in the order of the list of compounds sorted by number.
+
+\section{Other Chemistry Packages}
+
+\pkg{compounds} and \pkg{chemnum} both define \cs{cmpdsetup} (and \opt{names} defines \cs{cmpd}), so loading both is an error, in either order.
+\pkg{chemmacros} v6 always loads \pkg{chemnum}, so it cannot be used with \pkg{compounds} either.
+The formula packages \pkg{chemformula} (\cs{ch}) and \pkg{mhchem} (\cs{ce}) work with \pkg{compounds} in any order; set \opt{names/formula-cmd} to use them for formulas.
 
 \end{document}

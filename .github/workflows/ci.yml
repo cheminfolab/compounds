@@ -115,6 +115,14 @@ jobs:
             textcase
             hyphen-french
             hyphen-spanish
+            alphalph
+            csquotes
+            enumitem
+            etoolbox
+            fancyvrb
+            hologo
+            hypdoc
+            underscore
 
       - name: Run luacheck on Lua modules
         run: luacheck src/*.lua

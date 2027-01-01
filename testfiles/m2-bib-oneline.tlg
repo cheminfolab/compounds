@@ -1,0 +1,142 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+============================================================
+TEST 1: Several fields on one line
+============================================================
+one:name=[benzene]
+one:formula=[C6H6]
+two:formula=[C7H8]
+two:name=[toluene]
+two:mw=[92.14]
+three:name=[a {nested} name]
+three:name-cap=[A {nested} name]
+three:mw=[78.11]
+three:mp-dec=[true]
+three:cas=[71-43-2]
+four:mw=[18.02]
+four:exact-mass=[18.01]
+four:name=[water]
+four:formula=[H2O]
+five:name=[a name over two lines]
+five:formula=[C2H6O]
+five:cas=[64-17-5]
+six:name=[last]
+seven:name=[seven]
+seven:formula=[C{7}]
+eight:name=[a {nested} name, 95 percent]
+eight:formula=[C8]
+nine:name=[buffer, pH = 7]
+nine:formula=[X]
+nine:appearance=[a b]
+ten:name-cap=[\textit {tert}-Butyl chloride]
+ten:name=[\textit {tert}-butyl chloride]
+ten:formula=[C4H9Cl]
+============================================================
+============================================================
+TEST 2: Names typeset without errors
+============================================================
+============================================================
+=== ERRORS ===
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bib-oneline-bad.bib' (line 3, entry 'bad_concat', field 'name'): '#' string concatenation is not supported.
+Type <return> to continue.
+ ...                                              
+l. ......d_file:n { compounds-bib-oneline-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bib-oneline-bad.bib' (line 6, entry 'bad_trailing', field 'name'): unexpected trailing tokens after field value.
+Type <return> to continue.
+ ...                                              
+l. ......d_file:n { compounds-bib-oneline-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bib-oneline-bad.bib' (line 9, entry 'bad_quote', field 'name'): double-quoted values are not supported; use braces.
+Type <return> to continue.
+ ...                                              
+l. ......d_file:n { compounds-bib-oneline-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bib-oneline-bad.bib' (line 12, entry 'bad_bare', field 'mw'): '#' string concatenation is not supported.
+Type <return> to continue.
+ ...                                              
+l. ......d_file:n { compounds-bib-oneline-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bib-oneline-bad.bib' (line 15, entry 'bad_close', field 'name'): unexpected trailing tokens after entry.
+Type <return> to continue.
+ ...                                              
+l. ......d_file:n { compounds-bib-oneline-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bib-oneline-bad.bib' (line 17, entry 'bad_concat_close', field 'name'): '#' string concatenation is not supported.
+Type <return> to continue.
+ ...                                              
+l. ......d_file:n { compounds-bib-oneline-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bib-oneline-bad.bib' (line 19, entry 'bad_junk_close', field 'name'): unexpected trailing tokens after field value.
+Type <return> to continue.
+ ...                                              
+l. ......d_file:n { compounds-bib-oneline-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bib-oneline-bad.bib' (line 21, entry 'bad_quote_close', field 'name'): double-quoted values are not supported; use braces.
+Type <return> to continue.
+ ...                                              
+l. ......d_file:n { compounds-bib-oneline-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Parse error in 'compounds-bib-oneline-bad.bib' (line 23, entry 'bad_noeq_close'): expected 'field = value' or closing brace.
+Type <return> to continue.
+ ...                                              
+l. ......d_file:n { compounds-bib-oneline-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bib-oneline-bad.bib' (line 27, entry 'bad_verbatim', field 'cas'): verbatim identifier fields must be single-line.
+Type <return> to continue.
+ ...                                              
+l. ......d_file:n { compounds-bib-oneline-bad.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Unsupported .bib syntax in 'compounds-bib-oneline-eof.bib' (line 3, entry 'eof_verbatim', field 'cas'): verbatim identifier fields must be single-line.
+Type <return> to continue.
+ ...                                              
+l. ......d_file:n { compounds-bib-oneline-eof.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+! Package compounds Error: Parse error in 'compounds-bib-oneline-eof.bib' (line 4, entry 'eof_verbatim'): unexpected end of file inside entry.
+Type <return> to continue.
+ ...                                              
+l. ......d_file:n { compounds-bib-oneline-eof.bib }
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
+============================================================
+TEST 3: Fields stored despite errors
+============================================================
+bad_concat:name=MISSING
+bad_trailing:name=[value]
+bad_trailing:formula=MISSING
+bad_quote:formula=[C]
+bad_bare:formula=[C]
+bad_close:name=[x]
+good_a:name=[good a]
+good_b:name=[good b]
+good_c:name=[good c]
+good_d:name=[good d]
+bad_verbatim:cas=MISSING
+bad_verbatim:name=[after verbatim]
+good_e:name=[good e]
+next_file:name=[next file]
+next_file:formula=[X]
+============================================================
