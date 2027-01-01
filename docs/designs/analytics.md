@@ -1,7 +1,7 @@
 # `compounds` 0.3.0: `analytics` Characterization Module and `analytics-json` Importer
 
 *   **Author:** Jan Haase
-*   **Status:** Draft
+*   **Status:** Implemented
 *   **Date:** 2026-12-31
 
 --------------------------------------------------------------------------------
@@ -165,23 +165,24 @@ In the upper part, arrows show the flow of data. In the lower part, an arrow fro
 
 | Name | Shortcut | Options | Data |
 | :--- | :--- | :--- | :--- |
-| `nmr` | `\NMR` | `nucleus`, `freq`, `solvent`, `temperature`, `decoupled` | `\peak` commands only |
+| `nmr` | `\NMR` | `nucleus`, `freq`, `solvent`, `temperature`, `reference`, `decoupled` | `\peak` commands only |
 | `ir` | `\IR` | `method` | list of wavenumbers, each with an optional remark: `1715 (s), 1602` |
 | `ms` | `\MS` | `method` | list of *m/z* values, each with an optional remark: `156 (100), 141 (35)` |
 | `hrms` | `\HRMS` | | keys `method`, `ion`, `formula`, `calcd`, `found` |
 | `ea` | `\EA` | | keys `formula`, `calcd`, `found`: `calcd={C=65.2, H=4.3}` |
-| `mp`, `bp` | `\MP`, `\BP` | `dec`, `pressure` | value, range or bound: `142--144`, `> 300` |
+| `mp`, `bp` | `\MP`, `\BP` | `dec`, `pressure`; `from` for `mp` only | value, range or bound: `142--144`, `> 300` |
 | `rf` | `\Rf` | `eluent` | number |
 | `rotation` | `\OptRot` | `temperature`, `wavelength`, `conc`, `solvent` | number with sign |
 | `uvvis` | `\UV` | `solvent` | list of wavelengths, each with an optional ε: `254 (12000), 310` |
 
-*   **Remarks** follow a value in parentheses. A remark that contains a comma is braced: `1715 ({s, br}), 1602`.
+*   **Remarks** follow a value in parentheses. A comma inside the parentheses does not split the list, so `183 (M+, 41)` is one entry; braces (`1715 ({s, br})`) also work. Text after the parentheses is kept as given: `1790 (s) (C=O)`, `171 (100) [M+H]+`. An entry with a `(` but no `)` prints as given.
 *   **Shortcuts:** `\cmpdsetup{analytics/shortcuts={nmr, hrms}}` enables `\NMR[<options>]{<data>}` and `\HRMS[<options>]{<data>}` inside the environment. The list is empty by default.
-*   **NMR:** `nucleus` is required. Without it the spectrum is not printed, and the error `analytics-missing-nucleus` names the compound. Missing `freq`, `solvent` and `temperature` give no warning. `decoupled=true` (or `decoupled` alone) adds {<sup>1</sup>H} to the label, as in <sup>13</sup>C{<sup>1</sup>H} NMR, and `decoupled=false` leaves it out; without the option, the template's `decoupled` list decides (§5).
+*   **NMR:** `nucleus` is required. Without it the spectrum is not printed, and the error `analytics-missing-nucleus` names the compound. Missing `freq`, `solvent`, `temperature` and `reference` give no warning. `reference` is the reference standard, printed as given (`reference=TMS`, `reference=Me\textsubscript{4}Si`). `decoupled=true` (or `decoupled` alone) adds {<sup>1</sup>H} to the label, as in <sup>13</sup>C{<sup>1</sup>H} NMR, and `decoupled=false` leaves it out; without the option, the template's `decoupled` list decides (§5).
 *   **User techniques:** `\DeclareCompoundTechnique{<name>}{<keys>}` (preamble only) adds a technique with `label`, `label-<lang>`, `shortcut` and `format`. `format` is a command that receives the options as an unprocessed list and the data. Redefining a built-in technique is an error.
 *   **HRMS:** `calcd` has no default. If it is missing, a warning names the ion. The stored `exact-mass` is never used here.
+*   **mp:** `from` is the recrystallization solvent. It prints in the parentheses after the value, as "from EtOH" (German "aus", French "dans"); a solvent name goes through the solvent lookup of §6. `\data{mp}` has no `from`.
 
-**Output.** The table shows the `thesis` template. HRMS, elemental analysis and optical rotation follow the style keys of the template (§5); the other techniques print the same in all templates. In block layout the part before the colon or equals sign goes into the label column. In run-in layout it is printed as shown and followed by `technique-end`. The ten entries of the table above cover the eight techniques of the Goals, because melting and boiling point, and MS and HRMS, are separate entries.
+**Output.** The table shows the `thesis` template. IR, MS, HRMS, elemental analysis, melting and boiling point, optical rotation and UV-Vis follow the style keys of the template (§5); R<sub>f</sub> prints the same in all templates. In block layout the part before the colon or equals sign goes into the label column. In run-in layout it is printed as shown and followed by `technique-end`. The ten entries of the table above cover the eight techniques of the Goals, because melting and boiling point, and MS and HRMS, are separate entries.
 
 | Input | Output (English) |
 | :--- | :--- |
@@ -190,6 +191,7 @@ In the upper part, arrows show the flow of data. In the lower part, an arrow fro
 | `\technique{hrms}{method=ESI, ion={[M+H]+}, formula=C17H13O4, calcd=289.0597, found=289.0601}` | HRMS (ESI): *m*/*z* [M+H]<sup>+</sup> calcd for C<sub>17</sub>H<sub>13</sub>O<sub>4</sub> 289.0597, found 289.0601 |
 | `\technique{ea}{formula=C17H12O4, calcd={C=72.85, H=4.32}, found={C=72.61, H=4.40}}` | Anal.: calcd for C<sub>17</sub>H<sub>12</sub>O<sub>4</sub>: C 72.85, H 4.32; found: C 72.61, H 4.40 |
 | `\technique[dec]{mp}{142--144}` | mp: 142–144 °C (dec.) |
+| `\technique[from=EtOH]{mp}{75}` | mp: 75 °C (from EtOH) |
 | `\technique[pressure=12 mbar]{bp}{85}` | bp: 85 °C (12 mbar) |
 | `\technique{mp}{> 300}` | mp: > 300 °C |
 | `\technique[eluent={hexane/EtOAc 4:1}]{rf}{0.35}` | *R*<sub>f</sub> = 0.35 (hexane/EtOAc 4:1) |
@@ -210,6 +212,11 @@ In the upper part, arrows show the flow of data. In the lower part, an arrow fro
 | `mp`, `bp`, `dec` | mp, bp, dec. | Schmp., Sdp., Zers. | F, Éb, déc. |
 | `rf`, `rotation` | *R*<sub>f</sub>, [α] | *R*<sub>f</sub>, [α] | *R*<sub>f</sub>, [α] |
 | `uvvis` | UV-Vis | UV/Vis | UV-Vis |
+| `hrms`, `ea` (`acs`) | Calcd for; Calcd; Found | Ber. für; Ber.; Gef. | Calc. pour; Calc.; Trouvé |
+| `ea` (`rsc`) | Found; Calc.; requires | Gef.; Ber.; erfordert | Trouvé; Calc.; requiert |
+| `ea` (`wiley`) | Elemental analysis | Elementaranalyse | Analyse élémentaire |
+| `uvvis` (`wiley`) | UV/Vis | UV/Vis | UV/Vis |
+| joiners `and`, `from` | and; from | und; aus | et; dans |
 
 ### 4. NMR Signals
 
@@ -244,19 +251,25 @@ A template is a set of keys. `\DeclareCompoundCharacterizationTemplate{<name>}{<
 | `technique-end` | text after each technique and after `\data` |
 | `nmr-header` | start of an NMR spectrum, with the placeholders `{label}`, `{conditions}` and `{element}` |
 | `header-sep` | text between `nmr-header` and the first signal |
-| `conditions` | order of the conditions: list of `freq`, `solvent`, `temperature`, `ppm` |
+| `conditions` | order of the conditions: list of `freq`, `solvent`, `temperature`, `reference`, `ppm` |
+| `temperature-unit` | `K` or `C`: the unit of the NMR temperature |
 | `conditions-sep` | text between two conditions |
 | `decoupled` | nuclei whose label shows {<sup>1</sup>H}, such as `13C` |
 | `peak-order` | list of `m`, `J`, `int`, `assign` |
 | `peak-sep` | text between two signals |
+| `last-peak-sep` | text before the last signal, with the placeholder `{and}` for the localized word (and, und, et); `peak-sep` if the template and the templates it inherits from do not set it |
 | `value-sep` | text between two values inside a signal |
 | `assign-sep` | text before the assignment; `value-sep` if not set |
 | `j-format` | one group of couplings, with the placeholders `{symbol}`, `{values}` and `{unit}` |
 | `int-format` | number of nuclei, with the placeholders `{n}` and `{element}` |
-| `hrms-style`, `ea-style`, `rotation-style` | `default`, `acs` or `wiley`: the arrangement of HRMS, elemental analysis and optical rotation |
+| `hrms-style` | `default`, `acs` or `wiley`: the arrangement of HRMS |
+| `ea-style`, `rotation-style` | `default`, `acs`, `wiley` or `rsc`: the arrangement of elemental analysis and optical rotation |
+| `ir-style`, `ms-style`, `uvvis-style` | `default`, `wiley` or `rsc`: the arrangement of IR, MS and UV-Vis |
+| `mp-style` | `default` or `rsc`: the arrangement of melting and boiling point |
 
 *   `{label}`: the localized label of the spectrum, such as <sup>1</sup>H NMR.
-*   `{conditions}`: frequency (MHz), solvent and temperature (K), as far as they are given, in the order of `conditions` and separated by `conditions-sep`. `ppm` in `conditions` prints "ppm", but only if another condition is given. If none is given, `{conditions}` is left out together with the parentheses directly around it.
+*   `{conditions}`: frequency (MHz), solvent, temperature and reference standard, as far as they are given, in the order of `conditions` and separated by `conditions-sep`. A template whose own `conditions` list lacks `reference` does not print it. `ppm` in `conditions` prints "ppm", but only if another condition is given. If none is given, `{conditions}` is left out together with the parentheses directly around it.
+*   **Temperature:** The option is in kelvin. With `temperature-unit = C` a plain decimal such as `298` or `298.2` (or `298,2`) is converted to degrees Celsius, T − 273.15, and rounded to as many decimals as the input has, with ties away from zero: 298 gives 25 °C, 298.2 gives 25.1 °C, 298.15 gives 25.00 °C, 273 gives 0 °C. Other input, such as `298(1)`, prints in kelvin. siunitx itself does not convert units.
 *   `{element}`: the element symbol of the nucleus without mass number, such as H.
 *   `{symbol}`: *J* for the group of plain couplings. Each coupling to named nuclei forms its own group with the symbol <sup>n</sup>*J*<sub>X,Y</sub>.
 *   `{values}`: the values of a group, separated by commas. `{unit}`: the unit Hz, formatted by siunitx (§7). `{n}`: the number of nuclei.
@@ -269,17 +282,22 @@ A template is a set of keys. `\DeclareCompoundCharacterizationTemplate{<name>}{<
 | `label-format` | `\normalfont` | `\normalfont` | `\normalfont` | `\normalfont` |
 | `heading-format` | `\textbf{{number}}\par` | `\textbf{{number}}:~` | `\textbf{{number}}:~` | `\textbf{{number}}:~` |
 | `technique-end` | empty | `.` | `.` | `.` |
-| `nmr-header` | `({conditions}) $\delta$` | `{label} ({conditions}): $\delta$` | `{label} ({conditions}): $\delta$=` | `$\delta$\textsubscript{{element}} ({conditions})` |
+| `nmr-header` | `({conditions}) $\delta$` | `{label} ({conditions}): $\delta$` | `{label} ({conditions}): $\delta$=` | `$\delta$\textsubscript{{element}}({conditions})` |
 | `header-sep` | a space | a space | empty | a space |
-| `conditions` | `freq, solvent, temperature` | `solvent, freq, temperature` | `freq, solvent, temperature, ppm` | `freq, solvent, temperature` |
+| `conditions` | `freq, solvent, temperature, reference` | `solvent, freq, temperature, reference` | `freq, solvent, temperature, reference, ppm` | `freq, solvent, temperature, reference` |
+| `temperature-unit` | `K` | `K` | `C` | `K` |
 | `conditions-sep` | `,~` | `,~` | `,~` | `;~` |
 | `decoupled` | empty | `13C` | empty | empty |
 | `peak-order` | `m, J, int, assign` | `m, int, J, assign` | `m, J, int, assign` | `int, m, J, assign` |
 | `peak-sep`, `value-sep` | `,~` | `,~` | `,~` | `,~` |
+| `last-peak-sep` | not set | not set | not set | `~{and}~` |
 | `assign-sep` | `,~` | `,~` | `;~` | `,~` |
 | `j-format` | `{symbol} = {values}\,{unit}` | `{symbol} = {values}\,{unit}` | `{symbol}={values}\,{unit}` | `{symbol} {values}` |
 | `int-format` | `{n}{element}` | `{n}{element}` | `{n}{element}` | `{n}~{element}` |
-| `hrms-style`, `ea-style`, `rotation-style` | `default` | `acs` | `wiley` | `default` |
+| `hrms-style` | `default` | `acs` | `wiley` | `default` |
+| `ea-style`, `rotation-style` | `default` | `acs` | `wiley` | `rsc` |
+| `ir-style`, `ms-style`, `uvvis-style` | `default` | `default` | `wiley` | `rsc` |
+| `mp-style` | `default` | `default` | `default` | `rsc` |
 
 The three run-in templates start from an internal template `@run-in` with `layout`, `heading-format` and `technique-end`, so a change to one of them does not reach the others.
 
@@ -289,24 +307,40 @@ In block layout the label column holds `{label}` for NMR and the label of the ta
 | :--- | :--- |
 | `thesis` | label column: <sup>1</sup>H NMR; text: (400 MHz, CDCl<sub>3</sub>) δ 7.42 (d, *J* = 8.2 Hz, 2H, Ar-H) |
 | `acs` | <sup>1</sup>H NMR (CDCl<sub>3</sub>, 400 MHz): δ 7.42 (d, 2H, *J* = 8.2 Hz, Ar-H) |
-| `wiley` | <sup>1</sup>H NMR (400 MHz, CDCl<sub>3</sub>, ppm): δ=7.42 (d, *J*=8.2 Hz, 2H; Ar-H) |
-| `rsc` | δ<sub>H</sub> (400 MHz; CDCl<sub>3</sub>) 7.42 (2 H, d, *J* 8.2, Ar-H) |
+| `wiley` | <sup>1</sup>H NMR (400 MHz, CDCl<sub>3</sub>, 25 °C, TMS, ppm): δ=7.42 (d, *J*=8.2 Hz, 2H; Ar-H), 7.31–7.20 (m, 4H) |
+| `rsc` | δ<sub>H</sub>(400 MHz; CDCl<sub>3</sub>; Me<sub>4</sub>Si) 7.42 (2 H, d, *J* 8.2, Ar-H) and 7.31–7.20 (4 H, m) |
 | `acs`, <sup>13</sup>C | <sup>13</sup>C{<sup>1</sup>H} NMR (CDCl<sub>3</sub>, 101 MHz): δ 162.3 (d, <sup>1</sup>*J*<sub>C,F</sub> = 248.1 Hz), 128.4 |
 
-| Technique | `default` style | `acs` style | `wiley` style |
-| :--- | :--- | :--- | :--- |
-| HRMS | HRMS (ESI): *m*/*z* [M+H]<sup>+</sup> calcd for F 289.0597, found 289.0601 | HRMS (ESI) *m*/*z*: [M+H]<sup>+</sup> Calcd for F 289.0597; Found 289.0601 | HRMS (ESI) *m*/*z* calcd for F: 289.0597 [M+H]<sup>+</sup>; found: 289.0601 |
-| EA | Anal.: calcd for F: C 72.85, H 4.32; found: C 72.61, H 4.40 | Anal. Calcd for F: C, 72.85; H, 4.32. Found: C, 72.61; H, 4.40 | Elemental analysis calcd for F: C 72.85, H 4.32, found: C 72.61, H 4.40 |
-| Rotation | [α]<sub>D</sub><sup>20</sup> = +12.3 (*c* 1.00, MeOH) | [α]<sub>D</sub><sup>20</sup> +12.3 (*c* 1.00, MeOH) | [α]<sub>D</sub><sup>20</sup>=+12.3 (*c*=1.00 in MeOH) |
+| Technique | `default` style | `acs` style | `wiley` style | `rsc` style |
+| :--- | :--- | :--- | :--- | :--- |
+| HRMS | HRMS (ESI): *m*/*z* [M+H]<sup>+</sup> calcd for F 289.0597, found 289.0601 | HRMS (ESI) *m*/*z*: [M+H]<sup>+</sup> Calcd for F 289.0597; Found 289.0601 | HRMS (ESI) *m*/*z* calcd for F: 289.0597 [M+H]<sup>+</sup>; found: 289.0601 | |
+| EA | Anal.: calcd for F: C 72.85, H 4.32; found: C 72.61, H 4.40 | Anal. Calcd for F: C, 72.85; H, 4.32. Found: C, 72.61; H, 4.40 | Elemental analysis calcd for F: C 72.85, H 4.32, found: C 72.61, H 4.40 | (Found: C, 72.61; H, 4.40. F requires C, 72.85; H, 4.32%) |
+| Rotation | [α]<sub>D</sub><sup>20</sup> = +12.3 (*c* 1.00, MeOH) | [α]<sub>D</sub><sup>20</sup> +12.3 (*c* 1.00, MeOH) | [α]<sub>D</sub><sup>20</sup>=+12.3 (*c*=1.00 in MeOH) | [α]<sub>D</sub><sup>20</sup> +12.3 (*c* 1.00 in MeOH) |
+| IR | IR (KBr): ν̃ = 1780 (vs), 1790 (s) (C=O) cm<sup>−1</sup> | | IR (KBr, cm<sup>−1</sup>): ν̃=1780 (vs), 1790 (s) (C=O) | ν<sub>max</sub>(KBr)/cm<sup>−1</sup> 3460, 3330 (NH) |
+| MS | MS (EI): *m*/*z* = 183 (M+, 41), 168 (38) | | MS (EI, 70 eV) *m*/*z* (%): 173 (32), 171 (100) [M+H]+ | MS (EI) *m*/*z* 183 (M+, 41%), 168 (38) |
+| UV-Vis | UV-Vis (EtOH): λ<sub>max</sub> (ε) = 228 (40 900), 262 nm | | UV/Vis (EtOH, nm (mol<sup>−1</sup> dm<sup>3</sup> cm<sup>−1</sup>)): λ<sub>max</sub> (ε)=228 (40 900), 262 | λ<sub>max</sub>(EtOH)/nm 228 (ε/dm<sup>3</sup> mol<sup>−1</sup> cm<sup>−1</sup> 40 900) and 262 |
+| mp | mp: 75 °C (from EtOH) | | | mp 75 °C (from EtOH) |
+
+An empty cell means the template uses the `default` style there. F stands for the formula.
+
+*   **EA, `rsc`:** Without a formula the calculated part reads "Calc.: C, 72.85; H, 4.32%". In run-in layout there is no label; in block layout the label column shows "Anal.".
+*   **Intensity and ε:** a remark counts as an intensity (MS) or an ε (UV-Vis) if its part after the last comma is a number: `41` and `M+, 41` do, `CO2`, `C7H7` and `sh` do not. A remark with an ion and an intensity is written `183 (M+, 41)`.
+*   **MS:** `wiley` prints "(%)" and `rsc` prints "%" only if a remark is an intensity; `rsc` puts the "%" after the first intensity.
+*   **UV-Vis:** in `wiley` and `rsc` the ε unit (`wiley`: in the label; `rsc`: before the first ε) and "(ε)" print only if a band has an ε. The `default` style prints "(ε)" if a band has any remark.
+*   **Parentheses** inside a remark are kept: `1738 (C=O (ester))`, `57 (C(CH3)3)`. `rsc` puts "and" before the last band, as the RSC example does; IR and MS keep commas, as their examples do.
+*   **Units** in labels are formatted by siunitx with the options of §7, so `per-mode` changes them.
 
 Parts that are not given are left out with their punctuation. In the `wiley` style the ion follows the calculated mass, as in the guideline, or follows *m*/*z* if there is no calculated mass.
 
-**Sources.** `acs` follows the JOC and Organic Letters author guidelines (updated December 18, 2026), which follow the ACS Guide to Scholarly Communication. `wiley` follows section B2 of the Angewandte Chemie author guidelines, supplied by the author because the Wiley pages refuse automated reading. `rsc` follows the RSC experimental reporting page as far as it could be read through search excerpts, because the page refuses automated reading: the order inside a signal and the semicolons between conditions. These differences remain and are listed in the manual:
+**Sources.** `acs` follows the JOC and Organic Letters author guidelines (updated December 18, 2026), which follow the ACS Guide to Scholarly Communication. `wiley` follows section B2 of the Angewandte Chemie author guidelines, supplied by the author because the Wiley pages refuse automated reading. `rsc` follows the RSC experimental reporting page as far as it could be read through search excerpts, because the page refuses automated reading: the order inside a signal and the semicolons between conditions. The RSC styles follow the RSC guide to the presentation of experimental data, supplied by the author: signals in the order integration, multiplicity, *J*, assignment, "and" before the last signal, δ<sub>H</sub> directly followed by the conditions, and the forms of mp, rotation, EA, IR, MS and UV-Vis. These differences remain and are listed in the manual:
 
-*   No template prints the reference standard (TMS, Me<sub>4</sub>Si), which the Wiley and RSC examples show.
-*   The NMR temperature is in K; Wiley's example gives it in °C.
-*   IR, MS and UV-Vis print the same in all templates. Wiley writes them as IR (KBr, cm<sup>−1</sup>): ν̃=1780 (vs), MS (EI, 70 eV) *m*/*z* (%): 173 (32) and UV/Vis (*n*-hexane, nm (…)): λ<sub>max</sub> (ε)=320 (5000).
 *   An ion prints as typed, so ACS's spaced form [M + Na]<sup>+</sup> must be typed with spaces.
+*   In MS remarks an ion prints as typed, without the superscript that HRMS sets: type `[M+H]\textsuperscript{+}`.
+*   RSC gives *J* without unit and states the unit once in the Experimental section; the module does not write that sentence.
+*   RSC's "3460 and 3330 (NH)" groups bands with one assignment. The module does not group bands, so the "and" is typed: `3460 and 3330 (NH)` is not a number and prints as given.
+*   No template has an HRMS style for RSC, and `acs` has no IR, MS and UV-Vis styles; they use `default`.
+*   Wiley's "mp: 90.2–91.2°C" has no space before °C; siunitx sets a thin space.
+*   Yield, refractive index and mixed melting point of the RSC guide are not techniques of the module.
 
 *   **Missing values** and their separators are left out, because `peak-order` is a list and `{conditions}` collects only the conditions that are given.
 *   **Block layout:** Each technique is a paragraph with a fixed left indent and the label in the margin created by it. Labels wider than the column push the text to the right. The block uses neither `list` nor `description`: a LaTeX list raises an error when free text comes before its first `\item`, and source order allows such text. In a prototype, 60 blocks broke across pages in two-column mode without errors on all three engines.
@@ -342,7 +376,7 @@ siunitx formats and prints all numbers, so its options for numbers and the local
 | :--- | :--- |
 | `freq` | MHz |
 | `J` | Hz |
-| `temperature` | K for `nmr`, °C for `rotation` |
+| `temperature` | K for `nmr` (printed in °C with `temperature-unit = C`), °C for `rotation` |
 | `ir` data | cm<sup>−1</sup> |
 | `mp`, `bp` data | °C |
 | `uvvis` data | nm |
@@ -351,11 +385,11 @@ siunitx formats and prints all numbers, so its options for numbers and the local
 | `rotation` value, ε, `ea` values, `exact-mass` | none |
 | `mw` | g mol<sup>−1</sup> |
 
-The units are fixed.
+The units are fixed, except the NMR temperature, which `temperature-unit` switches between K and °C.
 
 Printing a number with its unit through the siunitx quantity function is slow, and most of the time goes into processing the unit. The module therefore formats the unit of `J` once at the start of each NMR spectrum and inserts it at the placeholder `{unit}` of `j-format`. The measurements are in Non-Functional Requirements.
 
-Only `J` uses this fast path, because it is the only value with a unit inside a signal. For `J` the space between number and unit is the one written in `j-format` (a thin space, `\,`, in the built-in templates), and unit options take effect only if they are set before the spectrum: in the document, in `analytics/siunitx` or in the `siunitx` option of the environment. All other values use the siunitx quantity function, so `quantity-product` applies to them, including the shared percent units.
+Only `J` uses this fast path, because it is the only value with a unit inside a signal. For `J` the space between number and unit is the one written in `j-format` (a thin space, `\,`, in the built-in templates), and unit options take effect only if they are set before the spectrum: in the document, in `analytics/siunitx` or in the `siunitx` option of the environment. IR and UV-Vis data are lists of numbers with one unit at the end (or in the label): the numbers go through siunitx's number function, and the unit follows after a thin space `\,` through `\siunitx_print_unit:n`, so `quantity-product` does not apply to them. All other values use the siunitx quantity function, so `quantity-product` applies to them, including the shared percent units.
 
 ### 8. JSON Import and Export
 
@@ -393,6 +427,7 @@ Only `J` uses this fast path, because it is the only value with a unit inside a 
 | all | `technique`* | text |
 | `nmr` | `nucleus`*, `solvent` | text |
 | | `freq`, `temperature` | number |
+| | `reference` | text |
 | | `decoupled` | `true` or `false` (JSON literal) |
 | | `peaks`* | list of signals |
 | signal | `shift`* | range |
@@ -638,8 +673,8 @@ The work is split into five phases. Each ends with a checkpoint. All paths are r
 | `characterization` | `O{} m` | body |
 | `\technique` | `O{} m +m` | inside the environment |
 | shortcuts, such as `\NMR` | `O{} +m` | inside, if enabled |
-| `\peak` | `O{} m` | inside `nmr` data |
-| `\J` | `o m` | inside the `J` value of `\peak` |
+| `\peak` | `+O{} +m` | inside `nmr` data |
+| `\J` | `o +m` | inside the `J` value of `\peak` |
 | `\data` | `m` | inside the environment |
 | `\inputcharacterization` | `m` | inside, with `analytics-json` |
 | `\DeclareCompoundTechnique`, `\DeclareCompoundCharacterizationTemplate` | `m m` | preamble |
@@ -815,10 +850,10 @@ The prefix `m7-` marks the test suites of this release; 0.2.0 used `m6-`.
 | :--- | :--- |
 | `m7-analytics-core` | numbers before and after an environment are the same; `??` and the warning; no warning if `\cnr` or `\cnrinit` was added in the same run; warning with a complete ID that names the heading fix before `\cnrinit`; `heading = none`; empty ID; an ID with a slot role and an annotation; `\ac` in the body is recorded; free text first; `\input` in the body |
 | `m7-analytics-nmr` | single shift and range; one and several couplings; `\J` with and without bond number and mass number; a single `\J` without braces; empty and missing values; `check = false` |
-| `m7-analytics-templates` | one <sup>1</sup>H spectrum in all four templates; own template with `inherit` and `{unit}` in `j-format`; missing values without leftover separators; HRMS, EA and rotation in each style with parts missing, also in German and French; conditions with none given, only `ppm` and a temperature; a signal with only an assignment; decoupling from the template list and the option; an own template that sets every new key; two-column page break |
+| `m7-analytics-templates` | one <sup>1</sup>H spectrum in all four templates; own template with `inherit` and `{unit}` in `j-format`; missing values without leftover separators; HRMS, EA and rotation in each style with parts missing, also in German and French; conditions with none given, only `ppm` and a temperature; a signal with only an assignment; decoupling from the template list and the option; an own template that sets every new key; the Wiley and RSC guide examples for NMR, IR, MS, UV-Vis, mp, rotation and EA, with method, solvent or remarks missing; RSC spectra with one, two and several signals, in German, and in a block-layout template; trailing text, commas and nested parentheses in remarks; remarks that are formulas or shoulders, not intensities or ε; `reference` and `from`; Kelvin to Celsius with rounding, padding, zero and input that is not converted; two-column page break |
 | `m7-analytics-techniques` | every technique with all options; shortcuts; a user-defined technique |
 | `m7-analytics-data` | every property; replaced value without the stored `dec` and `pressure`; missing property; solvents from the database, the built-in table and plain text; no number for solvents; a stored `mp` that is not a number |
-| `m7-analytics-errors` | every error in Technical Plan §10 that does not need JSON; unknown items in `peak-order` and `conditions`; an unknown style |
+| `m7-analytics-errors` | every error in Technical Plan §10 that does not need JSON; unknown items in `peak-order` and `conditions`; unknown values of `hrms-style`, `mp-style` and `temperature-unit` |
 | `m7-analytics-lang` | English, German and French labels and decimal markers; active `;` and `:`; language change within one document |
 | `m7-analytics-coexist` | an `\NMR` and a `\data` defined by the author before the environment are unchanged outside it; siunitx with `forbid-literal-units` |
 | `m7-analytics-polyglossia` | German and French labels and decimal markers under polyglossia |

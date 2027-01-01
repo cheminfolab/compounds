@@ -13,6 +13,8 @@
   peak-order = {m, shift, int},
   conditions = {freq, field},
   hrms-style = rsc,
+  mp-style = wiley,
+  temperature-unit = F,
 }
 \TYPE{=== preamble: unknown shortcut, reported at begin document ===}
 \cmpdsetup{analytics/shortcuts={ir, foo}}

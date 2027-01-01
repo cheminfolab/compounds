@@ -447,12 +447,12 @@ The warning disappears once the number exists, also when the \verb|\cnr| was add
 \toprule
 Name & Options & Data \\
 \midrule
-\texttt{nmr} & \texttt{nucleus} (required), \texttt{freq}, \texttt{solvent}, \texttt{temperature}, \texttt{decoupled} & \verb|\peak| commands only (Section~\ref{sec:analytics-nmr}) \\
+\texttt{nmr} & \texttt{nucleus} (required), \texttt{freq}, \texttt{solvent}, \texttt{temperature}, \texttt{reference}, \texttt{decoupled} & \verb|\peak| commands only (Section~\ref{sec:analytics-nmr}) \\
 \texttt{ir} & \texttt{method} & wavenumbers, each with an optional remark: \texttt{1715 (s), 1602} \\
 \texttt{ms} & \texttt{method} & $m/z$ values, each with an optional remark: \texttt{156 (100), 141 (35)} \\
 \texttt{hrms} & & keys \texttt{method}, \texttt{ion}, \texttt{formula}, \texttt{calcd}, \texttt{found} \\
 \texttt{ea} & & keys \texttt{formula}, \texttt{calcd}, \texttt{found}: \texttt{calcd=\{C=65.2, H=4.3\}} \\
-\texttt{mp}, \texttt{bp} & \texttt{dec}, \texttt{pressure} & a value, a range or a bound: \texttt{142-{}-144}, \texttt{> 300} \\
+\texttt{mp}, \texttt{bp} & \texttt{dec}, \texttt{pressure}; \texttt{from} (\texttt{mp} only) & a value, a range or a bound: \texttt{142-{}-144}, \texttt{> 300} \\
 \texttt{rf} & \texttt{eluent} & a number \\
 \texttt{rotation} & \texttt{temperature}, \texttt{wavelength}, \texttt{conc}, \texttt{solvent} & a number with sign \\
 \texttt{uvvis} & \texttt{solvent} & wavelengths, each with an optional $\varepsilon$: \texttt{254 (12000), 310} \\
@@ -471,6 +471,7 @@ Input & Output (English, \texttt{thesis}) \\
 \verb|\technique{hrms}{method=ESI, ion={[M+H]+},| \verb|  formula=C17H13O4, calcd=289.0597,| \verb|  found=289.0601}| & HRMS (ESI): $m/z$ [M+H]$^{+}$ calcd for C$_{17}$H$_{13}$O$_{4}$ 289.0597, found 289.0601 \\
 \verb|\technique{ea}{formula=C17H12O4,| \verb|  calcd={C=72.85, H=4.32},| \verb|  found={C=72.61, H=4.40}}| & Anal.: calcd for C$_{17}$H$_{12}$O$_{4}$: C 72.85, H 4.32; found: C 72.61, H 4.40 \\
 \verb|\technique[dec]{mp}{142--144}| & mp: 142--144\,\textdegree C (dec.) \\
+\verb|\technique[from=EtOH]{mp}{75}| & mp: 75\,\textdegree C (from EtOH) \\
 \verb|\technique[pressure=12 mbar]{bp}{85}| & bp: 85\,\textdegree C (12 mbar) \\
 \verb|\technique[eluent={hexane/EtOAc 4:1}]{rf}{0.35}| & $R_\mathrm{f}$ = 0.35 (hexane/EtOAc 4:1) \\
 \verb|\technique[temperature=20, wavelength=D,| \verb|  conc=1.00, solvent=MeOH]{rotation}{12.3}| & $[\alpha]_\mathrm{D}^{20}$ = +12.3 ($c$ 1.00, MeOH) \\
@@ -480,13 +481,16 @@ Input & Output (English, \texttt{thesis}) \\
 \end{center}
 
 \begin{itemize}
-  \item \textbf{Remarks} follow a value in parentheses. A remark that contains a comma is braced: \verb|1715 ({s, br}), 1602|.
-A value with a decimal comma is braced too: \verb|{8,2}|.
+  \item \textbf{Remarks} follow a value in parentheses. A comma inside the parentheses does not split the list: \verb|183 (M+, 41)| is one entry; parentheses inside a remark are kept: \verb|1738 (C=O (ester))|. Text after the parentheses is kept: \verb|1790 (s) (C=O)|, \verb|171 (100) [M+H]+|.
+A value with a decimal comma is braced: \verb|{8,2}|.
+  \item \textbf{NMR:} \texttt{reference} is the reference standard, printed as given, such as \verb|reference=TMS| or
+\verb|reference=Me\textsubscript{4}Si|.
+  \item \textbf{mp:} \texttt{from} is the recrystallization solvent: ``(from EtOH)'', German ``aus'', French ``dans''.
   \item \textbf{Ions} print as given, except that a final \texttt{+} or \texttt{-}, optionally after a number (\texttt{2+}), is set as a superscript.
   \item \textbf{Calculated masses} are never filled in. The database field \texttt{exact-mass} is the mass of the neutral molecule and is never used as the mass of an ion; a missing \texttt{calcd} gives a warning.
   \item \textbf{Formulas} (\texttt{hrms}, \texttt{ea}, \verb|\data{formula}| and solvents from the database) use \texttt{names/formula-cmd} if the \texttt{names} module is loaded and the key is set, and otherwise print as given. The examples assume \verb|names/formula-cmd=\ch|.
   \item Options in parentheses after the label, such as \texttt{method}, are left out with their parentheses if not given.
-  \item HRMS, elemental analysis and optical rotation are arranged by the style keys of the template (Section~\ref{sec:analytics-templates}); the other techniques print the same in all templates.
+  \item All techniques except $R_\mathrm{f}$ are arranged by the style keys of the template (Section~\ref{sec:analytics-templates}).
 \end{itemize}
 
 \textbf{Labels} exist in English, German and French; other languages use English.
@@ -559,8 +563,8 @@ Template & $^{1}$H NMR output \\
 \midrule
 \texttt{thesis} & label column: $^{1}$H NMR; text: (400\,MHz, CDCl$_3$) $\delta$ 7.42 (d, $J$ = 8.2\,Hz, 2H, Ar-H) \\
 \texttt{acs} & $^{1}$H NMR (CDCl$_3$, 400\,MHz): $\delta$ 7.42 (d, 2H, $J$ = 8.2\,Hz, Ar-H) \\
-\texttt{wiley} & $^{1}$H NMR (400\,MHz, CDCl$_3$, ppm): $\delta$=7.42 (d, $J$=8.2\,Hz, 2H; Ar-H) \\
-\texttt{rsc} & $\delta_\mathrm{H}$ (400\,MHz; CDCl$_3$) 7.42 (2~H, d, $J$ 8.2, Ar-H) \\
+\texttt{wiley} & $^{1}$H NMR (400\,MHz, CDCl$_3$, 25\,\textdegree C, TMS, ppm): $\delta$=7.42 (d, $J$=8.2\,Hz, 2H; Ar-H), 7.31--7.20 (m, 4H) \\
+\texttt{rsc} & $\delta_\mathrm{H}$(400\,MHz; CDCl$_3$; Me$_4$Si) 7.42 (2~H, d, $J$ 8.2, Ar-H) and 7.31--7.20 (4~H, m) \\
 \texttt{acs}, $^{13}$C & $^{13}$C\{$^{1}$H\} NMR (CDCl$_3$, 101\,MHz): $\delta$ 162.3 (d, $^{1}J_\mathrm{C,F}$ = 248.1\,Hz), 128.4 \\
 \bottomrule
 \end{tabular}
@@ -569,7 +573,7 @@ Template & $^{1}$H NMR output \\
 \texttt{thesis} uses block layout: each technique is a paragraph with its label in a column on the left, and free text may stand before the first technique.
 The other templates use run-in layout: the techniques form one paragraph, each followed by a full stop, as long as the source has no blank line between them.
 Both layouts break across pages, also in two-column documents.
-HRMS, elemental analysis and optical rotation follow the style of the template:
+The other techniques follow the styles of the template (F stands for the formula):
 
 \begin{center}
 \small
@@ -577,31 +581,47 @@ HRMS, elemental analysis and optical rotation follow the style of the template:
 \toprule
 Style & Output \\
 \midrule
-\texttt{default} & HRMS (ESI): $m/z$ [M+H]$^{+}$ calcd for C$_{17}$H$_{13}$O$_{4}$ 289.0597, found 289.0601 \newline
-Anal.: calcd for C$_{17}$H$_{12}$O$_{4}$: C 72.85, H 4.32; found: C 72.61, H 4.40 \newline
-$[\alpha]_\mathrm{D}^{20}$ = +12.3 ($c$ 1.00, MeOH) \\
-\texttt{acs} & HRMS (ESI) $m/z$: [M+H]$^{+}$ Calcd for C$_{17}$H$_{13}$O$_{4}$ 289.0597; Found 289.0601 \newline
-Anal.\ Calcd for C$_{17}$H$_{12}$O$_{4}$: C, 72.85; H, 4.32. Found: C, 72.61; H, 4.40 \newline
+\texttt{default} & HRMS (ESI): $m/z$ [M+H]$^{+}$ calcd for F 289.0597, found 289.0601 \newline
+Anal.: calcd for F: C 72.85, H 4.32; found: C 72.61, H 4.40 \newline
+$[\alpha]_\mathrm{D}^{20}$ = +12.3 ($c$ 1.00, MeOH) \newline
+IR (KBr): $\tilde{\nu}$ = 1780 (vs), 1790 (s) (C=O)\,cm$^{-1}$ \newline
+MS (EI): $m/z$ = 183 (M+, 41), 168 (38) \newline
+UV-Vis (EtOH): $\lambda_\mathrm{max}$ ($\varepsilon$) = 228 (40\,900), 262\,nm \newline
+mp: 75\,\textdegree C (from EtOH) \\
+\texttt{acs} & HRMS (ESI) $m/z$: [M+H]$^{+}$ Calcd for F 289.0597; Found 289.0601 \newline
+Anal.\ Calcd for F: C, 72.85; H, 4.32. Found: C, 72.61; H, 4.40 \newline
 $[\alpha]_\mathrm{D}^{20}$ +12.3 ($c$ 1.00, MeOH) \\
-\texttt{wiley} & HRMS (ESI) $m/z$ calcd for C$_{17}$H$_{13}$O$_{4}$: 289.0597 [M+H]$^{+}$; found: 289.0601 \newline
-Elemental analysis calcd for C$_{17}$H$_{12}$O$_{4}$: C 72.85, H 4.32, found: C 72.61, H 4.40 \newline
-$[\alpha]_\mathrm{D}^{20}$=+12.3 ($c$=1.00 in MeOH) \\
+\texttt{wiley} & HRMS (ESI) $m/z$ calcd for F: 289.0597 [M+H]$^{+}$; found: 289.0601 \newline
+Elemental analysis calcd for F: C 72.85, H 4.32, found: C 72.61, H 4.40 \newline
+$[\alpha]_\mathrm{D}^{20}$=+12.3 ($c$=1.00 in MeOH) \newline
+IR (KBr, cm$^{-1}$): $\tilde{\nu}$=1780 (vs), 1790 (s) (C=O) \newline
+MS (EI, 70 eV) $m/z$ (\%): 173 (32), 171 (100) [M+H]+ \newline
+UV/Vis (EtOH, nm (mol$^{-1}$\,dm$^{3}$\,cm$^{-1}$)): $\lambda_\mathrm{max}$ ($\varepsilon$)=228 (40\,900), 262 \\
+\texttt{rsc} & (Found: C, 72.61; H, 4.40. F requires C, 72.85; H, 4.32\%) \newline
+$[\alpha]_\mathrm{D}^{20}$ +12.3 ($c$ 1.00 in MeOH) \newline
+$\nu_\mathrm{max}$(KBr)/cm$^{-1}$ 3460 and 3330 (NH), 2200 (conj.\ CN) \newline
+MS (EI) $m/z$ 183 (M+, 41\%), 168 (38) \newline
+$\lambda_\mathrm{max}$(EtOH)/nm 228 ($\varepsilon$/dm$^{3}$\,mol$^{-1}$\,cm$^{-1}$ 40\,900), 262 (19\,200) and 302 (11\,500) \newline
+mp 75\,\textdegree C (from EtOH) \\
 \bottomrule
 \end{tabular}
 \end{center}
 
 \noindent
 Parts that are not given are left out with their punctuation.
-\texttt{thesis} and \texttt{rsc} use the \texttt{default} style.
+A template uses the \texttt{default} style where the table shows none: \texttt{thesis} everywhere, \texttt{acs} for IR, MS, UV-Vis and mp, \texttt{wiley} for mp, and \texttt{rsc} for HRMS.
+\texttt{rsc} prints elemental analysis without a label in run-in layout, and ``Calc.:'' instead of ``F requires'' if no formula is given.
+The percent sign of MS (\texttt{wiley}: ``(\%)'' after $m/z$; \texttt{rsc}: after the first intensity) and the $\varepsilon$ unit of UV-Vis print only if a remark is an intensity or an $\varepsilon$, that is, if its part after the last comma is a number: \texttt{41} and \texttt{M+, 41} are, \texttt{CO2} and \texttt{sh} are not.
 
 \textbf{Journal guidelines.}
-\texttt{acs} follows the author guidelines of The Journal of Organic Chemistry and Organic Letters (December 2026), \texttt{wiley} those of Angewandte Chemie, and \texttt{rsc} the RSC guidance on experimental reporting.
+\texttt{acs} follows the author guidelines of The Journal of Organic Chemistry and Organic Letters (December 2026), \texttt{wiley} those of Angewandte Chemie, and \texttt{rsc} the RSC guide to the presentation of experimental data.
 These differences remain:
 \begin{itemize}
-  \item No template prints the reference standard (TMS, Me$_4$Si), which the Wiley and RSC examples show; if needed, write it into the solvent as text, such as \verb|solvent={CDCl\textsubscript{3}, TMS}|.
-  \item The NMR temperature is printed in K; Wiley's example gives it in \textdegree C.
-  \item IR, MS and UV-Vis print the same in all templates. Wiley writes, for example, IR (KBr, cm$^{-1}$): $\tilde{\nu}$=1780 (vs).
-  \item An ion prints as typed: type \verb|ion={[M + Na]+}| for ACS's spaced form.
+  \item An ion prints as typed: type \verb|ion={[M + Na]+}| for ACS's spaced form. In MS remarks there is no automatic superscript: type \verb|[M+H]\textsuperscript{+}|.
+  \item RSC gives $J$ without unit and states the unit once in the Experimental section; write that sentence yourself.
+  \item The module does not group IR bands: type RSC's ``3460 and 3330 (NH)'' as it stands.
+  \item Wiley's ``mp: 90.2--91.2\textdegree C'' has no space before \textdegree C; siunitx sets a thin space.
+  \item Yield, refractive index and mixed melting point are not techniques of the module.
 \end{itemize}
 Journals change their guidelines, so check the result against the current guidelines of your journal, and adjust the template if needed.
 
@@ -619,20 +639,28 @@ Key & Meaning \\
 \texttt{technique-end} & text after each technique and after \verb|\data| (\texttt{.} in run-in templates) \\
 \texttt{nmr-header} & start of an NMR spectrum, with \texttt{\{label\}} (such as $^{1}$H NMR), \texttt{\{conditions\}} and \texttt{\{element\}} (such as H); \texttt{acs}: \verb|{label} ({conditions}): $\delta$| \\
 \texttt{header-sep} & text between \texttt{nmr-header} and the first signal (a space; \texttt{wiley}: empty) \\
-\texttt{conditions} & order of the conditions: list of \texttt{freq}, \texttt{solvent}, \texttt{temperature}, \texttt{ppm}; \texttt{acs}: \texttt{solvent, freq, temperature}; \texttt{wiley} adds \texttt{ppm} \\
+\texttt{conditions} & order of the conditions: list of \texttt{freq}, \texttt{solvent}, \texttt{temperature}, \texttt{reference}, \texttt{ppm}; \texttt{acs}: \texttt{solvent, freq, temperature, reference}; \texttt{wiley} adds \texttt{ppm} \\
+\texttt{temperature-unit} & \texttt{K} or \texttt{C} for the NMR temperature; \texttt{wiley}: \texttt{C} \\
 \texttt{conditions-sep} & text between two conditions (\verb|,~|; \texttt{rsc}: \verb|;~|) \\
 \texttt{decoupled} & nuclei whose label shows \{$^{1}$H\}; \texttt{acs}: \texttt{13C} \\
 \texttt{peak-order} & list of \texttt{m}, \texttt{J}, \texttt{int}, \texttt{assign}; \texttt{acs}: \texttt{m, int, J, assign}; \texttt{rsc}: \texttt{int, m, J, assign} \\
 \texttt{peak-sep}, \texttt{value-sep} & text between two signals, and between two values of a signal (\verb|,~|) \\
+\texttt{last-peak-sep} & text before the last signal, with \texttt{\{and\}} for the localized ``and''; \texttt{peak-sep} if not set; \texttt{rsc}: a space, \texttt{\{and\}}, a space \\
 \texttt{assign-sep} & text before the assignment; \texttt{value-sep} if not set; \texttt{wiley}: \verb|;~| \\
 \texttt{j-format} & one group of couplings, with \texttt{\{symbol\}}, \texttt{\{values\}} and \texttt{\{unit\}}; \texttt{acs}: \verb|{symbol} = {values}\,{unit}|, \texttt{rsc}: \verb|{symbol} {values}| \\
 \texttt{int-format} & number of nuclei, with \texttt{\{n\}} and \texttt{\{element\}}; \texttt{rsc}: \verb|{n}~{element}| \\
-\texttt{hrms-style}, \texttt{ea-style}, \texttt{rotation-style} & \texttt{default}, \texttt{acs} or \texttt{wiley} (see above) \\
+\texttt{hrms-style} & \texttt{default}, \texttt{acs} or \texttt{wiley} (see above) \\
+\texttt{ea-style}, \texttt{rotation-style} & \texttt{default}, \texttt{acs}, \texttt{wiley} or \texttt{rsc} \\
+\texttt{ir-style}, \texttt{ms-style}, \texttt{uvvis-style} & \texttt{default}, \texttt{wiley} or \texttt{rsc} \\
+\texttt{mp-style} & \texttt{default} or \texttt{rsc} (also for bp) \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\texttt{\{conditions\}} lists the frequency (MHz), the solvent and the temperature (K) that are given, in the order of \texttt{conditions}; \texttt{ppm} is printed only together with another condition.
+\texttt{\{conditions\}} lists the frequency (MHz), the solvent, the temperature and the reference standard that are given, in the order of \texttt{conditions}; \texttt{ppm} is printed only together with another condition.
+A template of your own with a \texttt{conditions} list that lacks \texttt{reference} does not print it.
+The temperature is given in kelvin. With \verb|temperature-unit=C| a plain decimal is printed in degrees Celsius, rounded to as many decimals as the input has: \texttt{298} gives 25\,\textdegree C, \texttt{298.2} gives 25.1\,\textdegree C and \texttt{298.15} gives 25.00\,\textdegree C. Other input, such as \texttt{298(1)}, stays in kelvin. (siunitx does not convert units.)
+\texttt{last-peak-sep} is inherited with \texttt{inherit}, also when \texttt{peak-sep} is changed.
 If no condition is given, \texttt{\{conditions\}} is left out together with the parentheses directly around it.
 With \verb|decoupled=true| or \verb|decoupled=false| on an \texttt{nmr} technique, the spectrum's label shows \{$^{1}$H\} or not, whatever the template's list says.
 Key values lose their outer spaces, so write a space at the start or end of a value as \verb|~|, such as \verb|header-sep = {~}|.
@@ -715,7 +743,7 @@ For the same data, JSON input and typed commands give identical output.
 \begin{itemize}
   \item \texttt{"compounds-analytics"} is the format version.
 Version~1 covers 1D NMR only: \texttt{technique} must be \texttt{nmr}.
-  \item \textbf{Fields} (required ones marked *): \texttt{technique}*, \texttt{nucleus}*, \texttt{solvent}, \texttt{freq}, \texttt{temperature}, \texttt{decoupled} (\texttt{true} or \texttt{false}, without quotes) and \texttt{peaks}*; per signal \texttt{shift}* (a number or a list of two), \texttt{m}, \texttt{int}, \texttt{assign}, \texttt{note} and \texttt{J}, a list of numbers or of couplings with \texttt{value}*, \texttt{bonds} and \texttt{nuclei} (a list of two texts).
+  \item \textbf{Fields} (required ones marked *): \texttt{technique}*, \texttt{nucleus}*, \texttt{solvent}, \texttt{freq}, \texttt{temperature}, \texttt{reference}, \texttt{decoupled} (\texttt{true} or \texttt{false}, without quotes) and \texttt{peaks}*; per signal \texttt{shift}* (a number or a list of two), \texttt{m}, \texttt{int}, \texttt{assign}, \texttt{note} and \texttt{J}, a list of numbers or of couplings with \texttt{value}*, \texttt{bonds} and \texttt{nuclei} (a list of two texts).
   \item \textbf{Numbers are strings,} such as \texttt{"8.20"}: a bare JSON number is an error, because many programs drop trailing zeros.
   \item \textbf{Text is \LaTeX{} source,} as if typed in the document; unbalanced braces, an unescaped \texttt{\%} and a final backslash are errors.
 Treat JSON files from other people like \texttt{.tex} files.

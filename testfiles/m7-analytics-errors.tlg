@@ -23,7 +23,7 @@ l. ...}
 LaTeX does not know anything more about this error, sorry.
 Try typing <return> to proceed.
 If that doesn't work, type X <return> to quit.
-! Package compounds Error: 'field' is not allowed in 'conditions' and is ignored. Allowed: freq, solvent, temperature, ppm.
+! Package compounds Error: 'field' is not allowed in 'conditions' and is ignored. Allowed: freq, solvent, temperature, reference, ppm.
 Type <return> to continue.
  ...                                              
 l. ...}
@@ -35,6 +35,16 @@ For immediate help type H <return>.
  ...                                              
 l. ...}
 The key 'compounds/analytics-template/hrms-style' only accepts predefined values, and 'rsc' is not one of these.
+! LaTeX Error: Key 'compounds/analytics-template/mp-style' accepts only a fixed set of choices.
+For immediate help type H <return>.
+ ...                                              
+l. ...}
+The key 'compounds/analytics-template/mp-style' only accepts predefined values, and 'wiley' is not one of these.
+! LaTeX Error: Key 'compounds/analytics-template/temperature-unit' accepts only a fixed set of choices.
+For immediate help type H <return>.
+ ...                                              
+l. ...}
+The key 'compounds/analytics-template/temperature-unit' only accepts predefined values, and 'F' is not one of these.
 === preamble: unknown shortcut, reported at begin document ===
 ! Package compounds Error: Technique 'foo' is not defined. Known: nmr, ir, ms, hrms, ea, mp, bp, rf, rotation, uvvis.
 Type <return> to continue.

@@ -2,7 +2,7 @@
   "compounds-analytics": 1,
   "techniques": [
     { "technique": "nmr", "nucleus": "19F", "solvent": "DMSO-d6", "freq": "376",
-      "temperature": "298", "decoupled": true,
+      "temperature": "298", "reference": "TMS", "decoupled": true,
       "peaks": [
         { "shift": "-110.20", "m": "dt", "int": "1",
           "J": [ "8.5", { "value": "5.0" }, { "value": "248.1", "nuclei": ["19F", "13C"] },

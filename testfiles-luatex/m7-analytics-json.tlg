@@ -14,7 +14,7 @@ TECH [\textsuperscript {13}C NMR] []
 )
 === every field, signal and coupling form; empty peak list ===
 TECH [\textsuperscript {19}F\{\textsuperscript {1}H\} NMR] []
- [(\siunitx_quantity:nn {376}{\mega \hertz }, DMSO-\textit {d}\textsubscript {6}, \siunitx_quantity:nn {298}{\kelvin }) $\delta $ \siunitx_print_number:n {-110.20} (dt, \textit {J} = \siunitx_print_number:n {8.5}, \siunitx_print_number:n {5.0}\,\siunitx_print_unit:n {\mathrm {Hz}}, \textit {J}\textsubscript {\textsuperscript {19}F,\textsuperscript {13}C} = \siunitx_print_number:n {248.1}\,\siunitx_print_unit:n {\mathrm {Hz}}, \textsuperscript {2}\textit {J}\textsubscript {F,C} = \siunitx_print_number:n {21.0}\,\siunitx_print_unit:n {\mathrm {Hz}}, 1F, Ar--F, \textit {para}, r^^e9, br), \siunitx_print_number:n {-63.0} (CF$_3$), \siunitx_print_number:n {-70.5}\textendash \siunitx_print_number:n {-71.5} (m, two lines)]
+ [(\siunitx_quantity:nn {376}{\mega \hertz }, DMSO-\textit {d}\textsubscript {6}, \siunitx_quantity:nn {298}{\kelvin }, TMS) $\delta $ \siunitx_print_number:n {-110.20} (dt, \textit {J} = \siunitx_print_number:n {8.5}, \siunitx_print_number:n {5.0}\,\siunitx_print_unit:n {\mathrm {Hz}}, \textit {J}\textsubscript {\textsuperscript {19}F,\textsuperscript {13}C} = \siunitx_print_number:n {248.1}\,\siunitx_print_unit:n {\mathrm {Hz}}, \textsuperscript {2}\textit {J}\textsubscript {F,C} = \siunitx_print_number:n {21.0}\,\siunitx_print_unit:n {\mathrm {Hz}}, 1F, Ar--F, \textit {para}, r^^e9, br), \siunitx_print_number:n {-63.0} (CF$_3$), \siunitx_print_number:n {-70.5}\textendash \siunitx_print_number:n {-71.5} (m, two lines)]
 TECH [\textsuperscript {1}H NMR] []
  [$\delta $]
 === read once: a second use prints the same; other template ===
