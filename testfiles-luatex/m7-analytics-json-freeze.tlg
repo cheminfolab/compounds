@@ -13,10 +13,10 @@ FROZEN: \technique[nucleus={1H}, freq=400, solvent={CDCl3}]{nmr}{\peak[m={d}, J=
 FROZEN: %% technique nmr
 FROZEN: \technique[nucleus={13C}, freq=101, solvent={CDCl3}]{nmr}{\peak[m={d}, J={\J[1;C,F]{248.1}}]{162.3}}
 FROZEN: %% end
-FROZEN: %% file analytics-allfields.json md5 AA01F9C327AEAD77992191966CE91D56
+FROZEN: %% file analytics-allfields.json md5 9EF3DFAAF7B4C0777331D960B67A3E2E
 FROZEN: %% technique nmr
-FROZEN: \technique[nucleus={19F}, solvent={DMSO-d6}, freq=376, temperature=298]{nmr}{\peak[m={dt}, int=1, J={8.5, 5.0, \J[;19F,13C]{248.1}, \J[2;F,C]{21.0}}, assign={Ar--F, \textit{para}, r^^e9}, note={br}]{-110.20}\peak[assign={CF$_3$}]{-63.0}\peak[m={m}, note={two lines}]{-70.5---71.5}}
+FROZEN: \technique[nucleus={19F}, solvent={DMSO-d6}, freq=376, temperature=298, decoupled=true]{nmr}{\peak[m={dt}, int=1, J={8.5, 5.0, \J[;19F,13C]{248.1}, \J[2;F,C]{21.0}}, assign={Ar--F, \textit{para}, r^^e9}, note={br}]{-110.20}\peak[assign={CF$_3$}]{-63.0}\peak[m={m}, note={two lines}]{-70.5---71.5}}
 FROZEN: %% technique nmr
-FROZEN: \technique[nucleus={1H}]{nmr}{}
+FROZEN: \technique[nucleus={1H}, decoupled=false]{nmr}{}
 FROZEN: %% end
 SAMPLE-EQUAL=true

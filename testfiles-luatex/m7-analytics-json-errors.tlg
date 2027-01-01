@@ -48,6 +48,14 @@ l. ...\inputcharacterization{ej-type.json}
 LaTeX does not know anything more about this error, sorry.
 Try typing <return> to proceed.
 If that doesn't work, type X <return> to quit.
+=== wrong type: decoupled as a string ===
+! Package compounds Error: File 'ej-decoupled.json', line 2, column 72: field 'decoupled' must be true or false, not a string.
+Type <return> to continue.
+ ...                                              
+l. ...\inputcharacterization{ej-decoupled.json}
+LaTeX does not know anything more about this error, sorry.
+Try typing <return> to proceed.
+If that doesn't work, type X <return> to quit.
 === higher format version ===
 ! Package compounds Error: File 'ej-version.json', line 1, column 26: format version 2 is not supported; this version of compounds reads version 1.
 Type <return> to continue.

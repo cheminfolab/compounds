@@ -409,6 +409,10 @@ local NMR_SPEC = {
   solvent = braced(text_of),
   freq = number_of,
   temperature = number_of,
+  decoupled = function(node, name)
+    expect(node, "boolean", name)
+    return node.v and "true" or "false"
+  end,
   peaks = function(node, name)
     expect(node, "array", name)
     local peaks = {}

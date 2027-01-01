@@ -8,6 +8,11 @@
   "techniques": [ { "technique": "nmr", "nucleus": "1H",
     "peaks": [ { "shift": 7.42 } ] } ] }
 \end{filecontents*}
+\begin{filecontents*}[overwrite]{ej-decoupled.json}
+{ "compounds-analytics": 1,
+  "techniques": [ { "technique": "nmr", "nucleus": "13C", "decoupled": "yes",
+    "peaks": [ { "shift": "128.4" } ] } ] }
+\end{filecontents*}
 \begin{filecontents*}[overwrite]{ej-version.json}
 { "compounds-analytics": 2, "techniques": [] }
 \end{filecontents*}
@@ -76,6 +81,8 @@
 \inputcharacterization{ej-unknown.json}
 \TYPE{=== wrong type: bare JSON number ===}
 \inputcharacterization{ej-type.json}
+\TYPE{=== wrong type: decoupled as a string ===}
+\inputcharacterization{ej-decoupled.json}
 \TYPE{=== higher format version ===}
 \inputcharacterization{ej-version.json}
 \TYPE{=== technique other than nmr ===}

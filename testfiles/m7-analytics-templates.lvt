@@ -14,6 +14,17 @@
   int-format = {{n}{element}},
   technique-end = {;},
 }
+\DeclareCompoundCharacterizationTemplate{mine2}{
+  inherit = wiley,
+  conditions = {solvent, ppm},
+  conditions-sep = {/},
+  header-sep = {~},
+  assign-sep = {: },
+  decoupled = {13C, 31P},
+  hrms-style = acs,
+  ea-style = default,
+  rotation-style = acs,
+}
 \DeclareCompoundCharacterizationTemplate{plain}{
   layout = block,
   label-width = 3em,
@@ -79,6 +90,68 @@
 \TYPE{=== heading none in a run-in template ===}
 \begin{characterization}[template=acs, heading=none]{b}
 \technique{mp}{100}
+\end{characterization}
+
+\TYPE{=== HRMS, EA and rotation in every template, with parts missing ===}
+\NewDocumentCommand\Others{}{%
+  \technique{hrms}{method=ESI, ion={[M+H]+}, formula=C17H13O4, calcd=289.0597, found=289.0601}%
+  \technique{hrms}{ion={[M+H]+}, calcd=289.0597, found=289.0601}%
+  \technique{hrms}{method=EI, ion=M+, found=280.0730}%
+  \technique{hrms}{formula=C17H13O4, calcd=289.0597, found=289.0601}%
+  \technique{ea}{formula=C17H12O4, calcd={C=72.85, H=4.32}, found={C=72.61, H=4.40}}%
+  \technique{ea}{calcd={C=72.85}, found={C=72.61}}%
+  \technique[temperature=20, wavelength=D, conc=1.00, solvent=MeOH]{rotation}{12.3}%
+  \technique[conc=0.5]{rotation}{-4.2}%
+  \technique[solvent=CHCl3]{rotation}{-4.2}%
+  \technique{rotation}{-4.2}%
+}
+\begin{characterization}[heading=none]{}
+\Others
+\end{characterization}
+\begin{characterization}[template=acs, heading=none]{}
+\Others
+\end{characterization}
+\begin{characterization}[template=wiley, heading=none]{}
+\Others
+\end{characterization}
+\begin{characterization}[template=acs, heading=none, lang=de]{}
+\technique{hrms}{ion={[M+H]+}, formula=C17H13O4, calcd=289.0597, found=289.0601}
+\technique{ea}{formula=C17H12O4, calcd={C=72.85}, found={C=72.61}}
+\end{characterization}
+\begin{characterization}[template=wiley, heading=none, lang=fr]{}
+\technique{ea}{calcd={C=72.85}, found={C=72.61}}
+\end{characterization}
+
+\TYPE{=== conditions: none, only ppm, temperature; assignment only ===}
+\begin{characterization}[template=wiley, heading=none]{}
+\technique[nucleus=1H]{nmr}{\peak[assign=OH]{5.00}\peak[m=s, int=1, assign=OH]{4.90}}
+\technique[nucleus=1H, temperature=298]{nmr}{\peak[m=s, int=1]{2.10}}
+\end{characterization}
+\begin{characterization}[template=acs, heading=none]{}
+\technique[nucleus=1H, freq=400, solvent=CDCl3, temperature=298]{nmr}{\peak[m=s, int=1]{2.10}}
+\end{characterization}
+
+\TYPE{=== decoupling: template list and option ===}
+\begin{characterization}[template=acs, heading=none]{}
+\technique[nucleus=13C, freq=101, decoupled=false]{nmr}{\peak{128.4}}
+\technique[nucleus=19F, freq=376]{nmr}{\peak{-110.2}}
+\technique[nucleus=19F, freq=376, decoupled]{nmr}{\peak{-110.2}}
+\end{characterization}
+\begin{characterization}[heading=none]{}
+\technique[nucleus=13C, freq=101, decoupled=true]{nmr}{\peak{128.4}}
+\end{characterization}
+\begin{characterization}[heading=none, lang=de]{}
+\technique[nucleus=13C, decoupled]{nmr}{\peak{128.4}}
+\end{characterization}
+
+\TYPE{=== own template that inherits wiley and sets the new keys ===}
+\begin{characterization}[template=mine2, heading=none]{}
+\technique[nucleus=1H, freq=400, solvent=CDCl3]{nmr}{\peak[m=s, int=1, assign=OH]{2.10}}
+\technique[nucleus=31P, freq=162]{nmr}{\peak{20.1}}
+\technique[nucleus=31P, freq=162, solvent=CDCl3]{nmr}{\peak{20.1}}
+\technique{hrms}{ion={[M+H]+}, calcd=289.0597, found=289.0601}
+\technique{ea}{calcd={C=72.85}, found={C=72.61}}
+\technique[conc=1.00, solvent=MeOH]{rotation}{12.3}
 \end{characterization}
 
 \TYPE{=== two-column page break: 60 blocks ===}

@@ -89,7 +89,8 @@ The manual (`docs/ctan/compounds.tex`) lists all recognized tokens, database fie
 \end{characterization}
 ```
 
-- With `acs`, the spectrum prints as <sup>1</sup>H NMR (400 MHz, CDCl<sub>3</sub>) δ 7.42 (d, *J* = 8.2 Hz, 2H, Ar-H), 7.31–7.20 (m, 4H); `rsc` changes the signal to 7.42 (2 H, d, *J* 8.2, Ar-H).
+- With `acs`, the spectrum prints as <sup>1</sup>H NMR (CDCl<sub>3</sub>, 400 MHz): δ 7.42 (d, 2H, *J* = 8.2 Hz, Ar-H), 7.31–7.20 (m, 4H); `wiley` prints it as <sup>1</sup>H NMR (400 MHz, CDCl<sub>3</sub>, ppm): δ=7.42 (d, *J*=8.2 Hz, 2H; Ar-H), … and `rsc` as δ<sub>H</sub> (400 MHz; CDCl<sub>3</sub>) 7.42 (2 H, d, *J* 8.2, Ar-H), …
+- The templates follow the current ACS (JOC, Org. Lett.), Angewandte and RSC author guidelines, also for HRMS, elemental analysis and optical rotation.
 - The environment prints the compound's number but never assigns one; a warning explains how to number a compound that has none.
 - `\data` prints stored database fields; missing NMR values give a warning.
 - With `analytics-json`, `\inputcharacterization{ketone.json}` reads NMR data under LuaLaTeX. The data is frozen into `<jobname>.compounds-analytics.tex`, so the same source compiles on pdfLaTeX and XeLaTeX without the JSON files.

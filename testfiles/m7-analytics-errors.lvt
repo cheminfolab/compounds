@@ -8,6 +8,12 @@
 \TYPE{=== preamble: technique exists, unknown inherited template ===}
 \DeclareCompoundTechnique{nmr}{label = NMR}
 \DeclareCompoundCharacterizationTemplate{broken}{inherit = nope, layout = run-in}
+\TYPE{=== preamble: unknown items in peak-order and conditions, unknown style ===}
+\DeclareCompoundCharacterizationTemplate{items}{
+  peak-order = {m, shift, int},
+  conditions = {freq, field},
+  hrms-style = rsc,
+}
 \TYPE{=== preamble: unknown shortcut, reported at begin document ===}
 \cmpdsetup{analytics/shortcuts={ir, foo}}
 % Log only the analytics begin-document check, not file and font loading.
